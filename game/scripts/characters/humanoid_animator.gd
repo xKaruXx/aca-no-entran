@@ -24,14 +24,14 @@ const DEFAULT_SPEEDS: Dictionary = {"walk": 0.7, "jog": 3.9, "sprint": 5.8, "cro
 ## Agachado y carrera de Máximo se calibraron además en el juego (mínimo deslizamiento del pie).
 const MODEL_SPEEDS: Dictionary = {
 	"maximo": {"walk": 0.55, "jog": 3.0, "sprint": 4.4, "crouch": 0.38},
-	"constantino": {"walk": 0.6, "jog": 3.05, "sprint": 4.5, "crouch": 0.40},
+	"constantino": {"walk": 0.6, "jog": 3.15, "sprint": 4.6, "crouch": 0.40},
 	"ladron_novato_1": {"walk": 0.74, "jog": 3.9, "sprint": 5.8, "crouch": 0.50},
 	"ladron_novato_2": {"walk": 0.82, "jog": 4.25, "sprint": 6.3, "crouch": 0.55},
 	"ladron_salame_1": {"walk": 0.76, "jog": 4.1, "sprint": 6.1, "crouch": 0.55},
 	"ladron_fuerte_1": {"walk": 0.93, "jog": 5.0, "sprint": 7.4, "crouch": 0.66},
 }
 ## Cuánto se puede acelerar/frenar cada clip antes de pasar a otro paso.
-const WALK_MAX_SCALE: float = 2.4
+const WALK_MAX_SCALE: float = 3.2
 const JOG_MIN_SCALE: float = 0.55
 const JOG_MAX_SCALE: float = 1.12
 const SPRINT_MAX_SCALE: float = 1.6
@@ -134,9 +134,11 @@ func _update_gait(speed: float) -> void:
 
 	# Quieto → moverse: entra caminando aunque la velocidad sea baja.
 	var move: float = smoothstep(0.04, 0.3, speed)
-	# Caminar hasta ~2.4× su ritmo; después trote. Trote hasta ~1.3×; después carrera.
-	var walk_top: float = minf(vw * WALK_MAX_SCALE, vj * JOG_MIN_SCALE)
-	var w2j: float = smoothstep(walk_top, walk_top * 1.4, speed)
+	# Caminar hasta ~3.2× su ritmo (caminata apurada); después trote. Trote hasta ~1.1×; después
+	# carrera. Así la patrulla de los ladrones (≈2–2.3 m/s) es caminar y la persecución, trotar, y
+	# ninguna velocidad habitual cae en la franja de mezcla (dos ciclos con distinta fase patinan).
+	var walk_top: float = minf(vw * WALK_MAX_SCALE, vj * 0.7)
+	var w2j: float = smoothstep(walk_top, walk_top * 1.12, speed)
 	var jog_top: float = minf(vj * JOG_MAX_SCALE, vs * 0.85)
 	# Franja corta: mezclar dos ciclos con distinta fase hace que ningún pie quede apoyado.
 	var j2s: float = smoothstep(jog_top, jog_top * 1.08, speed)
