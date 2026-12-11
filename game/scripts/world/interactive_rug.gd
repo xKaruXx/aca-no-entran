@@ -34,6 +34,10 @@ func get_prompt_text(_actor: BaseCharacter) -> String:
 	return tr("PROMPT_RUG_BUNCH")
 
 
+func get_use_seconds(_actor: BaseCharacter) -> float:
+	return float(ConfigLoader.get_trap_config("alfombra").get("place_seconds", 1.8)) if ConfigLoader.is_valid else 1.8
+
+
 func interact(actor: BaseCharacter) -> bool:
 	if not can_interact(actor):
 		return false

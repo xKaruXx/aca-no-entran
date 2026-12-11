@@ -17,6 +17,8 @@ var is_being_carried: bool = false
 var is_in_escape_qte: bool = false
 var is_hidden: bool = false
 var is_carrying_chair: bool = false
+## Haciendo una acción que lleva tiempo (colocar trampa, barricar...): no se puede mover.
+var is_busy: bool = false
 var is_hyperfocused: bool = false
 var is_paralyzed: bool = false
 var fart_charges: int = 3
@@ -139,6 +141,11 @@ var _hyperfocus_blend: float = 0.0
 var _action_anim_type: String = ""
 var _action_anim_timer: float = 0.0
 var _action_anim_duration: float = 0.4
+var _busy_timer: float = 0.0
+var _busy_total: float = 0.0
+var _busy_clip: String = ""
+var _busy_label_key: String = ""
+var _busy_on_done: Callable = Callable()
 var _pencil_ear_pivot: Node3D = null
 var _pencil_hand_pivot: Node3D = null
 var _pencil_prop: Node3D = null
@@ -256,6 +263,10 @@ func _physics_process(delta: float) -> void:
 
 	_process_survival(delta)
 
+	if is_busy and (is_being_carried or is_captured or is_paralyzed or is_hidden
+			or not (GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE])):
+		cancel_timed_action()
+
 	if is_being_carried:
 		_set_trap_preview_visible(false)
 		_update_procedural_skeleton_anim(delta)
@@ -306,6 +317,10 @@ func _physics_process(delta: float) -> void:
 			move_and_slide()
 		if _paralyze_timer <= 0.0:
 			clear_fear_paralysis()
+		return
+
+	if is_busy:
+		_process_timed_action(delta)
 		return
 
 	if is_hidden:
@@ -717,7 +732,13 @@ func _handle_interact_action() -> void:
 
 	var nearest_interactable: InteractableBase = _find_nearest_interactable()
 	if nearest_interactable != null:
-		if nearest_interactable.interact(self):
+		var use_seconds: float = nearest_interactable.get_use_seconds(self)
+		if use_seconds > 0.0:
+			var target: InteractableBase = nearest_interactable
+			begin_timed_action(use_seconds, _busy_clip_for(target), "PROMPT_BUSY_ACTION", func() -> void:
+				if is_instance_valid(target) and target.can_interact(self):
+					target.interact(self))
+		elif nearest_interactable.interact(self):
 			_play_action_anim("interact", 0.38)
 		return
 
@@ -725,17 +746,77 @@ func _handle_interact_action() -> void:
 	if director == null:
 		return
 
+	if not (GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]):
+		return
+	# La posición se fija al empezar: mientras la arma no se mueve, así que es donde va a quedar.
 	var place_pos: Vector3 = _get_trap_place_world_pos()
 	if is_carrying_chair and director.has_method("place_free_chair_trap"):
-		if bool(director.call("place_free_chair_trap", place_pos, character_id)):
-			consume_carried_chair()
-			_play_action_anim("trap", 0.55)
+		begin_timed_action(_trap_place_seconds("silla"), "Fixing_Kneeling", "PROMPT_BUSY_TRAP", func() -> void:
+			if is_carrying_chair and bool(director.call("place_free_chair_trap", place_pos, character_id)):
+				consume_carried_chair())
 		return
 
-	if get_pocket_count(selected_trap_id) > 0 and director.has_method("place_pocket_trap"):
-		if bool(director.call("place_pocket_trap", selected_trap_id, place_pos, character_id)):
-			consume_pocket_item(selected_trap_id)
-			_play_action_anim("trap", 0.55)
+	var trap_id: String = selected_trap_id
+	if get_pocket_count(trap_id) > 0 and director.has_method("place_pocket_trap"):
+		begin_timed_action(_trap_place_seconds(trap_id), "Fixing_Kneeling", "PROMPT_BUSY_TRAP", func() -> void:
+			if get_pocket_count(trap_id) > 0 and bool(director.call("place_pocket_trap", trap_id, place_pos, character_id)):
+				consume_pocket_item(trap_id))
+
+
+func _trap_place_seconds(trap_id: String) -> float:
+	return float(ConfigLoader.get_trap_config(trap_id).get("place_seconds", 1.0))
+
+
+func _busy_clip_for(target: InteractableBase) -> String:
+	if target is InteractiveEntry:
+		return "Push" if (target as InteractiveEntry).is_door else "Interact"
+	return "Fixing_Kneeling"
+
+
+## Empieza una acción con duración: el personaje frena, hace la animación y al terminar se llama
+## on_done. Si lo interrumpen (lo agarran, se asusta...) se cancela sin gastar nada.
+func begin_timed_action(seconds: float, clip: String, label_key: String, on_done: Callable) -> bool:
+	if is_busy or seconds <= 0.0:
+		return false
+	is_busy = true
+	_busy_total = seconds
+	_busy_timer = seconds
+	_busy_clip = clip
+	_busy_label_key = label_key
+	_busy_on_done = on_done
+	_set_sneaking_state(false)
+	return true
+
+
+func cancel_timed_action() -> void:
+	if not is_busy:
+		return
+	is_busy = false
+	_busy_timer = 0.0
+	_busy_on_done = Callable()
+
+
+func get_busy_progress() -> float:
+	return 0.0 if not is_busy or _busy_total <= 0.0 else clampf(1.0 - _busy_timer / _busy_total, 0.0, 1.0)
+
+
+func _process_timed_action(delta: float) -> void:
+	_set_trap_preview_visible(false)
+	velocity.x = move_toward(velocity.x, 0.0, _friction * 2.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, _friction * 2.0 * delta)
+	if not is_hidden:
+		move_and_slide()
+	_busy_timer -= delta
+	if _is_prompt_owner() and EventBus != null:
+		var pct: int = int(round(get_busy_progress() * 100.0))
+		EventBus.interact_prompt_changed.emit(tr(_busy_label_key) % pct, global_position + Vector3(0.0, 1.6, 0.0), true)
+	_update_procedural_skeleton_anim(delta)
+	if _busy_timer <= 0.0:
+		var done: Callable = _busy_on_done
+		is_busy = false
+		_busy_on_done = Callable()
+		if done.is_valid():
+			done.call()
 
 
 func _find_captured_sibling_in_range() -> BaseCharacter:
@@ -1475,6 +1556,8 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			_retarget_animator.play_clip("Crouch_Idle", 0.15, 1.0)
 		elif is_hyperfocused:
 			_retarget_animator.set_locomotion(0.0, 0.0)
+		elif is_busy:
+			_retarget_animator.play_clip(_busy_clip, 0.14, 1.0)
 		else:
 			_retarget_animator.set_locomotion(h_speed if h_speed > 0.15 else 0.0, _anim_crouch_target)
 

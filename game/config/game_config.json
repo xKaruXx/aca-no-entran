@@ -84,7 +84,9 @@
     "rescue_min_seconds": 25.0,
     "rescue_max_seconds": 35.0,
     "taunt_window_seconds": 3.0,
-    "sketch_duration_seconds": 2.2
+    "sketch_duration_seconds": 2.2,
+    "door_barricade_seconds": 1.6,
+    "window_latch_seconds": 1.0
   },
   "localization": {
     "default_locale": "es",

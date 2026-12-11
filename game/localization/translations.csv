@@ -63,6 +63,8 @@ PROMPT_SEARCH_BOOKSHELF,[E] Revisar biblioteca,[E] Search bookshelf,[E] Vasculha
 PROMPT_HIDE_SOFA,[E] Esconderse detrás del sillón,[E] Hide behind sofa,[E] Esconder-se atrás do sofá,[E] 소파 뒤에 숨기,[E] 躲到沙发后面,[E] ソファの裏に隠れる
 PROMPT_HIDE_TABLE,[E] Esconderse bajo la mesa,[E] Hide under table,[E] Esconder-se sob a mesa,[E] 식탁 아래 숨기,[E] 躲到餐桌底下,[E] テーブルの下に隠れる
 PROMPT_EXIT_HIDE,[E] Salir del escondite,[E] Leave hiding spot,[E] Sair do esconderijo,[E] 은신처에서 나오기,[E] 离开躲藏点,[E] 隠れ場所から出る
+PROMPT_BUSY_TRAP,Armando trampa... %d%%,Setting trap... %d%%,Armando armadilha... %d%%,함정 설치 중... %d%%,正在布置陷阱... %d%%,罠を仕掛け中... %d%%
+PROMPT_BUSY_ACTION,Trabajando... %d%%,Working... %d%%,Trabalhando... %d%%,작업 중... %d%%,进行中... %d%%,作業中... %d%%
 PROMPT_RADIO_DECOY,[E] Prender radio a pilas,[E] Turn on battery radio,[E] Ligar rádio a pilhas,[E] 건전지 라디오 켜기,[E] 打开电池收音机,[E] 電池ラジオをつける
 PROMPT_RESCUE_TWIN,[E] Rescatar hermano,[E] Rescue sibling,[E] Resgatar irmão,[E] 형제 구출하기,[E] 救出兄弟,[E] 兄弟を助け出す
 HUD_HIDDEN,Oculto,Hidden,Escondido,숨음,躲藏中,隠れ中

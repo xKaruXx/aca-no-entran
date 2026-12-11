@@ -26,6 +26,12 @@ func interact(_actor: BaseCharacter) -> bool:
 	return false
 
 
+## Segundos que el personaje queda quieto haciendo la acción antes de que se ejecute interact().
+## 0 = instantáneo.
+func get_use_seconds(_actor: BaseCharacter) -> float:
+	return 0.0
+
+
 func get_prompt_world_pos() -> Vector3:
 	return global_position + prompt_offset
 

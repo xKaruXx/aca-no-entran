@@ -361,6 +361,7 @@
   "traps": {
     "bolitas": {
       "display_name_key": "TRAP_BOLITAS",
+      "place_seconds": 0.9,
       "onomatopoeia_key": "ONOM_SLIP",
       "tier": 1,
       "starting_stock": 3,
@@ -374,6 +375,7 @@
     },
     "silla": {
       "display_name_key": "TRAP_SILLA",
+      "place_seconds": 1.2,
       "onomatopoeia_key": "ONOM_BOING",
       "tier": 1,
       "starting_stock": 0,
@@ -386,6 +388,7 @@
     },
     "detergente": {
       "display_name_key": "TRAP_DETERGENTE",
+      "place_seconds": 1.5,
       "onomatopoeia_key": "ONOM_SPLASH",
       "tier": 1,
       "starting_stock": 2,
@@ -399,6 +402,7 @@
     },
     "alfombra": {
       "display_name_key": "TRAP_ALFOMBRA",
+      "place_seconds": 1.8,
       "onomatopoeia_key": "ONOM_RUG_SLIP",
       "tier": 1,
       "starting_stock": 0,

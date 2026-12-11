@@ -104,6 +104,13 @@ func get_prompt_text(_actor: BaseCharacter) -> String:
 	return tr("PROMPT_LATCH_WINDOW")
 
 
+func get_use_seconds(_actor: BaseCharacter) -> float:
+	var timings: Dictionary = ConfigLoader.get_gameplay_timings_config() if ConfigLoader.is_valid else {}
+	if is_door:
+		return float(timings.get("door_barricade_seconds", 1.6))
+	return float(timings.get("window_latch_seconds", 1.0))
+
+
 func interact(actor: BaseCharacter) -> bool:
 	if not can_interact(actor):
 		return false
