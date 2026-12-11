@@ -1,0 +1,11 @@
+# Godot 4
+.godot/
+*.translation
+export_presets.cfg
+*.import.cache
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

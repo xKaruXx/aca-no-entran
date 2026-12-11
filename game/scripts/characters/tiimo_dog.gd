@@ -1,0 +1,416 @@
+class_name TiimoDog
+extends CharacterBody3D
+## Mascota de la casa (Acto 1: Vínculo 0 -> 1). Celoso en la puerta principal; responde a pantufla/galletitas y orden [V].
+
+@onready var visual_root: Node3D = $VisualRoot
+@onready var body_mesh: MeshInstance3D = $VisualRoot/Body
+@onready var head_mesh: MeshInstance3D = $VisualRoot/Head
+@onready var ear_l_mesh: MeshInstance3D = $VisualRoot/EarL
+@onready var ear_r_mesh: MeshInstance3D = $VisualRoot/EarR
+@onready var tail_mesh: MeshInstance3D = $VisualRoot/Tail
+@onready var collar_mesh: MeshInstance3D = $VisualRoot/Collar
+@onready var status_label: Label3D = $StatusLabel
+
+var _walk_speed: float = 4.4
+var _base_alert_radius: float = 5.5
+var _base_command_bark_radius: float = 9.5
+var _alert_radius: float = 5.5
+var _bark_cooldown: float = 4.5
+var _command_bark_radius: float = 9.5
+var _home_spot: Vector3 = Vector3(-3.6, 0.0, -4.6)
+var _gravity: float = 9.8
+
+var _target_pos: Vector3 = Vector3(-3.6, 0.0, -4.6)
+var _has_move_target: bool = false
+var _pending_bark_on_arrival: bool = false
+var _bark_cd: float = 0.0
+var _patrol_timer: float = 0.0
+var _tail_phase: float = 0.0
+var _trot_phase: float = 0.0
+var _bark_anim_timer: float = 0.0
+var _fiambre_distract_timer: float = 0.0
+var _model_root: Node3D = null
+var _skeleton: Skeleton3D = null
+var _bone_indices: Dictionary = {}
+var _bone_rest_rots: Dictionary = {}
+var _bone_global_rest_quats: Dictionary = {}
+var _root_rest_pos: Vector3 = Vector3.ZERO
+var _dog_up_axis: Vector3 = Vector3.UP
+var _dog_left_axis: Vector3 = Vector3.LEFT
+var _dog_front_axis: Vector3 = Vector3.FORWARD
+var _is_initialized: bool = false
+
+
+func _ready() -> void:
+	add_to_group("tiimo")
+	if not ConfigLoader.is_valid:
+		return
+
+	var cfg: Dictionary = ConfigLoader.get_tiimo_config()
+	_walk_speed = float(cfg.get("walk_speed", 4.4))
+	_alert_radius = float(cfg.get("alert_radius", 5.5))
+	_base_alert_radius = _alert_radius
+	_bark_cooldown = float(cfg.get("bark_cooldown", 4.5))
+	_command_bark_radius = float(cfg.get("command_bark_radius", 9.5))
+	_base_command_bark_radius = _command_bark_radius
+	var home_arr: Array = cfg.get("home_spot", [-3.6, 0.0, -4.6])
+	if home_arr.size() >= 3:
+		_home_spot = Vector3(float(home_arr[0]), float(home_arr[1]), float(home_arr[2]))
+	_gravity = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+
+	_apply_palette(cfg)
+	_setup_tiimo_model(cfg)
+	call_deferred("_register_collision_exceptions")
+
+	if EventBus != null:
+		EventBus.tiimo_lured.connect(_on_tiimo_lured)
+		EventBus.tiimo_command_requested.connect(_on_tiimo_command_requested)
+		EventBus.tiimo_bribed_by_fiambre.connect(_on_tiimo_bribed_by_fiambre)
+		EventBus.tiimo_bond_changed.connect(_on_tiimo_bond_changed)
+		EventBus.restart_act_requested.connect(_on_restart_act_requested)
+		EventBus.progression_changed.connect(_on_progression_changed)
+
+	_apply_progression_bonuses()
+	_refresh_status_label()
+	_is_initialized = true
+
+
+func _physics_process(delta: float) -> void:
+	if not _is_initialized:
+		return
+
+	if GameState != null and (GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open):
+		velocity.x = 0.0
+		velocity.z = 0.0
+		move_and_slide()
+		return
+
+	if not is_on_floor():
+		velocity.y -= _gravity * delta
+	elif velocity.y < 0.0:
+		velocity.y = 0.0
+
+	_tail_phase += delta * (14.0 if (GameState != null and GameState.tiimo_bond_level >= 1) else 5.0)
+	if tail_mesh != null:
+		tail_mesh.rotation.z = sin(_tail_phase) * 0.45
+
+	if _bark_cd > 0.0:
+		_bark_cd = maxf(0.0, _bark_cd - delta)
+	if _fiambre_distract_timer > 0.0:
+		_fiambre_distract_timer = maxf(0.0, _fiambre_distract_timer - delta)
+
+	if GameState.is_ready and GameState.phase == GameState.PHASE_SIEGE and _bark_cd <= 0.0 and _fiambre_distract_timer <= 0.0:
+		if _is_enemy_in_range(_alert_radius):
+			_emit_bark(_alert_radius)
+
+	if _has_move_target:
+		var to_t: Vector3 = Vector3(_target_pos.x - global_position.x, 0.0, _target_pos.z - global_position.z)
+		var dist: float = to_t.length()
+		if dist <= 0.75:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			_has_move_target = false
+			if _pending_bark_on_arrival:
+				_pending_bark_on_arrival = false
+				_emit_bark(_command_bark_radius)
+		else:
+			var dir: Vector3 = to_t.normalized()
+			velocity.x = dir.x * _walk_speed
+			velocity.z = dir.z * _walk_speed
+			if visual_root != null:
+				visual_root.rotation.y = lerp_angle(visual_root.rotation.y, atan2(-dir.x, -dir.z), clampf(12.0 * delta, 0.0, 1.0))
+	else:
+		_patrol_timer += delta
+		var offset: Vector3 = Vector3(sin(_patrol_timer * 1.1) * 0.65, 0.0, cos(_patrol_timer * 0.9) * 0.45)
+		var idle_goal: Vector3 = _home_spot + offset
+		var to_idle: Vector3 = Vector3(idle_goal.x - global_position.x, 0.0, idle_goal.z - global_position.z)
+		if to_idle.length() > 0.25:
+			var idir: Vector3 = to_idle.normalized()
+			velocity.x = idir.x * (_walk_speed * 0.35)
+			velocity.z = idir.z * (_walk_speed * 0.35)
+			if visual_root != null:
+				visual_root.rotation.y = lerp_angle(visual_root.rotation.y, atan2(-idir.x, -idir.z), clampf(8.0 * delta, 0.0, 1.0))
+		else:
+			velocity.x = 0.0
+			velocity.z = 0.0
+
+	move_and_slide()
+	_update_tiimo_skeleton_anim(delta)
+
+
+func _emit_bark(radius: float) -> void:
+	_bark_cd = _bark_cooldown
+	_bark_anim_timer = 0.45
+	if EventBus != null:
+		EventBus.decoy_noise_emitted.emit(global_position, radius)
+		EventBus.tiimo_barked.emit(global_position, radius)
+		EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_BARK", global_position + Vector3(0.0, 1.1, 0.0), Color("#fbbf24"))
+
+
+func _is_enemy_in_range(radius: float) -> bool:
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		if node is ThiefNovato and not (node as ThiefNovato).is_fleeing():
+			var pos: Vector3 = (node as Node3D).global_position
+			if Vector2(pos.x - global_position.x, pos.z - global_position.z).length() <= radius:
+				return true
+	return false
+
+
+func _on_tiimo_lured(world_pos: Vector3, bond_gain: int, _item_type: String) -> void:
+	_target_pos = Vector3(world_pos.x, 0.0, world_pos.z)
+	_has_move_target = true
+	_pending_bark_on_arrival = false
+	var final_gain: int = bond_gain
+	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
+	if prog != null and prog.has_method("get_attribute_bonus"):
+		final_gain = int(round(float(bond_gain) * (1.0 + float(prog.call("get_attribute_bonus", "tiimo", "vinculo")))))
+	if GameState != null:
+		var leveled_up: bool = GameState.add_tiimo_bond(final_gain)
+		if EventBus != null:
+			EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_HAPPY", global_position + Vector3(0.0, 1.0, 0.0), Color("#f472b6"))
+			if leveled_up:
+				EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_LEVEL_UP", global_position + Vector3(0.0, 1.45, 0.0), Color("#4ade80"))
+
+
+func _on_tiimo_command_requested(caller_id: String) -> void:
+	if GameState == null or GameState.tiimo_bond_level < 1:
+		return
+	var caller_node: BaseCharacter = _find_twin(caller_id)
+	if caller_node == null:
+		return
+	_target_pos = Vector3(caller_node.global_position.x, 0.0, caller_node.global_position.z)
+	_has_move_target = true
+	_pending_bark_on_arrival = true
+	_bark_cd = 0.0
+
+
+func _on_tiimo_bribed_by_fiambre(world_pos: Vector3, distract_seconds: float) -> void:
+	if GameState != null and GameState.tiimo_bond_level >= 2:
+		return
+	_fiambre_distract_timer = maxf(_fiambre_distract_timer, distract_seconds)
+	_target_pos = Vector3(world_pos.x, 0.0, world_pos.z)
+	_has_move_target = true
+	_pending_bark_on_arrival = false
+	if EventBus != null:
+		EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_SALAME", global_position + Vector3(0.0, 1.0, 0.0), Color("#f97316"))
+
+
+func _on_tiimo_bond_changed(_bond_points: int, _bond_level: int, _threshold: int) -> void:
+	_refresh_status_label()
+
+
+func _on_progression_changed(_char_id: String) -> void:
+	_apply_progression_bonuses()
+
+
+func _apply_progression_bonuses() -> void:
+	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
+	if prog == null or not prog.has_method("get_attribute_bonus"):
+		return
+	var olfato_bonus: float = float(prog.call("get_attribute_bonus", "tiimo", "olfato"))
+	_alert_radius = _base_alert_radius * (1.0 + olfato_bonus)
+	_command_bark_radius = _base_command_bark_radius * (1.0 + olfato_bonus)
+
+
+func _on_restart_act_requested() -> void:
+	global_position = _home_spot
+	velocity = Vector3.ZERO
+	_target_pos = _home_spot
+	_has_move_target = false
+	_pending_bark_on_arrival = false
+	_bark_cd = 0.0
+	_fiambre_distract_timer = 0.0
+	_refresh_status_label()
+
+
+func _find_twin(char_id: String) -> BaseCharacter:
+	for node: Node in get_tree().get_nodes_in_group("twins"):
+		if node is BaseCharacter and (node as BaseCharacter).character_id == char_id:
+			return node as BaseCharacter
+	return null
+
+
+func _refresh_status_label() -> void:
+	if status_label == null:
+		return
+	var lvl: int = GameState.tiimo_bond_level if GameState.is_ready else 0
+	var pts: int = GameState.tiimo_bond_points if GameState.is_ready else 0
+	var thr: int = GameState.tiimo_bond_threshold if GameState.is_ready else 100
+	status_label.text = "%s (Nv.%d %d/%d)" % [tr("CHAR_TIIMO"), lvl, pts, thr]
+
+
+func _register_collision_exceptions() -> void:
+	for node: Node in get_tree().get_nodes_in_group("twins"):
+		if node is PhysicsBody3D:
+			add_collision_exception_with(node as PhysicsBody3D)
+
+
+func _apply_palette(cfg: Dictionary) -> void:
+	var body_col: Color = Color(str(cfg.get("body_color", "#f5f0e6")))
+	var ear_col: Color = Color(str(cfg.get("ear_color", "#d6cab8")))
+	var collar_col: Color = Color(str(cfg.get("collar_color", "#f59e0b")))
+	_set_mesh_mat(body_mesh, body_col, 0.88)
+	_set_mesh_mat(head_mesh, body_col, 0.85)
+	_set_mesh_mat(tail_mesh, body_col, 0.88)
+	_set_mesh_mat(ear_l_mesh, ear_col, 0.85)
+	_set_mesh_mat(ear_r_mesh, ear_col, 0.85)
+	_set_mesh_mat(collar_mesh, collar_col, 0.5)
+
+
+func _set_mesh_mat(mesh_node: MeshInstance3D, col: Color, rough: float) -> void:
+	if mesh_node == null:
+		return
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.roughness = rough
+	mesh_node.material_override = mat
+
+
+func _setup_tiimo_model(cfg: Dictionary) -> void:
+	var model_path: String = str(cfg.get("model_scene_path", ""))
+	if model_path.is_empty() or not ResourceLoader.exists(model_path) or visual_root == null:
+		return
+	var packed: PackedScene = load(model_path) as PackedScene
+	if packed == null:
+		return
+
+	var instance: Node3D = packed.instantiate() as Node3D
+	if instance == null:
+		return
+	instance.name = "ModelRig"
+	var m_scale: float = float(cfg.get("model_scale", 0.46))
+	var m_yaw: float = float(cfg.get("model_yaw_deg", 180.0))
+	instance.scale = Vector3.ONE * m_scale
+	instance.rotation_degrees = Vector3(0.0, m_yaw, 0.0)
+	visual_root.add_child(instance)
+	_model_root = instance
+
+	for ph: Node3D in [body_mesh, head_mesh, ear_l_mesh, ear_r_mesh, tail_mesh, collar_mesh]:
+		if ph != null:
+			ph.visible = false
+	if status_label != null:
+		status_label.position.y = float(cfg.get("status_label_height", 0.72))
+
+	_skeleton = _find_skeleton_recursive(instance)
+	if _skeleton == null:
+		return
+
+	var wanted_bones: Array[String] = [
+		"Root", "Spine_0", "Spine_2", "Spine_3", "Spine_4",
+		"Head_0", "Head_1", "bone_17", "bone_19",
+		"Tail_0", "Tail_1", "Tail_2",
+		"0_Left_Limb_0", "0_Left_Limb_1",
+		"0_Right_Limb_0", "0_Right_Limb_1",
+		"1_Left_Limb_0", "1_Left_Limb_1",
+		"1_Right_Limb_0", "1_Right_Limb_1"
+	]
+	for b_idx: int in range(_skeleton.get_bone_count()):
+		var b_name: String = _skeleton.get_bone_name(b_idx)
+		for key: String in wanted_bones:
+			if b_name.ends_with(":" + key) or b_name.ends_with("_" + key) or b_name == key:
+				_bone_indices[key] = b_idx
+				_bone_rest_rots[key] = _skeleton.get_bone_rest(b_idx).basis.get_rotation_quaternion()
+				var gb: Basis = _skeleton.get_bone_global_rest(b_idx).basis.orthonormalized()
+				_bone_global_rest_quats[key] = gb.get_rotation_quaternion()
+
+	if _bone_indices.has("Root"):
+		_root_rest_pos = _skeleton.get_bone_rest(int(_bone_indices["Root"])).origin
+
+	_compute_dog_orientation_axes()
+	_update_tiimo_skeleton_anim(0.016)
+
+
+func _find_skeleton_recursive(root: Node) -> Skeleton3D:
+	if root is Skeleton3D:
+		return root as Skeleton3D
+	for ch: Node in root.get_children():
+		var found: Skeleton3D = _find_skeleton_recursive(ch)
+		if found != null:
+			return found
+	return null
+
+
+func _compute_dog_orientation_axes() -> void:
+	var l_pos: Vector3 = _skeleton.get_bone_global_rest(int(_bone_indices["0_Left_Limb_0"])).origin if _bone_indices.has("0_Left_Limb_0") else Vector3.LEFT
+	var r_pos: Vector3 = _skeleton.get_bone_global_rest(int(_bone_indices["0_Right_Limb_0"])).origin if _bone_indices.has("0_Right_Limb_0") else Vector3.RIGHT
+	_dog_left_axis = (l_pos - r_pos).normalized()
+	if _dog_left_axis.length_squared() < 0.01:
+		_dog_left_axis = Vector3.LEFT
+
+	var back_pos: Vector3 = _skeleton.get_bone_global_rest(int(_bone_indices["Spine_0"])).origin if _bone_indices.has("Spine_0") else Vector3.ZERO
+	var front_pos: Vector3 = _skeleton.get_bone_global_rest(int(_bone_indices["Head_0"])).origin if _bone_indices.has("Head_0") else Vector3.FORWARD
+	var raw_front: Vector3 = (front_pos - back_pos)
+	raw_front -= _dog_left_axis * raw_front.dot(_dog_left_axis)
+	_dog_front_axis = raw_front.normalized() if raw_front.length_squared() > 0.01 else Vector3.FORWARD
+	_dog_up_axis = _dog_front_axis.cross(_dog_left_axis).normalized()
+
+
+func _pose_dog_bone_chain(key: String, parent_world_q: Quaternion, add_world_q: Quaternion) -> Quaternion:
+	if not _bone_indices.has(key) or _skeleton == null:
+		return parent_world_q
+	var b_idx: int = int(_bone_indices[key])
+	var rest_rot: Quaternion = _bone_rest_rots[key] as Quaternion
+	var g_rest_q: Quaternion = _bone_global_rest_quats[key] as Quaternion
+	var q_in_rest_world: Quaternion = parent_world_q.inverse() * add_world_q * parent_world_q
+	var q_local_delta: Quaternion = g_rest_q.inverse() * q_in_rest_world * g_rest_q
+	_skeleton.set_bone_pose_rotation(b_idx, (rest_rot * q_local_delta).normalized())
+	return (add_world_q * parent_world_q).normalized()
+
+
+func _update_tiimo_skeleton_anim(delta: float) -> void:
+	if _skeleton == null:
+		return
+
+	if _bark_anim_timer > 0.0:
+		_bark_anim_timer = maxf(0.0, _bark_anim_timer - delta)
+
+	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
+	var trot_weight: float = clampf(horiz_speed / maxf(0.5, _walk_speed * 0.6), 0.0, 1.0)
+	_trot_phase += delta * (4.0 + horiz_speed * 3.1)
+
+	var bounce: float = absf(sin(_trot_phase)) * 0.025 * trot_weight
+	var breath: float = sin(_tail_phase * 0.4) * 0.008 * (1.0 - trot_weight)
+	if _bone_indices.has("Root"):
+		_skeleton.set_bone_pose_position(int(_bone_indices["Root"]), _root_rest_pos + _dog_up_axis * (bounce + breath))
+
+	var body_pitch: float = cos(_trot_phase * 2.0) * 0.04 * trot_weight
+	var root_q: Quaternion = _pose_dog_bone_chain("Root", Quaternion.IDENTITY, Quaternion(_dog_left_axis, body_pitch))
+	var sp0_q: Quaternion = _pose_dog_bone_chain("Spine_0", root_q, Quaternion(_dog_left_axis, -body_pitch * 0.3))
+	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion.IDENTITY)
+	var sp3_q: Quaternion = _pose_dog_bone_chain("Spine_3", sp2_q, Quaternion.IDENTITY)
+	var sp4_q: Quaternion = _pose_dog_bone_chain("Spine_4", sp3_q, Quaternion.IDENTITY)
+
+	# Head & Ears (happy bob + bark nod)
+	var bark_pulse: float = sin((1.0 - _bark_anim_timer / 0.45) * PI) if _bark_anim_timer > 0.0 else 0.0
+	var head_pitch: float = -bark_pulse * 0.32 + sin(_trot_phase) * 0.06 * trot_weight
+	var h0_q: Quaternion = _pose_dog_bone_chain("Head_0", sp4_q, Quaternion(_dog_left_axis, head_pitch * 0.45))
+	var h1_q: Quaternion = _pose_dog_bone_chain("Head_1", h0_q, Quaternion(_dog_left_axis, head_pitch * 0.55))
+
+	var ear_flop: float = sin(_trot_phase) * 0.14 * trot_weight + bark_pulse * 0.25
+	_pose_dog_bone_chain("bone_17", h1_q, Quaternion(_dog_front_axis, -ear_flop))
+	_pose_dog_bone_chain("bone_19", h1_q, Quaternion(_dog_front_axis, ear_flop))
+
+	# Cascading Tail Wag
+	var wag_amp: float = 0.42 if (GameState != null and GameState.tiimo_bond_level >= 1) else 0.22
+	var wag0: float = sin(_tail_phase) * wag_amp * 0.45
+	var wag1: float = sin(_tail_phase - 0.6) * wag_amp * 0.65
+	var wag2: float = sin(_tail_phase - 1.2) * wag_amp * 0.85
+	var t0_q: Quaternion = _pose_dog_bone_chain("Tail_0", root_q, Quaternion(_dog_up_axis, wag0))
+	var t1_q: Quaternion = _pose_dog_bone_chain("Tail_1", t0_q, Quaternion(_dog_up_axis, wag1))
+	_pose_dog_bone_chain("Tail_2", t1_q, Quaternion(_dog_up_axis, wag2))
+
+	# Diagonal quadruped trot
+	var diag_a: float = sin(_trot_phase) * 0.48 * trot_weight
+	var diag_b: float = -diag_a
+
+	var fl0_q: Quaternion = _pose_dog_bone_chain("0_Left_Limb_0", sp3_q, Quaternion(_dog_left_axis, -diag_a))
+	_pose_dog_bone_chain("0_Left_Limb_1", fl0_q, Quaternion(_dog_left_axis, maxf(0.0, diag_a) * 0.65))
+
+	var fr0_q: Quaternion = _pose_dog_bone_chain("0_Right_Limb_0", sp3_q, Quaternion(_dog_left_axis, -diag_b))
+	_pose_dog_bone_chain("0_Right_Limb_1", fr0_q, Quaternion(_dog_left_axis, maxf(0.0, diag_b) * 0.65))
+
+	var hl0_q: Quaternion = _pose_dog_bone_chain("1_Left_Limb_0", root_q, Quaternion(_dog_left_axis, -diag_b))
+	_pose_dog_bone_chain("1_Left_Limb_1", hl0_q, Quaternion(_dog_left_axis, -maxf(0.0, diag_b) * 0.55))
+
+	var hr0_q: Quaternion = _pose_dog_bone_chain("1_Right_Limb_0", root_q, Quaternion(_dog_left_axis, -diag_a))
+	_pose_dog_bone_chain("1_Right_Limb_1", hr0_q, Quaternion(_dog_left_axis, -maxf(0.0, diag_a) * 0.55))

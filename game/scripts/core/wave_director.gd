@@ -1,0 +1,419 @@
+extends Node3D
+## Orquesta el flujo del Acto 1 (PREP -> SIEGE -> VICTORY/DEFEAT), spawn afuera de entradas y trampas.
+
+const CLEANUP_MESS_SCRIPT := preload("res://scripts/world/interactive_cleanup_mess.gd")
+
+@export var trap_scene: PackedScene
+@export var thief_scene: PackedScene
+@export var traps_container_path: NodePath
+@export var enemies_container_path: NodePath
+@export var characters_container_path: NodePath
+
+var _traps_container: Node3D = null
+var _enemies_container: Node3D = null
+var _characters_container: Node3D = null
+
+var _prep_duration: float = 60.0
+var _prep_remaining: float = 60.0
+var _thieves_to_spawn: int = 2
+var _spawned_count: int = 0
+var _spawn_interval: float = 3.5
+var _spawn_timer: float = 0.0
+var _rescue_seconds: float = 28.0
+var _street_spawn_z: float = -12.2
+var _bounds_min: Vector2 = Vector2(-7.2, -5.2)
+var _bounds_max: Vector2 = Vector2(7.2, 5.2)
+var _penitence_spot: Vector3 = Vector3(-5.0, 0.0, 4.4)
+var _entry_points: Array[Vector3] = []
+var _exit_points: Array[Vector3] = []
+var _patrol_waypoints: Array[Vector3] = []
+var _entries: Array[InteractiveEntry] = []
+var _initial_spawns: Dictionary = {}
+var _route_markers_root: Node3D = null
+var _route_reveal_remaining: float = 0.0
+var _wave_roster: Array[String] = []
+var _type_spawn_counts: Dictionary = {}
+var _is_ready: bool = false
+
+
+func _ready() -> void:
+	add_to_group("wave_director")
+	if not ConfigLoader.is_valid or not GameState.is_ready:
+		push_error("[WaveDirector] FAIL FAST: Autoloads de configuracion/estado no validos.")
+		return
+
+	_traps_container = get_node_or_null(traps_container_path) as Node3D
+	_enemies_container = get_node_or_null(enemies_container_path) as Node3D
+	_characters_container = get_node_or_null(characters_container_path) as Node3D
+
+	if _traps_container == null or _enemies_container == null or _characters_container == null:
+		push_error("[WaveDirector] FAIL FAST: Faltan referencias a contenedores en escena.")
+		return
+
+	_load_wave_config()
+	_cache_initial_spawns()
+	_cache_entries()
+	_build_route_markers()
+
+	if EventBus != null:
+		EventBus.start_wave_requested.connect(_on_start_wave_requested)
+		EventBus.restart_act_requested.connect(_on_restart_act_requested)
+		EventBus.thief_routed.connect(_on_thief_routed)
+		EventBus.route_reveal_requested.connect(_on_route_reveal_requested)
+		EventBus.start_game_requested.connect(_on_start_game_requested)
+		EventBus.return_to_menu_requested.connect(_on_return_to_menu_requested)
+		EventBus.difficulty_changed.connect(_on_difficulty_changed)
+		EventBus.phase_changed.connect(_on_phase_changed)
+
+	_prep_remaining = _prep_duration
+	EventBus.wave_progress_changed.emit(0, _thieves_to_spawn, _prep_remaining)
+	_is_ready = true
+
+
+func _process(delta: float) -> void:
+	if not _is_ready:
+		return
+
+	if GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open:
+		return
+
+	if _route_reveal_remaining > 0.0:
+		_route_reveal_remaining = maxf(0.0, _route_reveal_remaining - delta)
+		if _route_reveal_remaining <= 0.0 and _route_markers_root != null:
+			_route_markers_root.visible = false
+
+	if GameState.phase == GameState.PHASE_PREP:
+		if GameState.tutorial_active:
+			return
+		_prep_remaining = maxf(0.0, _prep_remaining - delta)
+		EventBus.wave_progress_changed.emit(GameState.routed_thieves, _thieves_to_spawn, _prep_remaining)
+		if _prep_remaining <= 0.0:
+			_begin_siege()
+	elif GameState.phase == GameState.PHASE_SIEGE:
+		if _spawned_count < _thieves_to_spawn:
+			_spawn_timer -= delta
+			if _spawn_timer <= 0.0:
+				_spawn_next_thief()
+				_spawn_timer = _spawn_interval
+	elif GameState.phase == GameState.PHASE_CLEANUP:
+		GameState.cleanup_remaining = maxf(0.0, GameState.cleanup_remaining - delta)
+		EventBus.cleanup_progress_changed.emit(GameState.cleanup_cleaned_mess, GameState.cleanup_total_mess, GameState.cleanup_remaining)
+		if GameState.cleanup_remaining <= 0.0:
+			GameState.finish_express_cleanup()
+
+
+func try_place_trap(trap_id: String, world_pos: Vector3, placer_id: String) -> bool:
+	if not _is_ready or trap_scene == null:
+		return false
+	if not (GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]):
+		return false
+	if not GameState.consume_trap_stock(trap_id):
+		return false
+	return _spawn_trap_node(trap_id, world_pos, placer_id)
+
+
+func place_free_chair_trap(world_pos: Vector3, placer_id: String) -> bool:
+	if not _is_ready or trap_scene == null:
+		return false
+	if not (GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]):
+		return false
+	return _spawn_trap_node("silla", world_pos, placer_id)
+
+
+func place_pocket_trap(trap_id: String, world_pos: Vector3, placer_id: String) -> bool:
+	if not _is_ready or trap_scene == null:
+		return false
+	if not (GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]):
+		return false
+	return _spawn_trap_node(trap_id, world_pos, placer_id)
+
+
+func _spawn_trap_node(trap_id: String, world_pos: Vector3, placer_id: String) -> bool:
+	var clamped_pos: Vector3 = Vector3(
+		clampf(world_pos.x, _bounds_min.x, _bounds_max.x),
+		0.0,
+		clampf(world_pos.z, _bounds_min.y, _bounds_max.y)
+	)
+
+	var trap_node: Node = trap_scene.instantiate()
+	_traps_container.add_child(trap_node)
+	if trap_node is Node3D:
+		(trap_node as Node3D).global_position = clamped_pos
+	if trap_node.has_method("setup"):
+		trap_node.call("setup", trap_id)
+
+	EventBus.trap_placed.emit(trap_id, clamped_pos, placer_id)
+	return true
+
+
+func _begin_siege() -> void:
+	if GameState.phase != GameState.PHASE_PREP:
+		return
+	GameState.set_phase(GameState.PHASE_SIEGE)
+	_spawned_count = 0
+	_type_spawn_counts.clear()
+	_spawn_timer = _spawn_interval
+	EventBus.wave_progress_changed.emit(GameState.routed_thieves, _thieves_to_spawn, 0.0)
+	_spawn_next_thief()
+
+
+func _spawn_next_thief() -> void:
+	if thief_scene == null:
+		return
+
+	if _entries.is_empty():
+		_cache_entries()
+
+	var idx: int = _spawned_count
+	var enemy_type: String = _wave_roster[idx] if idx < _wave_roster.size() else "chorro_novato"
+	var variant_idx: int = int(_type_spawn_counts.get(enemy_type, 0))
+	_type_spawn_counts[enemy_type] = variant_idx + 1
+
+	var thief_node: Node = thief_scene.instantiate()
+	thief_node.name = "%s_%d" % [enemy_type, idx + 1]
+	if thief_node is ThiefNovato:
+		var thief_typed: ThiefNovato = thief_node as ThiefNovato
+		thief_typed.enemy_id = enemy_type
+		thief_typed.model_variant_index = variant_idx
+	_enemies_container.add_child(thief_node)
+
+	var wp_start: int = (idx * 2) % max(1, _patrol_waypoints.size())
+	if not _entries.is_empty():
+		var entry: InteractiveEntry = _entries[idx % _entries.size()]
+		var spawn_pos: Vector3 = Vector3(entry.get_outside_position().x, 0.0, _street_spawn_z)
+		if thief_node is Node3D:
+			(thief_node as Node3D).global_position = spawn_pos
+		if thief_node is ThiefNovato:
+			(thief_node as ThiefNovato).setup_entry(entry, _patrol_waypoints, _penitence_spot, _rescue_seconds, wp_start)
+	elif not _entry_points.is_empty():
+		var fallback_entry: Vector3 = _entry_points[idx % _entry_points.size()]
+		var fallback_exit: Vector3 = _exit_points[idx % _exit_points.size()] if not _exit_points.is_empty() else fallback_entry
+		if thief_node is Node3D:
+			(thief_node as Node3D).global_position = fallback_entry
+		if thief_node is ThiefNovato:
+			(thief_node as ThiefNovato).setup_route(fallback_exit, _patrol_waypoints, _penitence_spot, _rescue_seconds, wp_start)
+
+	_spawned_count += 1
+
+
+func _on_start_wave_requested() -> void:
+	if GameState.phase != GameState.PHASE_PREP:
+		return
+	if GameState.tutorial_active and not GameState.tutorial_can_start_wave:
+		var prompt_pos: Vector3 = Vector3.ZERO
+		for node: Node in get_tree().get_nodes_in_group("twins"):
+			if node is BaseCharacter and (node as BaseCharacter).is_controlled:
+				prompt_pos = (node as Node3D).global_position + Vector3(0.0, 1.4, 0.0)
+				break
+		if EventBus != null:
+			EventBus.onomatopoeia_requested.emit("TUT_LOCKED_START", prompt_pos, Color("#fbbf24"))
+		return
+	_prep_remaining = 0.0
+	_begin_siege()
+
+
+func _on_restart_act_requested() -> void:
+	_reset_world_actors(false)
+
+
+func _on_start_game_requested() -> void:
+	_reset_world_actors(false)
+
+
+func _on_return_to_menu_requested() -> void:
+	_reset_world_actors(true)
+
+
+func _on_difficulty_changed(_diff_key: String) -> void:
+	_refresh_difficulty_numbers()
+
+
+func _on_phase_changed(new_phase: String) -> void:
+	if new_phase == GameState.PHASE_CLEANUP:
+		_start_express_cleanup()
+
+
+func _reset_world_actors(start_in_menu: bool) -> void:
+	_refresh_difficulty_numbers()
+	for child: Node in _traps_container.get_children():
+		child.queue_free()
+	for child: Node in _enemies_container.get_children():
+		child.queue_free()
+	for node: Node in get_tree().get_nodes_in_group("gas_clouds"):
+		node.queue_free()
+	_route_reveal_remaining = 0.0
+	if _route_markers_root != null:
+		_route_markers_root.visible = false
+
+	for node: Node in get_tree().get_nodes_in_group("interactables"):
+		if node is InteractableBase:
+			(node as InteractableBase).reset_interactable()
+
+	for child: Node in _characters_container.get_children():
+		if child is BaseCharacter:
+			var twin: BaseCharacter = child as BaseCharacter
+			var spawn_pos: Vector3 = _initial_spawns.get(twin.character_id, twin.global_position)
+			twin.reset_for_act(spawn_pos)
+
+	_spawned_count = 0
+	_type_spawn_counts.clear()
+	_spawn_timer = 0.0
+	_prep_remaining = _prep_duration
+	if EventBus != null:
+		EventBus.power_restored_changed.emit(false)
+	GameState.reset_for_act1(start_in_menu)
+	EventBus.wave_progress_changed.emit(0, _thieves_to_spawn, _prep_remaining)
+
+
+func _start_express_cleanup() -> void:
+	for child: Node in _enemies_container.get_children():
+		child.queue_free()
+	for node: Node in get_tree().get_nodes_in_group("gas_clouds"):
+		node.queue_free()
+
+	var cleanup_cfg: Dictionary = ConfigLoader.get_express_cleanup_config()
+	var timings_cfg: Dictionary = ConfigLoader.get_gameplay_timings_config()
+	var min_mess: int = int(cleanup_cfg.get("min_mess_count", 3))
+	var max_mess: int = int(cleanup_cfg.get("max_mess_count", 6))
+	var duration_sec: float = float(timings_cfg.get("express_cleanup_seconds", 15.0))
+
+	var mess_positions: Array[Vector3] = []
+	for child: Node in _traps_container.get_children():
+		if child is Node3D and not (child is InteractiveCleanupMess):
+			mess_positions.append((child as Node3D).global_position)
+		child.queue_free()
+
+	for raw_pos: Variant in cleanup_cfg.get("default_mess_spots", []):
+		if mess_positions.size() >= min_mess:
+			break
+		if raw_pos is Array:
+			var spot: Vector3 = _vec3_from_array(raw_pos as Array)
+			mess_positions.append(spot)
+
+	var target_count: int = clampi(mess_positions.size(), min_mess, max_mess)
+	for i: int in range(target_count):
+		var mess: InteractiveCleanupMess = CLEANUP_MESS_SCRIPT.new()
+		mess.name = "CleanupMess_%d" % (i + 1)
+		_traps_container.add_child(mess)
+		mess.global_position = Vector3(mess_positions[i].x, 0.0, mess_positions[i].z)
+
+	if EventBus != null:
+		EventBus.power_restored_changed.emit(true)
+		var active_twin: Node3D = _get_active_twin_node()
+		if active_twin != null:
+			EventBus.onomatopoeia_requested.emit("ONOM_POWER_BACK", active_twin.global_position + Vector3(0.0, 1.8, 0.0), Color("#facc15"))
+	GameState.begin_express_cleanup(target_count, duration_sec)
+
+
+func _get_active_twin_node() -> Node3D:
+	for child: Node in _characters_container.get_children():
+		if child is BaseCharacter and (child as BaseCharacter).is_controlled:
+			return child as Node3D
+	return null
+
+
+func _refresh_difficulty_numbers() -> void:
+	var cfg: Dictionary = ConfigLoader.get_act1_wave_config()
+	var diff_key: String = GameState.selected_difficulty if GameState != null else "chorros_novatos"
+	var diff_cfg: Dictionary = ConfigLoader.get_difficulty(diff_key)
+	_wave_roster = ConfigLoader.get_difficulty_wave_roster(diff_key)
+	_thieves_to_spawn = maxi(2, _wave_roster.size())
+	_prep_duration = float(diff_cfg.get("prep_seconds", cfg.get("prep_seconds", 60.0)))
+
+
+func _on_thief_routed(_thief_name: String) -> void:
+	EventBus.wave_progress_changed.emit(GameState.routed_thieves, _thieves_to_spawn, 0.0)
+
+
+func _on_route_reveal_requested(duration_seconds: float) -> void:
+	_route_reveal_remaining = maxf(_route_reveal_remaining, duration_seconds)
+	if _route_markers_root != null:
+		_route_markers_root.visible = true
+
+
+func _build_route_markers() -> void:
+	_route_markers_root = Node3D.new()
+	_route_markers_root.name = "RouteMarkers"
+	_route_markers_root.visible = false
+	add_child(_route_markers_root)
+
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.22, 0.74, 0.97, 0.7)
+	mat.emission_enabled = true
+	mat.emission = Color(0.22, 0.74, 0.97, 1.0)
+	mat.emission_energy_multiplier = 1.4
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	for wp: Vector3 in _patrol_waypoints:
+		var marker: MeshInstance3D = MeshInstance3D.new()
+		var torus: TorusMesh = TorusMesh.new()
+		torus.inner_radius = 0.25
+		torus.outer_radius = 0.38
+		marker.mesh = torus
+		marker.scale = Vector3(1.0, 0.15, 1.0)
+		marker.position = Vector3(wp.x, 0.04, wp.z)
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		marker.material_override = mat
+		_route_markers_root.add_child(marker)
+
+
+func _cache_initial_spawns() -> void:
+	_initial_spawns.clear()
+	for child: Node in _characters_container.get_children():
+		if child is BaseCharacter:
+			var twin: BaseCharacter = child as BaseCharacter
+			_initial_spawns[twin.character_id] = twin.global_position
+
+
+func _cache_entries() -> void:
+	_entries.clear()
+	var window_entry: InteractiveEntry = null
+	var door_entry: InteractiveEntry = null
+	for node: Node in get_tree().get_nodes_in_group("entries"):
+		if node is InteractiveEntry:
+			var entry: InteractiveEntry = node as InteractiveEntry
+			if entry.entry_id == "front_window":
+				window_entry = entry
+			elif entry.entry_id == "front_door":
+				door_entry = entry
+			else:
+				_entries.append(entry)
+	if window_entry != null:
+		_entries.insert(0, window_entry)
+	if door_entry != null:
+		_entries.append(door_entry)
+
+
+func _load_wave_config() -> void:
+	var cfg: Dictionary = ConfigLoader.get_act1_wave_config()
+	_refresh_difficulty_numbers()
+	_spawn_interval = float(cfg.get("spawn_interval_seconds", 3.5))
+	_rescue_seconds = float(cfg.get("rescue_seconds", 28.0))
+	_street_spawn_z = float(cfg.get("street_spawn_z", -12.2))
+
+	var min_arr: Array = cfg.get("room_bounds_min", [-7.2, -5.2])
+	var max_arr: Array = cfg.get("room_bounds_max", [7.2, 5.2])
+	if min_arr.size() >= 2:
+		_bounds_min = Vector2(float(min_arr[0]), float(min_arr[1]))
+	if max_arr.size() >= 2:
+		_bounds_max = Vector2(float(max_arr[0]), float(max_arr[1]))
+
+	_penitence_spot = _vec3_from_array(cfg.get("penitence_spot", [-5.0, 0.0, 4.4]))
+	_entry_points = _vec3_list(cfg.get("entry_points", []))
+	_exit_points = _vec3_list(cfg.get("exit_points", []))
+	_patrol_waypoints = _vec3_list(cfg.get("patrol_waypoints", []))
+
+
+func _vec3_list(raw_list: Array) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for item: Variant in raw_list:
+		if item is Array:
+			result.append(_vec3_from_array(item as Array))
+	return result
+
+
+func _vec3_from_array(arr: Array) -> Vector3:
+	if arr.size() < 3:
+		return Vector3.ZERO
+	return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))

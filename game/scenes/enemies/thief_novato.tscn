@@ -1,0 +1,70 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/thief_novato.gd" id="1_thief"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_thief"]
+radius = 0.34
+height = 1.65
+
+[sub_resource type="BoxMesh" id="BoxMesh_coat"]
+size = Vector3(0.56, 0.92, 0.36)
+
+[sub_resource type="SphereMesh" id="SphereMesh_head"]
+radius = 0.24
+height = 0.48
+
+[sub_resource type="SphereMesh" id="SphereMesh_beanie"]
+radius = 0.26
+height = 0.32
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_flash"]
+top_radius = 0.045
+bottom_radius = 0.045
+height = 0.24
+
+[node name="ThiefNovato" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_thief")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.825, 0)
+shape = SubResource("CapsuleShape3D_thief")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="Coat" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
+mesh = SubResource("BoxMesh_coat")
+
+[node name="Head" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.24, 0)
+mesh = SubResource("SphereMesh_head")
+
+[node name="Beanie" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0.02)
+mesh = SubResource("SphereMesh_beanie")
+
+[node name="FlashlightMesh" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0.28, 0.72, -0.24)
+mesh = SubResource("CylinderMesh_flash")
+
+[node name="FlashlightSpot" type="SpotLight3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0.72, -0.36)
+light_color = Color(0.95, 0.97, 1, 1)
+light_energy = 4.2
+shadow_enabled = true
+spot_range = 7.0
+spot_angle = 32.0
+
+[node name="VisionConeMesh" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+cast_shadow = 0
+
+[node name="MoralLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
+visible = false
+billboard = 1
+text = "100/100"
+font_size = 28
+outline_size = 6

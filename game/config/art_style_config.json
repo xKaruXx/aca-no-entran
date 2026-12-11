@@ -1,0 +1,92 @@
+{
+  "palette": {
+    "wood_plank_a": "#9e6f47",
+    "wood_plank_b": "#855a36",
+    "wood_grout": "#4a311e",
+    "wood_warm": "#96643c",
+    "wood_dark": "#563723",
+    "wood_trim": "#d9cdb8",
+    "wall_cream": "#e8dcc6",
+    "wall_baseboard": "#6e4930",
+    "wall_cutaway_top": "#5a514c",
+    "brick_a": "#8d4d3c",
+    "brick_b": "#733c2e",
+    "brick_mortar": "#b8a998",
+    "rug_base": "#d8ccb4",
+    "rug_border": "#9e8d74",
+    "sofa_fabric": "#cdc3b0",
+    "sofa_cushion_a": "#c95d4a",
+    "sofa_cushion_b": "#467380",
+    "curtain": "#ddd4c2",
+    "lawn_a": "#25402a",
+    "lawn_b": "#1c3220",
+    "bush_a": "#2d5432",
+    "bush_b": "#3f6b3e",
+    "flower_accent": "#e68a5c",
+    "pathway_stone": "#8c857b",
+    "sidewalk": "#7a7d82",
+    "asphalt": "#262930",
+    "fence_wood": "#6c4a32",
+    "terracotta": "#ba5d3b",
+    "soil": "#3d281c",
+    "brass": "#d8b25c",
+    "tv_frame": "#1c2026",
+    "tv_screen": "#10151c",
+    "speaker_body": "#422b1e",
+    "speaker_cone": "#1e2128",
+    "radio_body": "#b34232",
+    "lamp_shade": "#f6e8c8",
+    "lamp_glow": "#ffcf7a",
+    "fruit_orange": "#e8842c",
+    "fruit_green": "#7cb342",
+    "slipper_leather": "#9c663d",
+    "plate_ceramic": "#8fa5b8",
+    "biscuit_tan": "#c9985b",
+    "backpack_blue": "#2f5fa8",
+    "book_colors": [
+      "#b84238",
+      "#35638c",
+      "#3b754e",
+      "#d49e39",
+      "#6c4b7a",
+      "#d9ccb4"
+    ]
+  },
+  "shader_params": {
+    "toon_bands": 3.0,
+    "rim_strength": 0.14,
+    "plank_length": 1.6,
+    "plank_width": 0.26,
+    "baseboard_height": 0.24,
+    "brick_width": 0.42,
+    "brick_height": 0.18,
+    "rug_border_width": 0.08
+  },
+  "interior_lamps": {
+    "shade_emission_on": 1.65,
+    "living_floor_lamp": {
+      "pos": [-7.1, 0.0, -2.5],
+      "color": "#ffcf7a",
+      "energy": 2.2,
+      "range": 7.5
+    },
+    "dining_pendant_lamp": {
+      "pos": [4.6, 2.55, 0.8],
+      "color": "#ffd68c",
+      "energy": 2.6,
+      "range": 8.5
+    },
+    "side_table_lamp": {
+      "pos": [-0.1, 0.58, 4.85],
+      "color": "#ffc973",
+      "energy": 1.5,
+      "range": 5.5
+    },
+    "street_lamp": {
+      "pos": [-6.8, 3.25, -12.55],
+      "color": "#ffd996",
+      "energy": 2.4,
+      "range": 9.0
+    }
+  }
+}

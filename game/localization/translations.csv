@@ -1,0 +1,253 @@
+keys,es,en,pt_BR,ko,zh_CN,ja
+GAME_TITLE,¡Acá no entran!,Not in Our House!,Aqui Não Entram!,여긴 못 들어와!,休想进来！,ここには入れない！
+UI_PLAY,Jugar,Play,Jogar,플레이,开始游戏,プレイ
+UI_COOP,Cooperativo,Co-op,Cooperativo,협동 플레이,合作模式,協力プレイ
+UI_ENDLESS,Noche Interminable,Endless Night,Noite Interminável,끝없는 밤,无尽之夜,エンドレスナイト
+UI_SETTINGS,Opciones,Settings,Opções,설정,设置,設定
+UI_LANGUAGE,Idioma,Language,Idioma,언어,语言,言語
+UI_QUIT,Salir,Quit,Sair,나가기,退出,終了
+UI_TACTICAL_PAUSE,Pausa Táctica,Tactical Pause,Pausa Tática,전술 일시정지,战术暂停,タクティカルポーズ
+CHAR_MAXIMO,Máximo,Maximo,Máximo,막시모,马克西莫,マキシモ
+CHAR_CONSTANTINO,Constantino,Constantino,Constantino,콘스탄티노,康斯坦丁诺,コンスタンティーノ
+DIFF_EASY,Fácil (Chorros Novatos),Easy (Rookie Burglars),Fácil (Ladrões Novatos),쉬움 (초보 도둑단),简单（菜鸟小偷）,かんたん（新米ドロボウ）
+DIFF_NORMAL,Normal (La Banda del Barrio),Normal (Neighborhood Crew),Normal (Bando do Bairro),보통 (동네 패거리),普通（街区团伙）,ふつう（ご近所ギャング）
+DIFF_HARD,Difícil (Los Pesados),Hard (The Heavyweights),Difícil (Os Pesadões),어려움 (베테랑 강도단),困难（硬汉盗贼团）,むずかしい（大物ギャング）
+DIFF_CHAOS,Caos Total (Experto / Coop),Total Chaos (Expert / Co-op),Caos Total (Perito / Coop),완전 대혼란 (전문가 / 협동),全面混乱（专家 / 合作）,カオス（達人 / 協力）
+SKILL_CHAMUYO,Chamuyo,Smooth Talk,Lábia,현란한 말빨,花言巧语,口車トーク
+SKILL_PEDO,Pedo a Voluntad,Fart on Command,Peido à Vontade,원할 때 뀌는 방귀,随心放屁,オナラ発射
+SKILL_MARCAR_TERRITORIO,Marcar Territorio,Mark Territory,Marcar Território,영역 표시,标记地盘,マーキング
+SKILL_RETRATO,Retrato del Chorro,Crook Caricature,Retrato do Ladrão,도둑 캐리커처,盗贼速写,ドロボウ似顔絵
+SKILL_BURLA,Burla de Remate,Finisher Taunt,Zombaria Final,피니시 도발,终结嘲讽,とどめの挑発
+SKILL_CONEXION,Conexión de Gemelos,Twin Connection,Conexão de Gêmeos,쌍둥이 텔레파시,双胞胎默契,ふたごの以心伝心
+SKILL_CARITA_SANTO,Carita de Santo,Innocent Puppy Face,Carinha de Anjo,천진난만한 표정,装无辜小狗脸,無実の子犬顔
+ONOM_FART,¡PRRRT!,*PRRRT!*,PUMMM!,뿡!,噗——！,ブッ！
+ONOM_BARK,¡GUAAAU!,*WOOF!*,AU AU!,멍멍!,汪汪！,ワンワン！
+ONOM_SPLASH,¡SPLASH!,*SPLASH!*,SPLASH!,철퍽!,哗啦！,バシャッ！
+ONOM_SLIP,¡FIIIU-PLAF!,*WHOOPS-THUD!*,ZUPT-PLAF!,미끄덩-쿵!,哧溜——咚！,ツルッ・ドテッ！
+ONOM_BOING,¡BOING!,*BOING!*,BOING!,띠용!,嘣！,ボヨヨン！
+HUD_MODE_1P,1 Jugador,1 Player,1 Jogador,1인 플레이,单人模式,1人プレイ
+HUD_MODE_2P_LOCAL,Coop Local 2P,Local Co-op 2P,Coop Local 2J,로컬 협동 2인,本地双人合作,ローカル協力2P
+HUD_ACTIVE,Activo,Active,Ativo,활성,当前,操作中
+HUD_STANDBY,Espera,Standby,Espera,대기,待命,待機
+HUD_STATE_STANDING,De pie,Standing,Em pé,서 있음,站立,立ち
+HUD_STATE_SNEAKING,Agachado,Sneaking,Agachado,웅크림,潜行,しゃがみ
+HUD_FLASHLIGHT_ON,Linterna: ON,Flashlight: ON,Lanterna: ON,손전등: 켜짐,手电筒：开,懐中電灯: ON
+HUD_FLASHLIGHT_OFF,Linterna: OFF,Flashlight: OFF,Lanterna: OFF,손전등: 꺼짐,手电筒：关,懐中電灯: OFF
+HUD_HINT_1P,WASD: Mover | E: Interactuar / Trampa | Z: Bolitas/Detergente | Tab: Cambiar | C: Seguime/Quedate | Espacio: Cámara Lenta | G: ¡Que vengan! | F4: Reiniciar,WASD: Move | E: Interact / Trap | Z: Marbles/Soap | Tab: Switch | C: Follow/Stay | Space: Slow-Mo | G: Start Wave | F4: Restart,WASD: Mover | E: Interagir / Armadilha | Z: Bolinhas/Detergente | Tab: Trocar | C: Seguir/Ficar | Espaço: Câmera Lenta | G: Iniciar Onda | F4: Reiniciar,WASD: 이동 | E: 상호작용/함정 | Z: 구슬/세제 | Tab: 전환 | C: 따라오기/대기 | Space: 슬로모 | G: 웨이브 시작 | F4: 재시작,WASD：移动 | E：互动/陷阱 | Z：弹珠/洗洁精 | Tab：切换 | C：跟随/留守 | 空格：战术慢动作 | G：开始波次 | F4：重开,WASD: 移動 | E: アクション/わな | Z: ビー玉/洗剤 | Tab: 切替 | C: ついてきて/待機 | Space: スロー | G: 襲撃開始 | F4: リスタート
+HUD_HINT_2P,P1: WASD + Shift + F + Z + E | P2: Flechas/Pad + M/B + Enter/RT + K Trampa + L Armar/Rescatar | G: Oleada | F2: 1P | F4: Reiniciar,P1: WASD + Shift + F + Z + E | P2: Arrows/Pad + M/B + Enter/RT + K Trap + L Place/Rescue | G: Wave | F2: 1P | F4: Restart,P1: WASD + Shift + F + Z + E | P2: Setas/Pad + M/B + Enter/RT + K Armadilha + L Armar/Resgatar | G: Onda | F2: 1J | F4: Reiniciar,P1: WASD + Shift + F + Z + E | P2: 방향키/패드 + M/B + Enter/RT + K 함정 + L 설치/구출 | G: 웨이브 | F2: 1인 | F4: 재시작,P1：WASD + Shift + F + Z + E | P2：方向键/手柄 + M/B + Enter/RT + K 陷阱 + L 布置/救援 | G：波次 | F2：单人 | F4：重开,P1: WASD + Shift + F + Z + E | P2: 矢印/パッド + M/B + Enter/RT + K わな + L 設置/救出 | G: 襲撃 | F2: 1P | F4: リスタート
+ENEMY_NOVATO,Chorro Novato,Rookie Burglar,Ladrão Novato,초보 도둑,菜鸟小偷,新米ドロボウ
+TRAP_BOLITAS,Bolitas,Marbles,Bolinhas,구슬,弹珠,ビー玉
+TRAP_SILLA,Silla,Chair,Cadeira,의자,椅子,イス
+TRAP_DETERGENTE,Detergente,Dish Soap,Detergente,세제,洗洁精,洗剤
+HUD_PHASE_PREP,Preparación,Prep,Preparação,준비,准备阶段,準備中
+HUD_PHASE_SIEGE,Asedio,Siege,Cerco,습격,入侵中,襲撃中
+HUD_PHASE_VICTORY,¡Casa a salvo!,House Safe!,Casa Salva!,집을 지켰다!,守住家了！,おうち防衛成功！
+HUD_PHASE_DEFEAT,¡Te atraparon!,Caught!,Pegos!,잡혔다!,被抓住了！,つかまった！
+HUD_THIEVES_LEFT,Chorros,Burglars,Ladrões,도둑,小偷,ドロボウ
+HUD_CAPTURED,En penitencia,Grounded,De castigo,벌 서는 중,被罚站,おしおき中
+HUD_TRAP_LABEL,Trampa,Trap,Armadilha,함정,陷阱,わな
+HUD_REASON_ALL_ROUTED,¡Todos los chorros huyeron en ridículo!,All burglars fled in shame!,Todos os ladrões fugiram!,도둑들이 전부 도망쳤어!,小偷们全狼狈逃跑了！,ドロボウたちは全員逃げ出した！
+HUD_REASON_BOTH_CAPTURED,Atraparon a los dos gemelos.,Both twins were caught.,Os dois gêmeos foram pegos.,쌍둥이 둘 다 잡혔어.,双胞胎都被抓住了。,ふたご両方つかまった。
+HUD_REASON_RESCUE_TIMEOUT,Se acabó el tiempo de rescate.,Rescue timer expired.,Acabou o tempo de resgate.,구출 시간이 끝났어.,救援时间到了。,救出タイムアウト。
+HUD_RESTART_HINT,F4: Reiniciar Acto 1,F4: Restart Act 1,F4: Reiniciar Ato 1,F4: 1막 재시작,F4：重开第1幕,F4: 第1幕リスタート
+ONOM_CAUGHT,¡ATRAPADO!,*CAUGHT!*,PEGO!,잡았다!,抓住了！,つかまえた！
+ONOM_RESCUED,¡LIBRE!,*FREE!*,LIVRE!,탈출!,获救了！,助かった！
+ONOM_FLEE,¡MAMAÁAA!,*NOPE!*,SOCORRO!,엄마야!,救命啊！,ママーッ！
+PROMPT_PICKUP_CHAIR,[E] Agarrar silla,[E] Pick up chair,[E] Pegar cadeira,[E] 의자 들기,[E] 拿起椅子,[E] イスを持つ
+PROMPT_BARRICADE_DOOR,[E] Trabar puerta con silla,[E] Barricade door with chair,[E] Travar porta com cadeira,[E] 의자로 문 막기,[E] 用椅子顶住门,[E] イスでドアをふさぐ
+PROMPT_DOOR_BARRICADED,Puerta trabada con silla,Door barricaded,Porta travada com cadeira,의자로 문 막힘,门已被椅子顶住,ドアをイスで封鎖中
+PROMPT_LATCH_WINDOW,[E] Trabar pasador del ventanal,[E] Latch window,[E] Travar janela,[E] 창문 잠그기,[E] 锁上大窗插销,[E] 窓のカギを閉める
+PROMPT_WINDOW_LATCHED,Ventanal trabado,Window latched,Janela travada,창문 잠김,大窗已锁,窓は施錠済み
+PROMPT_SEARCH_SIDEBOARD,[E] Revisar aparador,[E] Search sideboard,[E] Vasculhar aparador,[E] 찬장 뒤지기,[E] 翻找餐边柜,[E] サイドボードを調べる
+PROMPT_SEARCH_BOOKSHELF,[E] Revisar biblioteca,[E] Search bookshelf,[E] Vasculhar estante,[E] 책장 뒤지기,[E] 翻找书架,[E] 本棚を調べる
+PROMPT_HIDE_SOFA,[E] Esconderse detrás del sillón,[E] Hide behind sofa,[E] Esconder-se atrás do sofá,[E] 소파 뒤에 숨기,[E] 躲到沙发后面,[E] ソファの裏に隠れる
+PROMPT_HIDE_TABLE,[E] Esconderse bajo la mesa,[E] Hide under table,[E] Esconder-se sob a mesa,[E] 식탁 아래 숨기,[E] 躲到餐桌底下,[E] テーブルの下に隠れる
+PROMPT_EXIT_HIDE,[E] Salir del escondite,[E] Leave hiding spot,[E] Sair do esconderijo,[E] 은신처에서 나오기,[E] 离开躲藏点,[E] 隠れ場所から出る
+PROMPT_RADIO_DECOY,[E] Prender radio a pilas,[E] Turn on battery radio,[E] Ligar rádio a pilhas,[E] 건전지 라디오 켜기,[E] 打开电池收音机,[E] 電池ラジオをつける
+PROMPT_RESCUE_TWIN,[E] Rescatar hermano,[E] Rescue sibling,[E] Resgatar irmão,[E] 형제 구출하기,[E] 救出兄弟,[E] 兄弟を助け出す
+HUD_HIDDEN,Oculto,Hidden,Escondido,숨음,躲藏中,隠れ中
+HUD_CARRYING_CHAIR,Llevando silla,Carrying chair,Carregando cadeira,의자 운반 중,拿着椅子,イス運搬中
+HUD_PARTNER_FOLLOW,Hermano: Seguime [C],Partner: Follow [C],Irmão: Seguir [C],파트너: 따라와 [C],兄弟：跟随 [C],相棒：ついてきて [C]
+HUD_PARTNER_STAY,Hermano: Quedate [C],Partner: Stay [C],Irmão: Ficar [C],파트너: 대기 [C],兄弟：留守 [C],相棒：待機 [C]
+HUD_SLOWMO_ACTIVE,CÁMARA LENTA TÁCTICA [Espacio],TACTICAL SLOW-MO [Space],CÂMERA LENTA TÁTICA [Espaço],전술 슬로 모션 [Space],战术慢动作 [空格],タクティカルスロー [Space]
+ONOM_KNOCK,¡TOC-TOC-BUM!,*BANG-BANG!*,TOC-TOC-BUM!,쾅쾅쾅!,砰砰砰！,ドンドンドン！
+ONOM_CRACK,¡CRACK!,*CRACK!*,CRACK!,우지직!,咔嚓！,バキッ！
+ONOM_CRASH,¡CRASH!,*CRASH!*,CRASH!,와장창!,哗啦碎了！,ガシャーン！
+ONOM_RADIO_DECOY,¡CRSSH-RADIO!,*KRRK-RADIO!*,CHIADO-RÁDIO!,지지직-라디오!,滋啦——收音机!,ザザーッ・ラジオ!
+ONOM_FOUND_BOLITAS,+2 Bolitas,+2 Marbles,+2 Bolinhas,+2 구슬,+2 弹珠,+2 ビー玉
+ONOM_FOUND_DETERGENTE,+1 Detergente,+1 Dish Soap,+1 Detergente,+1 세제,+1 洗洁精,+1 洗剤
+HUD_PHASE_TUTORIAL,Tutorial (%d/%d),Tutorial (%d/%d),Tutorial (%d/%d),튜토리얼 (%d/%d),教程 (%d/%d),チュートリアル (%d/%d)
+TUT_STEP_HEADER,TUTORIAL - PASO %d DE %d,TUTORIAL - STEP %d OF %d,TUTORIAL - PASSO %d DE %d,튜토리얼 - %d/%d 단계,教程 - 第 %d/%d 步,チュートリアル - ステップ %d/%d
+TUT_COMPLETE_ONOM,¡LISTO!,DONE!,PRONTO!,완료!,完成！,完了！
+TUT_LOCKED_START,¡Completá el tutorial primero!,Complete the tutorial first!,Complete o tutorial primeiro!,먼저 튜토리얼을 완료하세요!,请先完成教程！,先にチュートリアルを完了して！
+TUT_1_TITLE,Movete por el living,Move around the living room,Ande pela sala,거실을 이동해 보세요,在客厅走动一下,リビングを歩き回ろう
+TUT_1_DESC,Usá WASD para caminar (tu hermano te sigue solo; C cambia Seguime o Quedate).,Use WASD to walk (your sibling follows automatically; C switches Follow or Stay).,Use WASD para andar (seu irmão segue você; C alterna Seguir ou Ficar).,WASD로 이동하세요 (형제는 자동으로 따라오며 C로 따라와/대기를 전환합니다).,使用 WASD 移动（兄弟会自动跟随；按 C 切换跟随或留守）。,WASD で歩こう（兄弟は自動でついてきます。C で追従と待機を切替）。
+TUT_2_TITLE,Buscá suministros,Search furniture for supplies,Procure suprimentos nos móveis,가구에서 보급품을 찾으세요,搜寻家具获取补给,家具から物資を探そう
+TUT_2_DESC,Acercate al mueble con brillo celeste y apretá [E] para revisar.,Approach the furniture with cyan glow and press [E] to search.,Chegue perto do móvel com brilho azul e aperte [E] para vasculhar.,하늘색 빛이 나는 가구 가까이 가서 [E]를 눌러 뒤져보세요.,靠近发青光的家具并按 [E] 翻找。,水色に光る家具に近づいて [E] で調べよう。
+TUT_3_TITLE,Agarrá una silla,Pick up a dining chair,Pegue uma cadeira,식탁 의자를 들어 올리세요,拿起一把餐椅,ダイニングのイスを持とう
+TUT_3_DESC,Andá a una silla del comedor y apretá [E] para levantarla.,Walk to a dining chair and press [E] to pick it up.,Vá até uma cadeira da sala de jantar e aperte [E] para pegar.,식당 의자 옆으로 가서 [E]를 눌러 들어 올리세요.,走到餐椅旁按 [E] 拿起来。,食卓のイスに近づいて [E] で持ち上げよう。
+TUT_4_TITLE,Trabá la puerta principal,Barricade the front door,Trave a porta da frente,현관문을 의자로 막으세요,用椅子顶住前门,玄関ドアをふさごう
+TUT_4_DESC,Llevá la silla hasta la puerta de entrada y apretá [E] para trabarla.,Carry the chair to the front door and press [E] to barricade it.,Leve a cadeira até a porta de entrada e aperte [E] para travar.,의자를 들고 현관문까지 가서 [E]를 눌러 막으세요.,把椅子搬到前门按 [E] 顶住门。,イスを玄関まで運んで [E] でドアをふさごう。
+TUT_5_TITLE,Armá una trampa en el piso,Set a floor trap,Arme uma armadilha no chão,바닥에 함정을 설치하세요,在地板设置陷阱,床にトラップを仕掛けよう
+TUT_5_DESC,Elegí con [Z] (Bolitas o Detergente) y apretá [E] en el piso libre.,Choose with [Z] (Marbles or Soap) and press [E] on open floor.,Escolha com [Z] (Bolinhas ou Detergente) e aperte [E] no chão livre.,[Z]로 구슬이나 세제를 고른 뒤 빈 바닥에서 [E]를 누르세요.,用 [Z] 选择弹珠或洗洁精并在空地上按 [E] 放置。,[Z] でビー玉か洗剤を選んで空き床で [E] を押そう。
+TUT_6_TITLE,Probá un escondite,Test a hiding spot,Teste um esconderijo,은신처에 숨어 보세요,试试躲藏点,隠れ場所を試そう
+TUT_6_DESC,Acercate al sillón o a la mesa y apretá [E] para esconderte (te movés para salir).,Approach the sofa or dining table and press [E] to hide (move to exit).,Chegue perto do sofá ou da mesa e aperte [E] para se esconder (mova-se para sair).,소파나 식탁 가까이에서 [E]를 눌러 숨으세요 (이동하면 나옵니다).,靠近沙发或餐桌按 [E] 躲藏（移动即可出来）。,ソファかテーブルに近づいて [E] で隠れよう（動くと出られます）。
+TUT_7_TITLE,Usá la radio a pilas como cebo,Use the battery radio as a decoy,Use o rádio a pilhas como isca,건전지 라디오를 미끼로 쓰세요,用电池收音机当诱饵,電池ラジオでおびき寄せよう
+TUT_7_DESC,Acercate a la radio a pilas sobre el mueble y apretá [E] para atraer chorros.,Walk to the battery radio on the TV stand and press [E] to lure burglars.,Chegue perto do rádio a pilhas no rack e aperte [E] para atrair ladrões.,TV 장식장 위 건전지 라디오 옆에서 [E]를 눌러 도둑을 유인하세요.,走到电视柜上的电池收音机旁按 [E] 吸引小偷。,テレビ台の電池ラジオに近づいて [E] で点けてドロボウをおびき寄せよう。
+TUT_8_TITLE,¡Listo para el asedio!,Ready for the siege!,Pronto para o cerco!,침입 방어 준비 완료!,准备迎接入侵！,防衛準備完了！
+TUT_8_DESC,Apretá [G] para que entren los chorros (usá [Espacio] para cámara lenta).,Press [G] to start the wave (use [Space] for tactical slow-mo).,Aperte [G] para iniciar a onda (use [Espaço] para câmera lenta).,[G]를 눌러 도둑 웨이브를 시작하세요 ([Space]로 슬로 모션).,按 [G] 开始迎战小偷（可用 [空格] 开启战术慢动作）。,[G] でドロボウを迎え撃とう（[Space] でタクティカルスロー）。
+CHAR_TIIMO,Tiimo,Tiimo,Tiimo,티모,小蒂莫,ティモ
+HUD_EXP_LABEL,EXP: %d,EXP: %d,EXP: %d,EXP: %d,经验: %d,EXP: %d
+HUD_TIIMO_BOND_0,Tiimo: Vínculo 0 (Celoso) %d/%d,Tiimo: Bond 0 (Jealous) %d/%d,Tiimo: Vínculo 0 (Ciumento) %d/%d,티모: 유대 0 (질투) %d/%d,小蒂莫: 羁绊 0 (吃醋) %d/%d,ティモ: 絆 0 (やきもち) %d/%d
+HUD_TIIMO_BOND_1,Tiimo: Vínculo 1 (Tregua) | [V] Vení y ladrá,Tiimo: Bond 1 (Truce) | [V] Come & Bark,Tiimo: Vínculo 1 (Trégua) | [V] Vir e latir,티모: 유대 1 (화해) | [V] 이리 와서 짖기,小蒂莫: 羁绊 1 (休战) | [V] 过来叫唤,ティモ: 絆 1 (和解) | [V] 来て吠える
+HUD_HYPERFOCUS,Hiperfoco,Hyperfocus,Hiperfoco,초집중,超专注,過集中
+HUD_SKILLS_MAXIMO,Q: Cuaderno/Retrato | R: Pedo Nervios | V: Tiimo,Q: Notebook/Sketch | R: Nervous Fart | V: Tiimo,Q: Caderno/Retrato | R: Pum Nervoso | V: Tiimo,Q: 노트/캐리커처 | R: 긴장 방귀 | V: 티모,Q: 笔记本/画贼 | R: 紧张屁 | V: 叫蒂莫,Q: ノート/似顔絵 | R: ビビりオナラ | V: ティモ
+HUD_SKILLS_CONSTANTINO,Q: Chamuyo/Burla | R: Pedo (%d) | V: Tiimo,Q: Trash-Talk/Taunt | R: Fart (%d) | V: Tiimo,Q: Lábia/Zoação | R: Pum (%d) | V: Tiimo,Q: 약올리기/도발 | R: 방귀 (%d) | V: 티모,Q: 嘴炮/嘲讽 | R: 放屁 (%d) | V: 叫蒂莫,Q: 口車/挑発 | R: オナラ (%d) | V: ティモ
+PROMPT_TIIMO_SLIPPER,[E] Mostrar pantufla a Tiimo,[E] Show Dad's slipper to Tiimo,[E] Mostrar pantufa ao Tiimo,[E] 티모에게 아빠 슬리퍼 보여주기,[E] 给小蒂莫看爸爸拖鞋,[E] ティモにパパのスリッパを見せる
+PROMPT_TIIMO_BISCUIT,[E] Dar galletita a Tiimo,[E] Give dog biscuit to Tiimo,[E] Dar biscoito ao Tiimo,[E] 티모에게 강아지 비스킷 주기,[E] 给小蒂莫喂小饼干,[E] ティモにワンちゃんビスケットをあげる
+ONOM_CHAMUYO,¡CHE SEÑOR CHORRO!,HEY MR. BURGLAR!,EI SEU LADRÃO!,어이 도둑 아저씨!,喂 小偷大叔!,おいドロボウさん!
+ONOM_TAUNT,¡BAILASTE COMO UN TROMPO!,SPUN LIKE A TOP!,DANÇOU QUE NEM PIÃO!,팽이처럼 돌았네!,转得像陀螺一样!,コマみたいに回ったな!
+ONOM_FART_CLOUD,¡PRRRT!,*PRRRT!*,PUMMM!,뿡!,噗——!,ブッ!
+ONOM_FART_NERVOUS,¡PFFFT! ¡Fue la silla!,*PFFFT!* The chair did it!,PFFFT! Foi a cadeira!,삐익! 의자 소리야!,噗! 是椅子响的!,プスッ! イスが鳴った!
+ONOM_FART_SOUND,¡PRRRT! ¿Fuiste vos?,*PRRRT!* Was that you?,PUM! Foi você?,뿡! 너였지?,噗! 是你干的吧?,ブッ! お前だろ!
+ONOM_SKETCH_START,¡DIBUJANDO...!,SKETCHING...!,DESENHANDO...!,그리는 중...!,素描中...!,スケッチ中...!
+ONOM_SKETCH_DONE,¡TE DIBUJÉ IGUALITO! (+130 EXP),SPITTING IMAGE! (+130 EXP),IGUALZINHO! (+130 EXP),똑같이 그렸다! (+130 EXP),画得一模一样! (+130 EXP),そっくりに描けた! (+130 EXP)
+ONOM_NOTEBOOK_SCAN,¡POR ACÁ VAN A PASAR!,THEY WILL PASS HERE!,VÃO PASSAR POR AQUI!,여기로 지나갈 거야!,他们肯定走这儿!,ここを通るはずだ!
+ONOM_TIIMO_BARK,¡GUAAAU!,WOOF WOOF!,AU AU!,멍멍!,汪汪!,ワンワン!
+ONOM_TIIMO_HAPPY,¡ÑAM-GUAU ♥!,YUM-WOOF ♥!,NHAC-AU ♥!,냠냠-멍 ♥!,真香-汪 ♥!,モグワン ♥!
+ONOM_TIIMO_LEVEL_UP,¡TIIMO AMIGO! (Nivel 1),TIIMO TRUSTS YOU! (Lv.1),TIIMO AMIGO! (Nível 1),티모 친구 등극! (레벨 1),小蒂莫信赖你们了! (1级),ティモが味方に! (Lv.1)
+HUD_BATTERY_SHORT,Pila:%d%%,Bat:%d%%,Pil:%d%%,배터리:%d%%,电量:%d%%,電池:%d%%
+HUD_FEAR_SHORT,Miedo:%d%%,Fear:%d%%,Medo:%d%%,공포:%d%%,恐惧:%d%%,恐怖:%d%%
+HUD_POCKETS_SHORT,Bols:%d/%d,Pkts:%d/%d,Bols:%d/%d,주머니:%d/%d,口袋:%d/%d,ポケット:%d/%d
+HUD_BACKPACK_SHORT,Moch:%d/%d,Pack:%d/%d,Moch:%d/%d,가방:%d/%d,背包:%d/%d,リュック:%d/%d
+PROMPT_PICKUP_BACKPACK,[E] Agarrar mochila (+3 espacios),[E] Pick up backpack (+3 slots),[E] Pegar mochila (+3 espaços),[E] 책가방 줍기 (+3칸),[E] 拿起书包 (+3格),[E] リュックを拾う (+3枠)
+PROMPT_TAKE_BATTERY,[E] Sacar pilas del control (+65%),[E] Take remote batteries (+65%),[E] Pegar pilhas do controle (+65%),[E] 리모컨 건전지 빼기 (+65%),[E] 拆遥控器电池 (+65%),[E] リモコンの電池を取る (+65%)
+ONOM_NO_BATTERY,¡SIN PILAS!,NO BATTERY!,SEM PILHAS!,배터리 없음!,没电了!,電池切れ!
+ONOM_BATTERY_REFILL,¡+PILAS!,+BATTERIES!,+PILHAS!,+배터리!,+电池!,+電池!
+ONOM_POCKETS_FULL,¡Bolsillos llenos!,Pockets full!,Bolsos cheios!,주머니 가득 참!,口袋满了!,ポケット満杯!
+ONOM_GOT_BACKPACK,¡MOCHILA! (5 espacios),BACKPACK! (5 slots),MOCHILA! (5 espaços),책가방! (5칸),书包! (5格),リュック! (5枠)
+ONOM_HALLUCINATION_SPOOK,¿Q-QUÉ ES ESO?!,W-WHAT IS THAT?!,O-O QUE É ISSO?!,저-저게 뭐야?!,那-那是什么?!,な-なんだあれ?!
+ONOM_HALLUCINATION_RELIEF,¡Uff era una sombra!,Whew just a shadow!,Ufa era só uma sombra!,휴 그림자였네!,呼 只是个影子!,ふぅ 影だったか!
+HUD_PARALYZED,¡Paralizado!,Paralyzed!,Paralisado!,마비됨!,吓僵了!,すくみ中!
+ONOM_PARALYZED,¡N-NO ME PUEDO MOVER!,C-CAN'T MOVE!,N-NÃO CONSIGO ME MEXER!,움직일 수 없어!,动弹不得!,う…動けない!
+MENU_SUBTITLE,Defendé la casa durante el apagón sin que se den cuenta,Defend the house during the blackout before curfew,Defenda a casa durante o apagão sem ser visto,정전된 밤 도둑들에게서 집을 지켜내세요,在停电夜悄悄守住家门别被发现,停電の夜 バレずに家をまもり抜け
+MENU_PLAY_ACT1,¡Jugar Acto 1!,Play Act 1!,Jogar Ato 1!,1막 플레이!,开始第1幕！,第1幕をプレイ！
+MENU_NOTEBOOK,Cuaderno de Máximo [N],Maximo's Notebook [N],Caderno do Máximo [N],막시모의 노트 [N],马克西莫的笔记本 [N],マキシモのノート [N]
+MENU_DIFFICULTY,Dificultad: %s,Difficulty: %s,Dificuldade: %s,난이도: %s,难度：%s,難易度: %s
+MENU_MODE,Modo: %s,Mode: %s,Modo: %s,모드: %s,模式：%s,モード: %s
+MENU_TUTORIAL_ON,Tutorial: Activado,Tutorial: Enabled,Tutorial: Ativado,튜토리얼: 켜짐,教程：开启,チュートリアル: ON
+MENU_TUTORIAL_OFF,Tutorial: Desactivado,Tutorial: Disabled,Tutorial: Desativado,튜토리얼: 꺼짐,教程：关闭,チュートリアル: OFF
+MENU_LAN_SECTION,Red Local (LAN ENet),Local Network (LAN ENet),Rede Local (LAN ENet),로컬 네트워크 (LAN ENet),局域网联机 (LAN ENet),ローカル通信 (LAN ENet)
+MENU_LAN_HOST,Crear Sala LAN,Host LAN,Criar Sala LAN,LAN 호스트 열기,创建局域网房间,LANホスト作成
+MENU_LAN_STOP,Cerrar LAN,Disconnect LAN,Desconectar LAN,LAN 연결 끊기,断开局域网,LAN切断
+MENU_LAN_JOIN,Unirse a LAN,Join LAN,Entrar na LAN,LAN 참가,加入局域网,LAN参加
+MENU_LAN_OFFLINE,LAN: Sin conexión,LAN: Offline,LAN: Offline,LAN: 오프라인,LAN：未连接,LAN: オフライン
+MENU_LAN_HOSTING,LAN: Sala activa (Puerto %d | Pares %d),LAN: Hosting (Port %d | Peers %d),LAN: Sala ativa (Porta %d | Pares %d),LAN: 호스팅 중 (포트 %d | 연결 %d),LAN：房主开启（端口 %d | 玩家 %d）,LAN: ホスト中 (ポート %d | 接続 %d)
+MENU_LAN_CONNECTING,LAN: Conectando a %s:%d...,LAN: Connecting to %s:%d...,LAN: Conectando a %s:%d...,LAN: %s:%d 연결 중...,LAN：正在连接 %s:%d...,LAN: %s:%d へ接続中...
+MENU_LAN_CONNECTED,LAN: Conectado como Jugador 2 (Pares %d),LAN: Connected as Player 2 (Peers %d),LAN: Conectado como Jogador 2 (Pares %d),LAN: 플레이어 2로 연결됨 (연결 %d),LAN：已作为玩家2连接（人数 %d）,LAN: プレイヤー2として接続済み (接続 %d)
+MENU_LAN_ERROR,LAN: Error al conectar (%s),LAN: Connection error (%s),LAN: Erro de conexão (%s),LAN: 연결 오류 (%s),LAN：连接失败（%s）,LAN: 接続エラー (%s)
+MENU_BACK,Menú Principal [Esc],Main Menu [Esc],Menu Principal [Esc],메인 메뉴 [Esc],主菜单 [Esc],メインメニュー [Esc]
+MENU_RETRY,Reintentar Acto 1 [F4],Retry Act 1 [F4],Tentar de Novo [F4],1막 다시 하기 [F4],重玩第1幕 [F4],第1幕をやり直す [F4]
+MENU_DIFF_INFO,Chorros: %d | Prep: %ds | EXP x%.2f,Burglars: %d | Prep: %ds | EXP x%.2f,Ladrões: %d | Prep: %ds | EXP x%.2f,도둑: %d | 준비: %ds | EXP x%.2f,小偷：%d | 准备：%ds | EXP x%.2f,ドロボウ: %d | 準備: %ds | EXP x%.2f
+HUD_STREAK,Racha: x%.1f (%d),Streak: x%.1f (%d),Sequência: x%.1f (%d),연속 콤보: x%.1f (%d),连击倍率：x%.1f (%d),コンボ: x%.1f (%d)
+HUD_DIFF_SHORT,Dif: %s,Diff: %s,Dif: %s,난이도: %s,难度：%s,難易度: %s
+HUD_NOTEBOOK_HINT,N: Cuaderno | Esc: Menú,N: Notebook | Esc: Menu,N: Caderno | Esc: Menu,N: 노트 | Esc: 메뉴,N: 笔记本 | Esc: 菜单,N: ノート | Esc: メニュー
+HUD_PHASE_CLEANUP,Limpieza Exprés (%ds),Express Cleanup (%ds),Limpeza Expressa (%ds),긴급 청소 (%ds),极速大扫除 (%ds),お片付けタイム (%ds)
+HUD_CLEANUP_BANNER,¡VOLVIÓ LA LUZ! Ordená el desorden antes que lleguen tus viejos: %d/%d (%ds),POWER IS BACK! Clean up the mess before Mom & Dad arrive: %d/%d (%ds),A LUZ VOLTOU! Arrume a bagunça antes dos seus pais chegarem: %d/%d (%ds),전기가 돌아왔다! 부모님 오시기 전에 어지러운 걸 치우세요: %d/%d (%ds),来电了！趁爸妈回来前收拾现场：%d/%d (%ds),電気が戻った！パパとママが帰る前に片付けろ: %d/%d (%ds)
+PROMPT_CLEAN_MESS,[E] Guardar desorden y limpiar,[E] Pick up & clean mess,[E] Guardar bagunça e limpar,[E] 어지러운 흔적 치우기,[E] 收拾残局并打扫,[E] トラップを片付ける
+ONOM_CLEANED,¡LIMPIO! (+60 EXP),CLEAN! (+60 EXP),LIMPO! (+60 EXP),깔끔! (+60 EXP),干净了！(+60 EXP),ピカピカ！(+60 EXP)
+ONOM_POWER_BACK,¡VOLVIÓ LA LUZ!,POWER RESTORED!,A LUZ VOLTOU!,전기가 돌아왔다!,来电啦！,停電復旧！
+RESULTS_TITLE_VICTORY,¡Llegaron Papá y Mamá!,Mom & Dad Are Home!,Papai e Mamãe Chegaram!,엄마 아빠가 돌아오셨다!,爸爸妈妈回家了！,パパとママが帰宅した！
+RESULTS_TITLE_DEFEAT,¡Nos descubrieron!,We Got Caught!,Fomos Pegos!,들켜버렸다!,被抓包了！,バレちゃった！
+RESULTS_RANK_LABEL,Calificación: %s,Rank: %s,Nota: %s,등급: %s,评级：%s,ランク: %s
+RESULTS_SUMMARY_FMT,EXP Acto: %d | EXP Total: %d | Racha Máx: x%.1f | Ordenado: %d/%d | Capturas: %s,Act EXP: %d | Total EXP: %d | Max Streak: x%.1f | Cleaned: %d/%d | Caught: %s,EXP Ato: %d | EXP Total: %d | Seq Máx: x%.1f | Limpo: %d/%d | Pegos: %s,이번 막 EXP: %d | 총 EXP: %d | 최대 배율: x%.1f | 청소: %d/%d | 체포: %s,本幕经验：%d | 总经验：%d | 最高连击：x%.1f | 清理：%d/%d | 被抓：%s,今回EXP: %d | 合計EXP: %d | 最大倍率: x%.1f | 片付け: %d/%d | 捕獲: %s
+UI_YES,Sí,Yes,Sim,예,是,はい
+UI_NO,No,No,Não,아니오,否,いいえ
+RANK_S_COMMENT,"¡Qué chicos responsables! Hasta ordenaron el living.","What responsible kids! You even tidied the living room.","Que crianças responsáveis! Até arrumaram a sala.","정말 듬직하구나! 거실까지 깔끔하게 치웠네.","真懂事！连客厅都收拾得干干净净。","なんていい子たちなの！リビングまできれいじゃない。"
+RANK_A_COMMENT,"Todo en orden... ¿aunque por qué huele a jabón?","Everything looks tidy... though why does it smell like soap?","Tudo em ordem... mas por que cheira a sabão?","다 깔끔한데... 왜 이렇게 비누 냄새가 나지?","家里挺整齐……不过怎么有股肥皂味？","ちゃんとしてるわね……でもなんで石けんの匂いがするの？"
+RANK_B_COMMENT,"Che... ¿por qué quedaron cosas tiradas por ahí?","Hey... why are there random things scattered around?","Ei... por que tem coisas jogadas por aí?","얘들아... 왜 거실에 물건들이 널려 있니?","喂……怎么地上还散落着东西？","こら……なんでリビングに物が散らばってるの？"
+RANK_C_COMMENT,"No volvemos a salir solos hasta que cumplan 18...","We are never going out alone until you turn 18...","Não saímos mais sozinhos até vocês fazerem 18...","너희 스무 살 될 때까지 절대 둘만 안 두고 나간다...","你们满18岁之前我们再也不单独出门了……","あんたたちが18歳になるまで二度と留守番させないから……"
+NB_TITLE,CUADERNO DE MÁXIMO — Progresión (Tope estricto: 10 pts por personaje),MAXIMO'S NOTEBOOK — Progression (Strict Cap: 10 pts per character),CADERNO DO MÁXIMO — Progressão (Limite: 10 pts por personagem),막시모의 노트 — 성장 (최대 한도: 캐릭터당 10포인트),马克西莫的笔记本 — 成长系统（严格上限：每人10点）,マキシモのノート — 成長（上限：各キャラ10ポイント）
+NB_POINTS_FMT,Disponibles: %d pts | Gastados: %d/%d pts | EXP Total: %d,Available: %d pts | Spent: %d/%d pts | Total EXP: %d,Disponíveis: %d pts | Gastos: %d/%d pts | EXP Total: %d,사용 가능: %d pts | 사용함: %d/%d pts | 총 EXP: %d,可用：%d 点 | 已用：%d/%d 点 | 总经验：%d,残り: %d pt | 使用済み: %d/%d pt | 合計EXP: %d
+NB_ATTRIBUTES,Atributos Base (1 pt c/u · Máx Nv. 5),Base Attributes (1 pt each · Max Lv. 5),Atributos Base (1 pt cada · Máx Nv. 5),기본 능력치 (각 1pt · 최대 Lv.5),基础属性（每级1点 · 最高5级）,基本ステータス（各1pt・最大Lv.5）
+NB_BRANCHES,Ramas Especializadas (Tier 3 bloquea la otra rama),Skill Branches (Tier 3 locks the other branch),Ramas Especializadas (Tier 3 bloqueia a outra rama),전문화 트리 (3티어 선택 시 반대 트리 잠김),专精分支（解锁3阶会锁定另一分支）,専門スキル分岐（Tier 3で反対分岐がロック）
+NB_UPGRADE_BTN,+1 (1pt),+1 (1pt),+1 (1pt),+1 (1pt),+1 (1点),+1 (1pt)
+NB_UNLOCK_BTN,Destrabar (%d pt),Unlock (%d pt),Desbloquear (%d pt),해금 (%d pt),解锁 (%d 点),解放 (%d pt)
+NB_UNLOCKED,✓ Activo,✓ Active,✓ Ativo,✓ 활성,✓ 已激活,✓ 有効
+NB_LOCKED_MUTUAL,✕ Bloqueado (Tier 3),✕ Locked (Tier 3),✕ Bloqueado (Tier 3),✕ 잠김 (3티어 선택됨),✕ 已锁定（专精互斥）,✕ ロック中（Tier 3排他）
+NB_MAXED,Máximo,Maxed,Máximo,최대,已满级,最大
+NB_CLOSE,Cerrar Cuaderno [N],Close Notebook [N],Fechar Caderno [N],노트 닫기 [N],关闭笔记本 [N],ノートを閉じる [N]
+ATTR_MAX_INGENIO_NAME,Ingenio,Ingenuity,Engenhosidade,창의력,巧思,ひらめき
+ATTR_MAX_INGENIO_DESC,+8% daño moral de trampas por nivel,+8% trap morale damage per level,+8% dano moral de armadilhas por nível,레벨당 함정 사기 피해 +8%,每级陷阱士气伤害 +8%,Lvごとにワナの士気ダメージ+8%
+ATTR_MAX_PULSO_NAME,Pulso Firme,Steady Hand,Mão Firme,침착한 손,稳健手感,冷静な手元
+ATTR_MAX_PULSO_DESC,-12% tiempo de Hiperfoco por nivel,-12% Hyperfocus channel time per level,-12% tempo de Hiperfoco por nível,레벨당 초집중 시전 시간 -12%,每级超专注耗时 -12%,Lvごとに過集中時間-12%
+ATTR_MAX_CORAJE_NAME,Coraje,Courage,Coragem,용기,勇气,ゆうき
+ATTR_MAX_CORAJE_DESC,-12% subida de miedo a oscuras por nivel,-12% dark fear buildup per level,-12% ganho de medo no escuro por nível,레벨당 어둠 공포 상승량 -12%,每级黑暗恐惧增长 -12%,Lvごとに暗闇の恐怖上昇-12%
+ATTR_CON_AGILIDAD_NAME,Agilidad,Agility,Agilidade,민첩성,敏捷,すばやさ
+ATTR_CON_AGILIDAD_DESC,+6% velocidad de movimiento por nivel,+6% movement speed per level,+6% velocidade de movimento por nível,레벨당 이동 속도 +6%,每级移动速度 +6%,Lvごとに移動速度+6%
+ATTR_CON_LABIA_NAME,Labia,Smooth Talk,Lábia,언변,口才,口の上手さ
+ATTR_CON_LABIA_DESC,+12% radio de Chamuyo por nivel,+12% Smooth Talk radius per level,+12% alcance da Lábia por nível,레벨당 말빨 범위 +12%,每级嘴炮吸引范围 +12%,Lvごとに口車範囲+12%
+ATTR_CON_PUNTERIA_NAME,Puntería,Aim,Pontaria,명중률,准头,ねらい
+ATTR_CON_PUNTERIA_DESC,-10% recarga de habilidades por nivel,-10% ability cooldowns per level,-10% recarga de habilidades por nível,레벨당 스킬 쿨타임 -10%,每级技能冷却 -10%,LvごとにスキルCT-10%
+ATTR_TII_OLFATO_NAME,Olfato,Keen Nose,Faro,후각,嗅觉,きゅうかく
+ATTR_TII_OLFATO_DESC,+12% radio de alerta y ladrido por nivel,+12% alert & bark radius per level,+12% alcance de alerta e latido por nível,레벨당 경계 및 짖기 범위 +12%,每级警戒与叫声范围 +12%,Lvごとに警戒・吠え範囲+12%
+ATTR_TII_MORDIDA_NAME,Mordida,Bite,Mordida,물기,咬劲,かみつき
+ATTR_TII_MORDIDA_DESC,+10% firmeza contra chorros por nivel,+10% hold strength vs burglars per level,+10% firmeza contra ladrões por nível,레벨당 도둑 저지력 +10%,每级对小偷牵制力 +10%,Lvごとにドロボウ足止め+10%
+ATTR_TII_VINCULO_NAME,Vínculo,Bond,Vínculo,유대감,羁绊,きずな
+ATTR_TII_VINCULO_DESC,+15% puntos de vínculo con galletitas por nivel,+15% bond gain from treats per level,+15% ganho de vínculo com petiscos por nível,레벨당 간식 유대 상승 +15%,每级零食好感度 +15%,Lvごとにオヤツ絆上昇+15%
+BR_MAX_A_NAME,Rama A: Pequeño Arquitecto,Branch A: Little Architect,Ramo A: Pequeno Arquiteto,A트리: 꼬마 건축가,分支A：小小建筑师,A: ちびっこ建築家
+BR_MAX_B_NAME,Rama B: Estratega Nocturno,Branch B: Night Strategist,Ramo B: Estrategista Noturno,B트리: 야간 전략가,分支B：夜战谋略家,B: 夜の軍師
+BR_CON_A_NAME,Rama A: Rey del Chamuyo,Branch A: King of Banter,Ramo A: Rei da Lábia,A트리: 말빨의 제왕,分支A：嘴炮之王,A: 口車キング
+BR_CON_B_NAME,Rama B: Bala Perdida,Branch B: Wildcard,Ramo B: Bala Perdida,B트리: 쾌속 악동,分支B：野生弹弓侠,B: 暴走キッズ
+BR_TII_A_NAME,Rama A: Guardián Peludo,Branch A: Furry Guardian,Ramo A: Guardião Peludo,A트리: 털복숭이 수호자,分支A：毛绒守护神,A: モフモフ番犬
+BR_TII_B_NAME,Rama B: Espía de 4 Patas,Branch B: Four-Legged Spy,Ramo B: Espião de 4 Patas,B트리: 네 발의 스파이,分支B：四足小密探,B: 四つ足スパイ
+TIER_MAX_A1_NAME,T1 · Doble Carga,T1 · Double Load,T1 · Carga Dupla,T1 · 더블 장전,T1 · 双重装填,T1 · ダブル仕掛け
+TIER_MAX_A1_DESC,Todas las trampas resisten +1 uso antes de romperse.,All traps gain +1 use before breaking.,Todas as armadilhas ganham +1 uso.,모든 함정의 사용 횟수 +1 증가.,所有陷阱报废前增加 +1 次触发次数。,すべてのワナの使用回数+1。
+TIER_MAX_A2_NAME,T2 · Camuflaje Casero,T2 · DIY Camouflage,T2 · Camuflagem Caseira,T2 · 수제 위장,T2 · 家庭伪装,T2 · お手製カモフラ
+TIER_MAX_A2_DESC,Trampas difíciles de detectar para chorros astutos.,Traps are harder for clever burglars to spot.,Armadilhas mais difíceis de notar.,똑똑한 도둑도 함정을 알아채기 어려워집니다.,更难被精明小偷识破。,賢いドロボウもワナを見抜きにくくなる。
+TIER_MAX_A3_NAME,T3 · Trampa Encadenada,T3 · Chain Reaction,T3 · Armadilha em Cadeia,T3 · 연쇄 함정,T3 · 连锁陷阱,T3 · 連鎖トラップ
+TIER_MAX_A3_DESC,Maestría: activa trampas vecinas en 2m (bloquea Rama B T3).,Mastery: triggers nearby traps within 2m (locks Branch B T3).,Maestria: ativa armadilhas vizinhas (bloqueia Ramo B T3).,마스터: 주변 2m 함정 연쇄 작동 (B트리 T3 잠김).,大师：触发2米内相邻陷阱（锁定分支B 3阶）。,極み: 2m以内の隣ワナを連動（BのT3をロック）。
+TIER_MAX_B1_NAME,T1 · Lectura de Planos,T1 · Blueprint Scan,T1 · Leitura de Planta,T1 · 도면 파악,T1 · 图纸识读,T1 · 見取り図読み
+TIER_MAX_B1_DESC,Revela rutas enemigas por más tiempo con [Q].,Notebook [Q] reveals enemy patrol routes longer.,Caderno [Q] revela rotas inimigas por mais tempo.,노트 [Q] 사용 시 적 경로를 더 오래 표시합니다.,使用笔记本 [Q] 更持久显示小偷路线。,ノート [Q] で敵ルートをより長く表示。
+TIER_MAX_B2_NAME,T2 · Linterna Flash,T2 · Flash Beam,T2 · Lanterna Flash,T2 · 플래시 손전등,T2 · 强光手电,T2 · フラッシュライト
+TIER_MAX_B2_DESC,Menor drenaje de pilas y haz más estable.,Slower battery drain and steadier beam.,Menor gasto de pilha e feixe mais estável.,배터리 소모가 줄고 불빛이 안정됩니다.,电池消耗降低，光束更稳定。,電池消費を抑え照射が安定。
+TIER_MAX_B3_NAME,T3 · Oído Alerta,T3 · Keen Hearing,T3 · Ouvido Alerta,T3 · 예리한 청력,T3 · 警觉顺风耳,T3 · 聞き耳マスター
+TIER_MAX_B3_DESC,Maestría: alerta temprana en hiperfoco (bloquea Rama A T3).,Mastery: early warning in hyperfocus (locks Branch A T3).,Maestria: alerta precoce no hiperfoco (bloqueia Ramo A T3).,마스터: 초집중 중 조기 경보 (A트리 T3 잠김).,大师：超专注时提前预警（锁定分支A 3阶）。,極み: 過集中中の早期警戒（AのT3をロック）。
+TIER_CON_A1_NAME,T1 · Voz de Papá Pro,T1 · Dad Voice Pro,T1 · Voz de Pai Pro,T1 · 아빠 목소리 프로,T1 · 爸爸声线大师,T1 · パパ声プロ
+TIER_CON_A1_DESC,Chamuyo atraviesa mejor cuartos y atrae más lejos.,Smooth Talk carries farther through rooms.,Lábia atravessa melhor os cômodos.,말빨이 방을 넘어 더 멀리 닿습니다.,嘴炮穿透力更强且吸引范围更远。,口車が部屋を越えて遠くまで届く。
+TIER_CON_A2_NAME,T2 · Chiste Irresistible,T2 · Irresistible Joke,T2 · Piada Irresistível,T2 · 참을 수 없는 농담,T2 · 爆笑冷笑话,T2 · 爆笑ジョーク
+TIER_CON_A2_DESC,El chorro burlado recibe +25% daño moral extra.,Taunted burglars take +25% bonus morale damage.,Ladrão zoado leva +25% de dano moral.,도발당한 도둑의 사기 피해 +25% 증가.,被嘲讽的小偷额外承受 +25% 士气伤害。,挑発したドロボウへの士気ダメ+25%。
+TIER_CON_A3_NAME,T3 · Walkie Fantasma,T3 · Phantom Walkie,T3 · Walkie Fantasma,T3 · 유령 무전기,T3 · 幽灵对讲机,T3 · ゴーストトランシーバー
+TIER_CON_A3_DESC,Maestría: señuelo vocal a distancia (bloquea Rama B T3).,Mastery: remote voice decoy (locks Branch B T3).,Maestria: isca vocal à distância (bloqueia Ramo B T3).,마스터: 원격 목소리 미끼 (B트리 T3 잠김).,大师：远程拟声诱饵（锁定分支B 3阶）。,極み: 遠隔ボイスおとり（BのT3をロック）。
+TIER_CON_B1_NAME,T1 · Tiro Gatillo,T1 · Trigger Shot,T1 · Tiro Gatilho,T1 · 방아쇠 샷,T1 · 远程触发,T1 · トリガーショット
+TIER_CON_B1_DESC,Mayor agilidad al armar y esquivar cerca de chorros.,Better agility around burglars and traps.,Mais agilidade perto de ladrões e armadilhas.,도둑 근처에서 더 날렵하게 움직입니다.,在陷阱和小偷附近更加灵活。,ドロボウ付近での機動力アップ。
+TIER_CON_B2_NAME,T2 · Sombra Veloz,T2 · Swift Shadow,T2 · Sombra Veloz,T2 · 날쌘 그림자,T2 · 疾风暗影,T2 · 疾風シャドウ
+TIER_CON_B2_DESC,Sigilo agachado notablemente más rápido.,Crouch sneaking moves noticeably faster.,Movimento agachado bem mais rápido.,웅크린 채 이동 속도가 크게 오릅니다.,蹲伏潜行速度显著提升。,しゃがみ移動が大幅に高速化。
+TIER_CON_B3_NAME,T3 · Rescate Relámpago,T3 · Flash Rescue,T3 · Resgate Relâmpago,T3 · 번개 구출,T3 · 闪电救援,T3 · 電光レスキュー
+TIER_CON_B3_DESC,Maestría: bonus +EXP al rescatar (bloquea Rama A T3).,Mastery: bonus EXP on sibling rescue (locks Branch A T3).,Maestria: EXP extra ao resgatar (bloqueia Ramo A T3).,마스터: 형제 구출 시 추가 EXP (A트리 T3 잠김).,大师：救援兄弟获额外经验（锁定分支A 3阶）。,極み: 兄弟救出で追加EXP（AのT3をロック）。
+TIER_TII_A1_NAME,T1 · Ladrido Aturdidor,T1 · Stun Bark,T1 · Latido Atordoante,T1 · 기절 짖기,T1 · 震慑犬吠,T1 · ビックリ吠え
+TIER_TII_A1_DESC,El ladrido con [V] distrae chorros a mayor distancia.,[V] Bark distracts burglars from farther away.,Latido com [V] distrai ladrões mais longe.,[V] 짖기가 더 먼 거리의 도둑을 유인합니다.,[V] 犬吠能吸引更远处小偷注意。,［V］の吠えがより遠くのドロボウを誘導。
+TIER_TII_A2_NAME,T2 · Presa Firme,T2 · Iron Bite,T2 · Mordida Firme,T2 · 단단한 물기,T2 · 紧咬不放,T2 · ガッチリホールド
+TIER_TII_A2_DESC,Mantiene a los chorros distraídos por más tiempo.,Keeps burglars distracted for longer.,Mantém ladrões distraídos por mais tempo.,도둑의 주의를 더 오래 끕니다.,更长时间分散小偷注意力。,ドロボウの気引き時間延長。
+TIER_TII_A3_NAME,T3 · Furia de Guardián,T3 · Guardian Fury,T3 · Fúria Guardiã,T3 · 수호자의 분노,T3 · 守护神之怒,T3 · 番犬の誇り
+TIER_TII_A3_DESC,Maestría: aura protectora del hogar (bloquea Rama B T3).,Mastery: protective home aura (locks Branch B T3).,Maestria: aura protetora do lar (bloqueia Ramo B T3).,마스터: 집 수호 오라 (B트리 T3 잠김).,大师：家庭守护光环（锁定分支B 3阶）。,極み: おうち防衛オーラ（BのT3をロック）。
+TIER_TII_B1_NAME,T1 · Oído Canino,T1 · Canine Ear,T1 · Ouvido Canino,T1 · 개의 귀,T1 · 灵敏犬耳,T1 · ワンワン地獄耳
+TIER_TII_B1_DESC,Detecta chorros antes de que fuercen la entrada.,Detects burglars earlier as they approach entries.,Detecta ladrões mais cedo nas entradas.,도둑이 문에 접근할 때 더 빨리 감지합니다.,小偷刚靠近门窗就能提前警觉。,侵入口に近づく敵を早期察知。
+TIER_TII_B2_NAME,T2 · Correo Turbo,T2 · Turbo Courier,T2 · Correio Turbo,T2 · 터보 배달견,T2 · 极速快递犬,T2 · ターボお届け犬
+TIER_TII_B2_DESC,Tiimo acude más veloz ante tu llamado [V].,Tiimo rushes faster when called with [V].,Tiimo corre mais rápido ao chamado [V].,[V] 호출 시 티모가 더 빠르게 달려옵니다.,响应 [V] 召唤奔跑速度更快。,［V］で呼ぶとより素早く駆けつける。
+TIER_TII_B3_NAME,T3 · Tropiezo Inocente,T3 · Innocent Trip,T3 · Tropeço Inocente,T3 · 천연덕 걸려넘기,T3 · 装傻绊倒,T3 · とぼけスッテン
+TIER_TII_B3_DESC,Maestría: finta inofensiva (bloquea Rama A T3).,Mastery: harmless decoy trip (locks Branch A T3).,Maestria: finta inofensiva (bloqueia Ramo A T3).,마스터: 무해한 위장 방해 (A트리 T3 잠김).,大师：无辜假摔绊贼（锁定分支A 3阶）。,極み: 無邪気コケ妨害（AのT3をロック）。
+ENEMY_FUERTE,El Grandote,The Bruiser,O Grandalhão,덩치 도둑,大块头,大男ドロボウ
+ONOM_RESIST_BOLITAS,"¡BAH, BOLITAS!","HAH, MARBLES!","BAH, BOLINHAS!","흥, 구슬 따위!",切，弹珠而已！,チッ、ビー玉か！
+ENEMY_FIAMBRE,El del Salame,The Salami Guy,O do Salame,살라미 도둑,腊肠大叔,サラミおじさん
+ONOM_FIAMBRE,"¡TOMÁ SALAME, PERRITO!","HERE'S SALAMI, PUP!","TOMA SALAME, CÃOZINHO!","살라미 먹어, 멍멍아!",来块腊肠，小狗！,サラミだぞ、ワンちゃん！
+ONOM_TIIMO_SALAME,¡ÑAM SALAME!,YUM SALAMI!,NHAM SALAME!,냠냠 살라미!,真香腊肠！,モグモグ・サラミ！
+ONOM_GRABBED,¡TE AGARRÉ!,GOTCHA!,TE PEGUEI!,잡았다!,抓到你了！,つかまえた！
+ONOM_ESCAPED,¡SAFÉ!,BROKE FREE!,ESCAPE!,탈출 성공!,挣脱了！,逃げ切った！
+ONOM_ENRAGED,¡VENÍ PARA ACÁ!,GET BACK HERE!,VOLTA AQUI!,거기 서!,给我站住！,待ちやがれ！
+ONOM_QTE_FAIL,"¡UY, CASI!",SO CLOSE!,QUASE!,아깝다!,差一点！,惜しい！
+HUD_QTE_ESCAPE,¡ESCAPÁ! Apretá [%s] en la zona verde,ESCAPE! Press [%s] in the green zone,ESCAPE! Aperte [%s] na zona verde,탈출! 초록 구간에서 [%s] 누르기,快挣脱！在绿色区域按 [%s],脱出！緑ゾーンで [%s] を押せ
+HUD_BEING_CARRIED,Llevado por chorro,Being carried,Sendo levado,잡혀가는 중,正被扛走,運ばれ中
+HUD_ENRAGED,¡FURIOSO!,ENRAGED!,FURIOSO!,분노!,暴怒！,激怒！
+HUD_EXIT_CONFIRM,Esc otra vez para volver al menú (se pierde el acto),Press Esc again to return to the menu (the act will be lost),Esc de novo para voltar ao menu (o ato será perdido),Esc를 한 번 더 누르면 메뉴로 돌아갑니다 (진행 중인 막은 사라집니다),再按一次 Esc 返回菜单（本幕进度将丢失）,もう一度Escでメニューへ戻る（この幕の進行は失われます）
+HUD_POCKETS_OF,Bolsillos de %s,%s's pockets,Bolsos de %s,%s의 주머니,%s的口袋,%sのポケット

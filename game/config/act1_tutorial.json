@@ -1,0 +1,77 @@
+{
+  "beacon": {
+    "color_hex": "#fbbf24",
+    "ring_radius": 0.95,
+    "bob_height": 0.25,
+    "bob_speed": 4.0,
+    "arrow_base_y": 1.9
+  },
+  "steps": [
+    {
+      "id": "move_around",
+      "action_type": "move",
+      "required_distance": 2.2,
+      "title_key": "TUT_1_TITLE",
+      "desc_key": "TUT_1_DESC",
+      "target_node_path": "",
+      "allows_start_wave": false
+    },
+    {
+      "id": "search_furniture",
+      "action_type": "container",
+      "title_key": "TUT_2_TITLE",
+      "desc_key": "TUT_2_DESC",
+      "target_node_path": "Act1LivingDining/Furniture/Bookshelf",
+      "allows_start_wave": false
+    },
+    {
+      "id": "pickup_chair",
+      "action_type": "chair",
+      "title_key": "TUT_3_TITLE",
+      "desc_key": "TUT_3_DESC",
+      "target_node_path": "Act1LivingDining/Furniture/ChairWest",
+      "allows_start_wave": false
+    },
+    {
+      "id": "barricade_door",
+      "action_type": "door_barricade",
+      "title_key": "TUT_4_TITLE",
+      "desc_key": "TUT_4_DESC",
+      "target_node_path": "Act1LivingDining/Structure/FrontDoor",
+      "allows_start_wave": false
+    },
+    {
+      "id": "place_trap",
+      "action_type": "trap_placed",
+      "title_key": "TUT_5_TITLE",
+      "desc_key": "TUT_5_DESC",
+      "target_node_path": "",
+      "target_position": [2.5, 0.0, -4.4],
+      "allows_start_wave": false
+    },
+    {
+      "id": "hide_spot",
+      "action_type": "hide_enter",
+      "title_key": "TUT_6_TITLE",
+      "desc_key": "TUT_6_DESC",
+      "target_node_path": "Act1LivingDining/Furniture/BigSofa",
+      "allows_start_wave": false
+    },
+    {
+      "id": "radio_decoy",
+      "action_type": "radio_decoy",
+      "title_key": "TUT_7_TITLE",
+      "desc_key": "TUT_7_DESC",
+      "target_node_path": "Act1LivingDining/Furniture/TvStand",
+      "allows_start_wave": false
+    },
+    {
+      "id": "ready_siege",
+      "action_type": "start_wave",
+      "title_key": "TUT_8_TITLE",
+      "desc_key": "TUT_8_DESC",
+      "target_node_path": "",
+      "allows_start_wave": true
+    }
+  ]
+}

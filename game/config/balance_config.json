@@ -1,0 +1,531 @@
+{
+  "progression": {
+    "max_points_per_character": 10,
+    "max_attribute_level": 5,
+    "streak_multipliers": [1.0, 1.5, 2.0, 2.5, 3.0],
+    "streak_window_seconds": 8.0,
+    "exp_point_thresholds": [250, 600, 1100, 1750, 2500, 3400],
+    "attributes": {
+      "maximo": [
+        { "id": "ingenio", "name_key": "ATTR_MAX_INGENIO_NAME", "desc_key": "ATTR_MAX_INGENIO_DESC", "bonus_per_level": 0.08 },
+        { "id": "pulso_firme", "name_key": "ATTR_MAX_PULSO_NAME", "desc_key": "ATTR_MAX_PULSO_DESC", "bonus_per_level": 0.12 },
+        { "id": "coraje", "name_key": "ATTR_MAX_CORAJE_NAME", "desc_key": "ATTR_MAX_CORAJE_DESC", "bonus_per_level": 0.12 }
+      ],
+      "constantino": [
+        { "id": "agilidad", "name_key": "ATTR_CON_AGILIDAD_NAME", "desc_key": "ATTR_CON_AGILIDAD_DESC", "bonus_per_level": 0.06 },
+        { "id": "labia", "name_key": "ATTR_CON_LABIA_NAME", "desc_key": "ATTR_CON_LABIA_DESC", "bonus_per_level": 0.12 },
+        { "id": "punteria", "name_key": "ATTR_CON_PUNTERIA_NAME", "desc_key": "ATTR_CON_PUNTERIA_DESC", "bonus_per_level": 0.10 }
+      ],
+      "tiimo": [
+        { "id": "olfato", "name_key": "ATTR_TII_OLFATO_NAME", "desc_key": "ATTR_TII_OLFATO_DESC", "bonus_per_level": 0.12 },
+        { "id": "mordida", "name_key": "ATTR_TII_MORDIDA_NAME", "desc_key": "ATTR_TII_MORDIDA_DESC", "bonus_per_level": 0.10 },
+        { "id": "vinculo", "name_key": "ATTR_TII_VINCULO_NAME", "desc_key": "ATTR_TII_VINCULO_DESC", "bonus_per_level": 0.15 }
+      ]
+    },
+    "branches": {
+      "maximo": {
+        "a": {
+          "name_key": "BR_MAX_A_NAME",
+          "tiers": [
+            { "id": "doble_carga", "tier": 1, "cost": 1, "name_key": "TIER_MAX_A1_NAME", "desc_key": "TIER_MAX_A1_DESC" },
+            { "id": "camuflaje_casero", "tier": 2, "cost": 2, "name_key": "TIER_MAX_A2_NAME", "desc_key": "TIER_MAX_A2_DESC" },
+            { "id": "trampa_encadenada", "tier": 3, "cost": 3, "name_key": "TIER_MAX_A3_NAME", "desc_key": "TIER_MAX_A3_DESC" }
+          ]
+        },
+        "b": {
+          "name_key": "BR_MAX_B_NAME",
+          "tiers": [
+            { "id": "lectura_planos", "tier": 1, "cost": 1, "name_key": "TIER_MAX_B1_NAME", "desc_key": "TIER_MAX_B1_DESC" },
+            { "id": "linterna_flash", "tier": 2, "cost": 2, "name_key": "TIER_MAX_B2_NAME", "desc_key": "TIER_MAX_B2_DESC" },
+            { "id": "oido_alerta", "tier": 3, "cost": 3, "name_key": "TIER_MAX_B3_NAME", "desc_key": "TIER_MAX_B3_DESC" }
+          ]
+        }
+      },
+      "constantino": {
+        "a": {
+          "name_key": "BR_CON_A_NAME",
+          "tiers": [
+            { "id": "voz_de_papa", "tier": 1, "cost": 1, "name_key": "TIER_CON_A1_NAME", "desc_key": "TIER_CON_A1_DESC" },
+            { "id": "chiste_irresistible", "tier": 2, "cost": 2, "name_key": "TIER_CON_A2_NAME", "desc_key": "TIER_CON_A2_DESC" },
+            { "id": "walkie_fantasma", "tier": 3, "cost": 3, "name_key": "TIER_CON_A3_NAME", "desc_key": "TIER_CON_A3_DESC" }
+          ]
+        },
+        "b": {
+          "name_key": "BR_CON_B_NAME",
+          "tiers": [
+            { "id": "tiro_gatillo", "tier": 1, "cost": 1, "name_key": "TIER_CON_B1_NAME", "desc_key": "TIER_CON_B1_DESC" },
+            { "id": "sombra_veloz", "tier": 2, "cost": 2, "name_key": "TIER_CON_B2_NAME", "desc_key": "TIER_CON_B2_DESC" },
+            { "id": "rescate_relampago", "tier": 3, "cost": 3, "name_key": "TIER_CON_B3_NAME", "desc_key": "TIER_CON_B3_DESC" }
+          ]
+        }
+      },
+      "tiimo": {
+        "a": {
+          "name_key": "BR_TII_A_NAME",
+          "tiers": [
+            { "id": "ladrido_aturdidor", "tier": 1, "cost": 1, "name_key": "TIER_TII_A1_NAME", "desc_key": "TIER_TII_A1_DESC" },
+            { "id": "presa_firme", "tier": 2, "cost": 2, "name_key": "TIER_TII_A2_NAME", "desc_key": "TIER_TII_A2_DESC" },
+            { "id": "furia_guardian", "tier": 3, "cost": 3, "name_key": "TIER_TII_A3_NAME", "desc_key": "TIER_TII_A3_DESC" }
+          ]
+        },
+        "b": {
+          "name_key": "BR_TII_B_NAME",
+          "tiers": [
+            { "id": "oido_canino", "tier": 1, "cost": 1, "name_key": "TIER_TII_B1_NAME", "desc_key": "TIER_TII_B1_DESC" },
+            { "id": "correo_turbo", "tier": 2, "cost": 2, "name_key": "TIER_TII_B2_NAME", "desc_key": "TIER_TII_B2_DESC" },
+            { "id": "tropiezo_inocente", "tier": 3, "cost": 3, "name_key": "TIER_TII_B3_NAME", "desc_key": "TIER_TII_B3_DESC" }
+          ]
+        }
+      }
+    }
+  },
+  "difficulties": {
+    "chorros_novatos": {
+      "label_key": "DIFF_EASY",
+      "simultaneous_thieves_min": 1,
+      "simultaneous_thieves_max": 4,
+      "wave_roster": ["chorro_novato", "chorro_novato", "chorro_fiambre", "chorro_fuerte"],
+      "parallel_entries": 1,
+      "prep_seconds": 60,
+      "max_lost_loot": 4,
+      "exp_multiplier": 0.85
+    },
+    "banda_del_barrio": {
+      "label_key": "DIFF_NORMAL",
+      "simultaneous_thieves_min": 3,
+      "simultaneous_thieves_max": 4,
+      "wave_roster": ["chorro_novato", "chorro_fiambre", "chorro_novato", "chorro_fuerte"],
+      "parallel_entries": 2,
+      "prep_seconds": 45,
+      "max_lost_loot": 3,
+      "exp_multiplier": 1.0
+    },
+    "los_pesados": {
+      "label_key": "DIFF_HARD",
+      "simultaneous_thieves_min": 5,
+      "simultaneous_thieves_max": 6,
+      "wave_roster": ["chorro_novato", "chorro_fiambre", "chorro_fuerte", "chorro_novato", "chorro_fuerte"],
+      "parallel_entries": 3,
+      "prep_seconds": 30,
+      "max_lost_loot": 2,
+      "exp_multiplier": 1.25
+    },
+    "caos_total": {
+      "label_key": "DIFF_CHAOS",
+      "simultaneous_thieves_min": 6,
+      "simultaneous_thieves_max": 9,
+      "wave_roster": ["chorro_novato", "chorro_fiambre", "chorro_fuerte", "chorro_novato", "chorro_fiambre", "chorro_fuerte"],
+      "parallel_entries": 99,
+      "prep_seconds": 25,
+      "max_lost_loot": 1,
+      "exp_multiplier": 1.5
+    }
+  },
+  "exp_rewards": {
+    "trap_tier_1": 50,
+    "trap_tier_2": 120,
+    "trap_tier_3": 250,
+    "combo_duo": 200,
+    "combo_trio": 400,
+    "thief_routed": 180,
+    "boss_routed": 400,
+    "loot_recovered": 150,
+    "twin_rescued": 220,
+    "tiimo_bond_gesture": 100,
+    "comedic_skill": 90,
+    "comedic_skill_combo": 180,
+    "burla_de_remate": 120,
+    "retrato_del_chorro": 130,
+    "conexion_de_gemelos": 200,
+    "carita_de_santo": 100,
+    "perfect_act_no_loot_lost": 500,
+    "perfect_act_no_capture": 750
+  },
+  "characters": {
+    "maximo": {
+      "display_name_key": "CHAR_MAXIMO",
+      "walk_speed": 4.2,
+      "sneak_speed_multiplier": 0.55,
+      "acceleration": 26.0,
+      "friction": 22.0,
+      "turn_speed": 12.0,
+      "stand_height": 1.35,
+      "crouch_height": 0.85,
+      "crouch_visual_scale_y": 0.64,
+      "body_radius": 0.30,
+      "accent_color": "#3b82f6",
+      "secondary_color": "#1e3a8a",
+      "skin_color": "#f3c6a5",
+      "hair_color": "#3b2820",
+      "flashlight_color": "#fff3cf",
+      "flashlight_energy": 6.4,
+      "flashlight_range": 11.5,
+      "flashlight_angle_deg": 44.0,
+      "flashlight_fill_energy": 0.35,
+      "flashlight_fill_range": 2.6,
+      "starts_with_flashlight_on": true,
+      "starting_pockets": ["bolitas"],
+      "model_scene_path": "res://assets/models/characters/maximo.glb",
+      "model_scale": 1.28,
+      "model_yaw_deg": 180.0,
+      "model_arm_down_deg": 62.0,
+      "flashlight_hand_offset": [0.0, 0.03, 0.04],
+      "flashlight_hand_rot_deg": [0.0, 0.0, 0.0],
+      "backpack_spine_offset": [0.0, 0.02, -0.13],
+      "chair_carry_offset": [0.0, 0.56, -0.44],
+      "pencil_scene_path": "res://assets/models/props/maximo_pencil.glb",
+      "pencil_scale": 0.78,
+      "pencil_ear_offset": [-0.115, 0.075, -0.005],
+      "pencil_ear_rot_deg": [-16.0, 0.0, -5.0],
+      "pencil_hand_offset": [0.02, -0.02, 0.05],
+      "pencil_hand_rot_deg": [48.0, 12.0, 0.0]
+    },
+    "constantino": {
+      "display_name_key": "CHAR_CONSTANTINO",
+      "walk_speed": 5.0,
+      "sneak_speed_multiplier": 0.62,
+      "acceleration": 30.0,
+      "friction": 24.0,
+      "turn_speed": 14.0,
+      "stand_height": 1.35,
+      "crouch_height": 0.82,
+      "crouch_visual_scale_y": 0.62,
+      "body_radius": 0.30,
+      "accent_color": "#ef4444",
+      "secondary_color": "#991b1b",
+      "skin_color": "#f3c6a5",
+      "hair_color": "#4a3222",
+      "flashlight_color": "#ffe8b3",
+      "flashlight_energy": 5.6,
+      "flashlight_range": 10.0,
+      "flashlight_angle_deg": 48.0,
+      "flashlight_fill_energy": 0.32,
+      "flashlight_fill_range": 2.4,
+      "starts_with_flashlight_on": true,
+      "starting_pockets": ["detergente"],
+      "model_scene_path": "res://assets/models/characters/constantino.glb",
+      "model_scale": 1.31,
+      "model_yaw_deg": 0.0,
+      "model_arm_down_deg": 62.0,
+      "flashlight_hand_offset": [0.0, 0.03, 0.04],
+      "flashlight_hand_rot_deg": [0.0, 0.0, 0.0],
+      "backpack_spine_offset": [0.0, 0.02, -0.13],
+      "chair_carry_offset": [0.0, 0.56, -0.44]
+    }
+  },
+  "enemies": {
+    "chorro_novato": {
+      "display_name_key": "ENEMY_NOVATO",
+      "max_moral": 100.0,
+      "walk_speed": 2.3,
+      "chase_speed": 3.4,
+      "flee_speed": 5.2,
+      "turn_speed": 8.0,
+      "vision_range": 6.2,
+      "vision_half_angle_deg": 32.0,
+      "vision_sneak_range_multiplier": 0.65,
+      "lose_sight_seconds": 2.4,
+      "capture_range": 1.15,
+      "height": 1.65,
+      "radius": 0.34,
+      "coat_color": "#2f3640",
+      "beanie_color": "#57606f",
+      "skin_color": "#e8be9e",
+      "cone_color_patrol": "#4ade80",
+      "cone_color_alert": "#facc15",
+      "cone_color_chase": "#ef4444",
+      "moral_label_mode": "lit_only",
+      "moral_label_lit_angle_deg": 34.0,
+      "breach_speed_mult": 1.0,
+      "barricade_moral_mult": 1.0,
+      "resists_bolitas_stun": false,
+      "bolitas_damage_mult": 1.0,
+      "taunt_moral_mult": 1.0,
+      "label_height": 2.05,
+      "model_variants": [
+        {
+          "model_scene_path": "res://assets/models/characters/ladron_novato_1.glb",
+          "model_scale": 1.66,
+          "model_yaw_deg": 180.0,
+          "model_arm_down_deg": 18.0,
+          "flashlight_hand_offset": [0.0, 0.025, 0.04],
+          "flashlight_hand_rot_deg": [0.0, 0.0, 0.0]
+        },
+        {
+          "model_scene_path": "res://assets/models/characters/ladron_novato_2.glb",
+          "model_scale": 1.62,
+          "model_yaw_deg": 180.0,
+          "model_arm_down_deg": 72.0,
+          "flashlight_hand_offset": [0.0, 0.025, 0.04],
+          "flashlight_hand_rot_deg": [0.0, 0.0, 0.0]
+        }
+      ]
+    },
+    "chorro_fuerte": {
+      "display_name_key": "ENEMY_FUERTE",
+      "max_moral": 145.0,
+      "walk_speed": 1.95,
+      "chase_speed": 2.95,
+      "flee_speed": 4.4,
+      "turn_speed": 6.5,
+      "vision_range": 5.8,
+      "vision_half_angle_deg": 30.0,
+      "vision_sneak_range_multiplier": 0.70,
+      "lose_sight_seconds": 2.6,
+      "capture_range": 1.28,
+      "height": 1.92,
+      "radius": 0.42,
+      "coat_color": "#3d4635",
+      "beanie_color": "#262b30",
+      "skin_color": "#dfa987",
+      "cone_color_patrol": "#4ade80",
+      "cone_color_alert": "#facc15",
+      "cone_color_chase": "#ef4444",
+      "moral_label_mode": "lit_only",
+      "moral_label_lit_angle_deg": 34.0,
+      "breach_speed_mult": 2.6,
+      "barricade_moral_mult": 0.45,
+      "resists_bolitas_stun": true,
+      "bolitas_damage_mult": 0.4,
+      "taunt_moral_mult": 1.35,
+      "label_height": 2.30,
+      "model_variants": [
+        {
+          "model_scene_path": "res://assets/models/characters/ladron_fuerte_1.glb",
+          "model_scale": 1.94,
+          "model_yaw_deg": 180.0,
+          "model_arm_down_deg": 70.0,
+          "flashlight_hand_offset": [0.0, 0.03, 0.045],
+          "flashlight_hand_rot_deg": [0.0, 0.0, 0.0]
+        }
+      ]
+    },
+    "chorro_fiambre": {
+      "display_name_key": "ENEMY_FIAMBRE",
+      "max_moral": 110.0,
+      "walk_speed": 2.15,
+      "chase_speed": 3.15,
+      "flee_speed": 4.8,
+      "turn_speed": 7.5,
+      "vision_range": 6.0,
+      "vision_half_angle_deg": 32.0,
+      "vision_sneak_range_multiplier": 0.68,
+      "lose_sight_seconds": 2.4,
+      "capture_range": 1.18,
+      "height": 1.68,
+      "radius": 0.38,
+      "coat_color": "#d6d3c9",
+      "beanie_color": "#44403c",
+      "skin_color": "#e8be9e",
+      "cone_color_patrol": "#4ade80",
+      "cone_color_alert": "#facc15",
+      "cone_color_chase": "#ef4444",
+      "moral_label_mode": "lit_only",
+      "moral_label_lit_angle_deg": 34.0,
+      "breach_speed_mult": 1.0,
+      "barricade_moral_mult": 1.0,
+      "resists_bolitas_stun": false,
+      "bolitas_damage_mult": 1.0,
+      "taunt_moral_mult": 1.0,
+      "can_bribe_tiimo": true,
+      "fiambre_bribe_radius": 5.5,
+      "fiambre_bribe_cooldown": 12.0,
+      "fiambre_distract_seconds": 6.0,
+      "label_height": 2.08,
+      "model_variants": [
+        {
+          "model_scene_path": "res://assets/models/characters/ladron_salame_1.glb",
+          "model_scale": 1.70,
+          "model_yaw_deg": 180.0,
+          "model_arm_down_deg": 36.0,
+          "flashlight_hand_offset": [0.0, 0.025, 0.04],
+          "flashlight_hand_rot_deg": [0.0, 0.0, 0.0]
+        }
+      ]
+    }
+  },
+  "capture_escape": {
+    "qte_duration_seconds": 2.2,
+    "qte_cursor_speed": 1.15,
+    "qte_sweet_spot_min": 0.36,
+    "qte_sweet_spot_max": 0.64,
+    "escape_immunity_seconds": 2.2,
+    "escape_push_distance": 1.45,
+    "escape_enrage_speed_mult": 1.32,
+    "escape_enrage_seconds": 5.5,
+    "escape_burglar_stagger_seconds": 0.65,
+    "carry_speed_multiplier": 0.72,
+    "carry_deliver_radius": 0.95,
+    "carry_offset": [0.0, 0.42, -0.52]
+  },
+  "traps": {
+    "bolitas": {
+      "display_name_key": "TRAP_BOLITAS",
+      "onomatopoeia_key": "ONOM_SLIP",
+      "tier": 1,
+      "starting_stock": 3,
+      "trigger_radius": 0.9,
+      "moral_damage": 40.0,
+      "stun_seconds": 2.2,
+      "slide_impulse": 4.2,
+      "charges": 1,
+      "retrigger_cooldown": 1.5,
+      "color": "#38bdf8"
+    },
+    "silla": {
+      "display_name_key": "TRAP_SILLA",
+      "onomatopoeia_key": "ONOM_BOING",
+      "tier": 1,
+      "starting_stock": 0,
+      "trigger_radius": 1.15,
+      "moral_damage": 25.0,
+      "block_seconds": 4.0,
+      "charges": 1,
+      "retrigger_cooldown": 1.5,
+      "color": "#a16207"
+    },
+    "detergente": {
+      "display_name_key": "TRAP_DETERGENTE",
+      "onomatopoeia_key": "ONOM_SPLASH",
+      "tier": 1,
+      "starting_stock": 2,
+      "trigger_radius": 1.25,
+      "moral_damage": 35.0,
+      "slip_seconds": 2.4,
+      "slide_speed": 4.6,
+      "charges": 2,
+      "retrigger_cooldown": 1.6,
+      "color": "#22c55e"
+    }
+  },
+  "act1_wave": {
+    "thieves_count": 2,
+    "prep_seconds": 60.0,
+    "spawn_interval_seconds": 3.5,
+    "rescue_seconds": 28.0,
+    "rescue_interact_range": 1.8,
+    "interact_range": 1.85,
+    "entry_open_seconds": 2.4,
+    "barricade_block_seconds": 7.5,
+    "barricade_moral_damage": 40.0,
+    "window_latch_seconds": 4.5,
+    "radio_decoy_duration": 5.5,
+    "radio_decoy_cooldown": 10.0,
+    "radio_decoy_radius": 11.0,
+    "flowerpot_crash_damage": 35.0,
+    "flowerpot_crash_radius": 1.45,
+    "fall_recovery_y": -2.0,
+    "safe_recovery_pos": [-2.4, 0.0, 0.6],
+    "street_spawn_z": -12.2,
+    "street_flee_z": -14.2,
+    "trap_place_distance": 0.9,
+    "room_bounds_min": [-7.2, -5.2],
+    "room_bounds_max": [7.2, 5.2],
+    "penitence_spot": [-5.0, 0.0, 4.4],
+    "entry_points": [[2.5, 0.0, -5.0], [-4.5, 0.0, -5.0]],
+    "exit_points": [[2.5, 0.0, -5.4], [-4.5, 0.0, -5.4]],
+    "patrol_waypoints": [
+      [2.3, 0.0, -2.8],
+      [0.0, 0.0, -1.8],
+      [-2.5, 0.0, -2.5],
+      [-5.2, 0.0, -1.5],
+      [-1.5, 0.0, 0.5],
+      [2.0, 0.0, 2.2]
+    ],
+    "divider_x": 1.0,
+    "divider_pass_z": -1.8,
+    "north_wall_z": -5.9,
+    "breach_arrive_radius": 0.65,
+    "breach_approach_timeout": 5.5,
+    "patrol_stuck_skip_seconds": 2.2,
+    "investigate_stuck_abort_seconds": 2.4
+  },
+  "abilities": {
+    "maximo_notebook_duration": 1.1,
+    "maximo_notebook_cooldown": 8.0,
+    "maximo_route_reveal_seconds": 9.0,
+    "maximo_sketch_duration": 2.2,
+    "maximo_sketch_range": 7.2,
+    "maximo_sketch_damage_bonus_mult": 1.25,
+    "maximo_nervous_fart_cooldown": 14.0,
+    "maximo_nervous_fart_radius": 2.6,
+    "maximo_nervous_fart_duration": 3.0,
+    "maximo_nervous_fart_moral_damage": 20.0,
+    "maximo_nervous_fart_stun_seconds": 2.0,
+    "constantino_chamuyo_cooldown": 6.0,
+    "constantino_chamuyo_radius": 10.5,
+    "constantino_taunt_range": 6.8,
+    "constantino_taunt_window_seconds": 3.0,
+    "constantino_taunt_moral_damage": 25.0,
+    "constantino_taunt_enrage_speed_mult": 1.2,
+    "constantino_taunt_enrage_seconds": 4.0,
+    "constantino_fart_cooldown": 10.0,
+    "constantino_fart_starting_charges": 3,
+    "constantino_fart_cloud_radius": 2.5,
+    "constantino_fart_cloud_duration": 5.0,
+    "constantino_fart_moral_damage": 25.0,
+    "constantino_fart_stun_seconds": 1.8,
+    "constantino_fart_sound_radius": 5.5,
+    "constantino_fart_sound_stun_seconds": 3.0,
+    "constantino_fart_sound_moral_damage": 15.0
+  },
+  "tiimo": {
+    "display_name_key": "CHAR_TIIMO",
+    "walk_speed": 4.4,
+    "bond_level_1_threshold": 100,
+    "slipper_bond_gain": 50,
+    "slipper_cooldown": 8.0,
+    "biscuit_bond_gain": 60,
+    "biscuit_max_uses": 2,
+    "alert_radius": 5.5,
+    "bark_cooldown": 4.5,
+    "command_bark_radius": 9.5,
+    "home_spot": [-3.6, 0.0, -4.6],
+    "body_color": "#f5f0e6",
+    "ear_color": "#d6cab8",
+    "collar_color": "#f59e0b",
+    "model_scene_path": "res://assets/models/characters/tiimo.glb",
+    "model_scale": 0.46,
+    "model_yaw_deg": 180.0,
+    "status_label_height": 0.72
+  },
+  "survival": {
+    "flashlight_max_battery": 100.0,
+    "flashlight_drain_per_second": 0.8,
+    "flashlight_low_threshold": 20.0,
+    "battery_pickup_restore": 65.0,
+    "battery_pickup_max_uses": 2,
+    "fear_max": 100.0,
+    "fear_gain_dark_maximo": 7.5,
+    "fear_gain_dark_constantino": 3.2,
+    "fear_decay_lit": 16.0,
+    "fear_decay_sibling_near": 9.0,
+    "fear_sibling_radius": 3.2,
+    "fear_sibling_dark_multiplier": 0.65,
+    "co_hide_fear_cap": 40.0,
+    "co_hide_fear_calm_rate": 4.0,
+    "hallucination_fear_threshold": 55.0,
+    "hallucination_spawn_interval": 6.5,
+    "hallucination_duration": 5.0,
+    "hallucination_fear_relief_on_light": 12.0,
+    "hallucination_paralyze_seconds": 2.2,
+    "hallucination_spawn_min_dist": 2.4,
+    "hallucination_spawn_max_dist": 3.6,
+    "base_pocket_slots": 2,
+    "backpack_slots": 5
+  },
+  "express_cleanup": {
+    "min_mess_count": 3,
+    "max_mess_count": 6,
+    "clean_exp_reward": 60,
+    "rank_s_cleanup_ratio": 0.85,
+    "rank_a_cleanup_ratio": 0.6,
+    "rank_b_cleanup_ratio": 0.3,
+    "default_mess_spots": [
+      [-2.0, 0.0, -1.5],
+      [1.5, 0.0, -2.0],
+      [-4.2, 0.0, 0.4],
+      [2.6, 0.0, 1.8]
+    ]
+  }
+}

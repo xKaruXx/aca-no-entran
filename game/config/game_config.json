@@ -1,0 +1,108 @@
+{
+  "window": {
+    "title": "¡Acá no entran!",
+    "width": 1280,
+    "height": 720
+  },
+  "camera": {
+    "projection": "orthogonal",
+    "isometric_pitch_deg": -35.264,
+    "isometric_yaw_deg": 45.0,
+    "size": 14.0,
+    "distance": 24.0,
+    "follow_smoothing": 7.0,
+    "min_size": 12.0,
+    "max_size": 19.0,
+    "coop_padding": 6.5,
+    "size_smoothing": 5.0
+  },
+  "blackout_lighting": {
+    "background_color": "#020308",
+    "ambient_color": "#15223b",
+    "ambient_energy": 0.018,
+    "ambient_energy_lit": 0.018,
+    "ambient_energy_adapted": 0.022,
+    "moonlight_color": "#6488cc",
+    "moonlight_energy": 0.04,
+    "moonlight_rotation_deg": [-42.0, -32.0, 0.0],
+    "window_spot_color": "#8bb8ff",
+    "window_spot_energy": 0.85,
+    "window_spot_range": 9.5,
+    "window_spot_angle_deg": 38.0,
+    "glow_intensity": 0.35,
+    "glow_bloom": 0.12,
+    "dark_adaptation_seconds": 6.5,
+    "dark_adaptation_reset_rate": 4.5,
+    "dark_vision_fill_max_energy": 0.95,
+    "dark_vision_fill_range": 3.2,
+    "dark_vision_fill_attenuation": 2.2,
+    "power_restored_ambient_energy": 0.48,
+    "power_restored_ambient_color": "#fff3d6",
+    "power_restored_light_energy": 1.15,
+    "flashlight_optics": {
+      "pitch_deg": -10.0,
+      "spot_attenuation": 1.65,
+      "spot_angle_attenuation": 2.4,
+      "shadow_blur": 2.2,
+      "fill_attenuation": 2.0,
+      "projector_size": 128,
+      "projector_core_weight": 0.68,
+      "projector_core_sharpness": 7.5,
+      "projector_spill_weight": 0.42,
+      "projector_spill_power": 2.1,
+      "beam_length": 4.2,
+      "beam_top_radius": 0.045,
+      "beam_bottom_radius": 1.55,
+      "beam_opacity": 0.14,
+      "beam_edge_softness": 2.4,
+      "beam_length_fade_power": 1.85,
+      "beam_depth_fade": 0.55
+    }
+  },
+  "controls": {
+    "default_coop_mode": "1p",
+    "coop_mode_env_var": "ACA_NO_ENTRAN_COOP_MODE",
+    "joypad_deadzone": 0.22,
+    "joypad_trigger_threshold": 0.55,
+    "sneak_is_toggle": false,
+    "tactical_slowmo_scale": 0.15,
+    "partner_follow_distance": 1.65,
+    "partner_stop_distance": 1.15,
+    "partner_danger_radius": 4.8
+  },
+  "network": {
+    "default_lan_port": 24567,
+    "default_lan_host": "127.0.0.1",
+    "lan_port_env_var": "ACA_NO_ENTRAN_LAN_PORT",
+    "discovery_port": 24568,
+    "max_players": 3,
+    "sync_rate_hz": 15.0
+  },
+  "gameplay_timings": {
+    "default_difficulty": "chorros_novatos",
+    "express_cleanup_seconds": 15.0,
+    "rescue_min_seconds": 25.0,
+    "rescue_max_seconds": 35.0,
+    "taunt_window_seconds": 3.0,
+    "sketch_duration_seconds": 2.2
+  },
+  "localization": {
+    "default_locale": "es",
+    "fallback_locale": "en",
+    "locale_env_var": "ACA_NO_ENTRAN_LOCALE",
+    "supported_locales": ["es", "en", "pt_BR", "ko", "zh_CN", "ja"],
+    "translations_path": "res://localization/translations.csv"
+  },
+  "tutorial": {
+    "enabled": true,
+    "enabled_env_var": "ACA_NO_ENTRAN_TUTORIAL_ENABLED",
+    "act1_config_path": "res://config/act1_tutorial.json"
+  },
+  "art": {
+    "art_style_config_path": "res://config/art_style_config.json"
+  },
+  "animations": {
+    "humanoid_library_path": "res://assets/animations/AnimationLibrary_Godot_Standard.gltf",
+    "default_blend_seconds": 0.16
+  }
+}

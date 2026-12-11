@@ -1,0 +1,260 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/prototype_hud.gd" id="1_hud"]
+
+[node name="PrototypeHUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="FearOverlay" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.05, 0.02, 0.14, 0.0)
+
+[node name="OnomatopoeiaContainer" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="InteractPromptPanel" type="PanelContainer" parent="."]
+visible = false
+offset_right = 240.0
+offset_bottom = 36.0
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="InteractPromptPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
+
+[node name="PromptLabel" type="Label" parent="InteractPromptPanel/Margin"]
+layout_mode = 2
+horizontal_alignment = 1
+text = "PROMPT"
+
+[node name="SlowmoBanner" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -180.0
+offset_top = 16.0
+offset_right = 180.0
+offset_bottom = 52.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SlowmoBanner"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 6
+
+[node name="SlowmoLabel" type="Label" parent="SlowmoBanner/Margin"]
+layout_mode = 2
+horizontal_alignment = 1
+text = "HUD_SLOWMO_ACTIVE"
+
+[node name="TopLeftPanel" type="PanelContainer" parent="."]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 560.0
+offset_bottom = 136.0
+
+[node name="Margin" type="MarginContainer" parent="TopLeftPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="TopLeftPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ModeLabel" type="Label" parent="TopLeftPanel/Margin/VBox"]
+layout_mode = 2
+text = "HUD_MODE_1P"
+
+[node name="PartnerLabel" type="Label" parent="TopLeftPanel/Margin/VBox"]
+layout_mode = 2
+text = "HUD_PARTNER_FOLLOW"
+
+[node name="MaximoStatusLabel" type="Label" parent="TopLeftPanel/Margin/VBox"]
+layout_mode = 2
+text = "CHAR_MAXIMO"
+
+[node name="ConstantinoStatusLabel" type="Label" parent="TopLeftPanel/Margin/VBox"]
+layout_mode = 2
+text = "CHAR_CONSTANTINO"
+
+[node name="TiimoStatusLabel" type="Label" parent="TopLeftPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+text = "HUD_TIIMO_BOND_0"
+
+[node name="SkillsLabel" type="Label" parent="TopLeftPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.576, 0.773, 0.992, 1)
+text = "HUD_SKILLS_MAXIMO"
+
+[node name="TopRightPanel" type="PanelContainer" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -360.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 112.0
+grow_horizontal = 0
+
+[node name="Margin" type="MarginContainer" parent="TopRightPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="TopRightPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PhaseLabel" type="Label" parent="TopRightPanel/Margin/VBox"]
+layout_mode = 2
+horizontal_alignment = 2
+text = "HUD_PHASE_PREP"
+
+[node name="WaveLabel" type="Label" parent="TopRightPanel/Margin/VBox"]
+layout_mode = 2
+horizontal_alignment = 2
+text = "HUD_THIEVES_LEFT"
+
+[node name="StockLabel" type="Label" parent="TopRightPanel/Margin/VBox"]
+layout_mode = 2
+horizontal_alignment = 2
+text = "HUD_TRAP_LABEL"
+
+[node name="ExpLabel" type="Label" parent="TopRightPanel/Margin/VBox"]
+layout_mode = 2
+horizontal_alignment = 2
+theme_override_colors/font_color = Color(0.29, 0.871, 0.502, 1)
+text = "HUD_EXP_LABEL"
+
+[node name="CenterBanner" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -76.0
+offset_right = 220.0
+offset_bottom = 76.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="CenterBanner"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="CenterBanner/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BannerTitleLabel" type="Label" parent="CenterBanner/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+text = "HUD_PHASE_VICTORY"
+
+[node name="BannerReasonLabel" type="Label" parent="CenterBanner/Margin/VBox"]
+layout_mode = 2
+horizontal_alignment = 1
+text = "HUD_REASON_ALL_ROUTED"
+
+[node name="BannerRestartLabel" type="Label" parent="CenterBanner/Margin/VBox"]
+layout_mode = 2
+horizontal_alignment = 1
+text = "HUD_RESTART_HINT"
+
+[node name="BottomHintPanel" type="PanelContainer" parent="."]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -52.0
+offset_right = -16.0
+offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="BottomHintPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 6
+
+[node name="HintLabel" type="Label" parent="BottomHintPanel/Margin"]
+layout_mode = 2
+horizontal_alignment = 1
+text = "HUD_HINT_1P"
+
+[node name="TutorialPanel" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -152.0
+offset_right = 330.0
+offset_bottom = -62.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="TutorialPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="TutorialPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="TutorialStepLabel" type="Label" parent="TutorialPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.984, 0.749, 0.141, 1)
+theme_override_font_sizes/font_size = 13
+text = "TUT_STEP_HEADER"
+
+[node name="TutorialTitleLabel" type="Label" parent="TutorialPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "TUT_1_TITLE"
+
+[node name="TutorialDescLabel" type="Label" parent="TutorialPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.9, 0.96, 1)
+theme_override_font_sizes/font_size = 14
+text = "TUT_1_DESC"
+autowrap_mode = 3
