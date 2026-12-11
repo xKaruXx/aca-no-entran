@@ -663,7 +663,9 @@ func _refresh_hotbar(active_id: String) -> void:
 				count_text = "%d%%" % int(ceil(twin.battery_level)) if twin != null else ""
 				available = twin != null and twin.battery_level > 0.5
 			"pizza":
-				var charges: int = twin.fart_charges if twin != null else 0
+				# Las cargas de pedo son de Constantino (la pizza las recarga para los dos).
+				var con: BaseCharacter = _find_twin(InputRouter.CHAR_CONSTANTINO)
+				var charges: int = con.fart_charges if con != null else 0
 				count_text = "x%d" % charges
 				available = charges > 0
 			_:

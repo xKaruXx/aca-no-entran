@@ -396,6 +396,19 @@
       "charges": 2,
       "retrigger_cooldown": 1.6,
       "color": "#22c55e"
+    },
+    "alfombra": {
+      "display_name_key": "TRAP_ALFOMBRA",
+      "onomatopoeia_key": "ONOM_RUG_SLIP",
+      "tier": 1,
+      "starting_stock": 0,
+      "trigger_radius": 1.5,
+      "moral_damage": 30.0,
+      "slip_seconds": 2.2,
+      "slide_speed": 5.2,
+      "charges": 2,
+      "retrigger_cooldown": 1.6,
+      "color": "#f59e0b"
     }
   },
   "act1_wave": {
@@ -461,6 +474,7 @@
     "constantino_taunt_enrage_seconds": 4.0,
     "constantino_fart_cooldown": 10.0,
     "constantino_fart_starting_charges": 3,
+    "constantino_fart_max_charges": 5,
     "constantino_fart_cloud_radius": 2.5,
     "constantino_fart_cloud_duration": 5.0,
     "constantino_fart_moral_damage": 25.0,

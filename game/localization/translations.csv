@@ -293,3 +293,11 @@ MENU_ACT_5,Acto 5: El Sótano,Act 5: The Basement,Ato 5: O Porão,5막: 지하�
 MENU_ACT_6,Acto 6: ¡La casa completa!,Act 6: The whole house!,Ato 6: A casa inteira!,6막: 집 전체!,第6幕：整栋房子！,第6幕: 家じゅう全部！
 MENU_ACT_CURRENT,¡Esta noche!,Tonight!,Hoje à noite!,오늘 밤!,今晚！,今夜！
 MENU_ACT_LOCKED,bloqueado,locked,bloqueado,잠김,未解锁,ロック中
+PROMPT_EAT_PIZZA,"[E] Comer una porción de pizza (+1 pedo, quedan %d)","[E] Eat a pizza slice (+1 fart, %d left)","[E] Comer uma fatia de pizza (+1 pum, restam %d)","[E] 피자 한 조각 먹기 (+1 방귀, 남은 수 %d)",[E] 吃一块披萨（+1 放屁，剩 %d）,[E] ピザを一切れ食べる（+1 おなら、残り%d）
+PROMPT_DRINK_SODA,"[E] Tomar gaseosa (+1 pedo, quedan %d)","[E] Drink soda (+1 fart, %d left)","[E] Tomar refrigerante (+1 pum, restam %d)","[E] 탄산음료 마시기 (+1 방귀, 남은 수 %d)",[E] 喝汽水（+1 放屁，剩 %d）,[E] ソーダを飲む（+1 おなら、残り%d）
+PROMPT_RUG_BUNCH,[E] Arrugar la alfombra (¡los chorros patinan!),[E] Bunch up the rug (burglars slip!),[E] Enrugar o tapete (os ladrões escorregam!),[E] 러그 구기기 (도둑이 미끄러짐!),[E] 把地毯弄皱（小偷会滑倒！）,[E] じゅうたんをくしゃくしゃに（泥棒がすべる！）
+TRAP_ALFOMBRA,Alfombra floja,Loose rug,Tapete solto,헐거운 러그,松动的地毯,ゆるいじゅうたん
+ONOM_NOM,¡ÑAM ÑAM!,NOM NOM!,NHAM NHAM!,냠냠!,吧唧吧唧！,もぐもぐ！
+ONOM_BURP,¡BUUURP!,BUUURP!,ARROOTO!,끄어억!,嗝——！,ゲェーップ！
+ONOM_RUG_PULL,¡FFFWIP!,FFFWIP!,FFFWIP!,휘릭!,呼啦！,シュバッ！
+ONOM_RUG_SLIP,¡ZAAAS! ¡Alfombrazo!,WHOOSH! Rug slide!,ZAAAS! Tapetada!,쭈욱! 러그 미끄럼!,哧溜！地毯滑！,ズザーッ！じゅうたん滑り！

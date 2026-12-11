@@ -275,7 +275,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 			state = State.TRAPPED_BLOCKED
 			_state_timer = float(trap_cfg.get("block_seconds", 4.0))
 			_slide_velocity = Vector3.ZERO
-		"detergente":
+		"detergente", "alfombra":
 			state = State.TRAPPED_SLIP
 			_state_timer = float(trap_cfg.get("slip_seconds", 2.4))
 			var heading: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
