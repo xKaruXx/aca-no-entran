@@ -251,3 +251,45 @@ HUD_BEING_CARRIED,Llevado por chorro,Being carried,Sendo levado,잡혀가는 중
 HUD_ENRAGED,¡FURIOSO!,ENRAGED!,FURIOSO!,분노!,暴怒！,激怒！
 HUD_EXIT_CONFIRM,Esc otra vez para volver al menú (se pierde el acto),Press Esc again to return to the menu (the act will be lost),Esc de novo para voltar ao menu (o ato será perdido),Esc를 한 번 더 누르면 메뉴로 돌아갑니다 (진행 중인 막은 사라집니다),再按一次 Esc 返回菜单（本幕进度将丢失）,もう一度Escでメニューへ戻る（この幕の進行は失われます）
 HUD_POCKETS_OF,Bolsillos de %s,%s's pockets,Bolsos de %s,%s의 주머니,%s的口袋,%sのポケット
+HUD_ACT1_TITLE,ACTO 1 — LIVING Y COMEDOR,ACT 1 — LIVING & DINING ROOM,ATO 1 — SALA E JANTAR,1막 — 거실과 식당,第1幕 — 客厅与餐厅,第1幕 — リビングとダイニング
+HUD_COURAGE,CORAJE,COURAGE,CORAGEM,용기,勇气,勇気
+HUD_BOND_LEVEL,VÍNCULO: NV %d,BOND: LV %d,VÍNCULO: NV %d,유대: Lv %d,羁绊：%d级,きずな: Lv %d
+HUD_TIIMO_JEALOUS,Celoso,Jealous,Ciumento,질투 중,吃醋中,やきもち
+HUD_TIIMO_TRUCE,Tregua · [V] Vení,Truce · [V] Come,Trégua · [V] Vem,휴전 · [V] 이리 와,休战 · [V] 过来,休戦 · [V] おいで
+HUD_STREAK_TITLE,"RACHA DE
+TRAVESURAS","MISCHIEF
+STREAK","SEQUÊNCIA DE
+TRAVESSURAS","장난
+연속 콤보","恶作剧
+连击","いたずら
+コンボ"
+HUD_TACTICAL_PAUSE,[ESPACIO] PAUSA TÁCTICA,[SPACE] TACTICAL PAUSE,[ESPAÇO] PAUSA TÁTICA,[스페이스] 전술 일시정지,[空格] 战术暂停,[スペース] タクティカルポーズ
+HUD_PREP_COUNTDOWN,%s para que lleguen,%s until they arrive,%s até eles chegarem,도착까지 %s,%s 后到达,到着まで %s
+HUD_OBJECTIVE_PREP,¡Prepará la casa! Juntá cosas y armá trampas.,Get the house ready! Gather stuff and set traps.,Prepare a casa! Junte coisas e arme armadilhas.,집을 준비해! 물건을 모으고 함정을 설치해.,准备好家里！收集东西、布置陷阱。,家を準備しよう！物を集めてわなを仕掛けて。
+HUD_OBJECTIVE_SIEGE,¡Defendé la casa! ¡Acá no entran!,Defend the house! They're not getting in!,Defenda a casa! Aqui eles não entram!,집을 지켜! 여긴 못 들어와!,保卫家园！休想进来！,家を守れ！ここには入れない！
+HUD_ITEM_BATTERY,Pilas,Batteries,Pilhas,건전지,电池,電池
+HUD_ITEM_PIZZA,Pizza (pedos),Pizza (farts),Pizza (puns),피자 (방귀),披萨（放屁）,ピザ（おなら）
+HUD_SKILL_Q_MAX,Cuaderno / Retrato,Notebook / Sketch,Caderno / Retrato,노트 / 초상화,笔记本 / 画像,ノート / 似顔絵
+HUD_SKILL_Q_CON,Chamuyo / Burla,Trash-Talk / Taunt,Lábia / Provocação,허세 / 도발,忽悠 / 嘲讽,口車 / 挑発
+HUD_SKILL_E,Interactuar / Trampa,Interact / Trap,Interagir / Armadilha,상호작용 / 함정,互动 / 陷阱,調べる / わな
+HUD_SKILL_R_MAX,Pedo de Nervios,Nervous Fart,Pum de Nervoso,긴장 방귀,紧张屁,ビビりおなら
+HUD_SKILL_R_CON,Pedo a Voluntad (%d),Fart at Will (%d),Pum à Vontade (%d),마음대로 방귀 (%d),随心放屁 (%d),おなら自在 (%d)
+HUD_SKILL_F,Linterna Táctica,Tactical Flashlight,Lanterna Tática,전술 손전등,战术手电,タクティカルライト
+HUD_SKILL_N,Cuaderno de Planos,Blueprint Notebook,Caderno de Planos,설계 노트,图纸笔记本,設計ノート
+MENU_TAGLINE,— EL PLAN DEFENSIVO DE MÁXIMO —,— MAXIMO'S DEFENSE PLAN —,— O PLANO DE DEFESA DO MÁXIMO —,— 막시모의 방어 작전 —,— 马克西莫的防守计划 —,— マキシモの防衛作戦 —
+MENU_TAB_PLAY,JUGAR,PLAY,JOGAR,플레이,开始,プレイ
+MENU_TAB_NOTEBOOK,CUADERNO,NOTEBOOK,CADERNO,노트,笔记本,ノート
+MENU_TAB_DIFF,DIFICULTAD,DIFFICULTY,DIFICULDADE,난이도,难度,難易度
+MENU_TAB_MODE,MODO,MODE,MODO,모드,模式,モード
+MENU_TAB_LANG,IDIOMA,LANGUAGE,IDIOMA,언어,语言,言語
+MENU_PHOTO_CAPTION,¡El equipo!,The team!,A equipe!,우리 팀!,我们的队伍！,チームだ！
+MENU_NO_ENTRY,¡PROHIBIDO ENTRAR!,NO ENTRY!,PROIBIDO ENTRAR!,출입 금지!,禁止入内！,立入禁止！
+MENU_MAP_TITLE,MAPA DE LA CASA (plan de acción),HOUSE MAP (battle plan),MAPA DA CASA (plano de ação),집 지도 (작전 계획),房屋地图（行动计划）,家の地図（作戦計画）
+MENU_ACT_1,Acto 1: Living y Comedor,Act 1: Living & Dining,Ato 1: Sala e Jantar,1막: 거실과 식당,第1幕：客厅与餐厅,第1幕: リビングとダイニング
+MENU_ACT_2,Acto 2: Cocina y Lavadero,Act 2: Kitchen & Laundry,Ato 2: Cozinha e Lavanderia,2막: 부엌과 세탁실,第2幕：厨房与洗衣间,第2幕: キッチンと洗濯室
+MENU_ACT_3,Acto 3: Patio y Garage,Act 3: Backyard & Garage,Ato 3: Quintal e Garagem,3막: 뒷마당과 차고,第3幕：后院与车库,第3幕: 裏庭とガレージ
+MENU_ACT_4,Acto 4: Planta Alta,Act 4: Upstairs,Ato 4: Andar de Cima,4막: 위층,第4幕：楼上,第4幕: 二階
+MENU_ACT_5,Acto 5: El Sótano,Act 5: The Basement,Ato 5: O Porão,5막: 지하실,第5幕：地下室,第5幕: 地下室
+MENU_ACT_6,Acto 6: ¡La casa completa!,Act 6: The whole house!,Ato 6: A casa inteira!,6막: 집 전체!,第6幕：整栋房子！,第6幕: 家じゅう全部！
+MENU_ACT_CURRENT,¡Esta noche!,Tonight!,Hoje à noite!,오늘 밤!,今晚！,今夜！
+MENU_ACT_LOCKED,bloqueado,locked,bloqueado,잠김,未解锁,ロック中

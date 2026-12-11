@@ -79,6 +79,13 @@ var _menu_lan_ip_edit: LineEdit = null
 var _menu_lan_host_btn: Button = null
 var _menu_lan_join_btn: Button = null
 var _menu_lan_status_label: Label = null
+var _menu_font: Font = null
+var _menu_tagline_label: Label = null
+var _menu_no_entry_label: Label = null
+var _menu_photo_caption_label: Label = null
+var _menu_map_title_label: Label = null
+var _menu_act_labels: Array[Label] = []
+var _menu_tab_buttons: Array[Button] = []
 
 var _notebook_overlay: PanelContainer = null
 var _nb_title_label: Label = null
@@ -109,6 +116,9 @@ var _exit_confirm_panel: PanelContainer = null
 var _exit_confirm_label: Label = null
 var _exit_confirm_deadline_msec: int = 0
 
+## HUD de juego con el diseño de design/HUB.jpeg (reemplaza los paneles de texto viejos).
+var _design_layer: HudDesignLayer = null
+
 
 func _ready() -> void:
 	if ConfigLoader.is_valid:
@@ -128,6 +138,7 @@ func _ready() -> void:
 	_build_results_overlay()
 	_build_escape_qte_panel()
 	_build_exit_confirm_panel()
+	_build_design_layer()
 
 	if center_banner != null:
 		center_banner.visible = false
@@ -187,6 +198,41 @@ func _process(_delta: float) -> void:
 				clampf(screen_pos.x - panel_size.x * 0.5, 16.0, get_viewport().get_visible_rect().size.x - panel_size.x - 16.0),
 				clampf(screen_pos.y - panel_size.y - 12.0, 16.0, get_viewport().get_visible_rect().size.y - panel_size.y - 60.0)
 			)
+
+
+func _build_design_layer() -> void:
+	_design_layer = HudDesignLayer.new()
+	_design_layer.name = "DesignLayer"
+	_design_layer.prep_remaining = _prep_remaining
+	add_child(_design_layer)
+	# Debajo de onomatopeyas, prompts y overlays: justo después del contenedor de onomatopeyas.
+	if onom_container != null:
+		move_child(_design_layer, onom_container.get_index())
+	for old_panel: Control in [top_left_panel, top_right_panel, bottom_hint_panel, slowmo_banner]:
+		if old_panel != null:
+			old_panel.visible = false
+	if tutorial_panel != null:
+		tutorial_panel.offset_left = -270.0
+		tutorial_panel.offset_right = 270.0
+		tutorial_panel.offset_top = -156.0
+		tutorial_panel.offset_bottom = -64.0
+		tutorial_panel.add_theme_stylebox_override("panel", _design_box(Color("#f2b632")))
+	if interact_prompt_panel != null:
+		interact_prompt_panel.add_theme_stylebox_override("panel", _design_box(Color("#7fb3e6")))
+	if _cleanup_banner != null:
+		_cleanup_banner.offset_top = 150.0
+		_cleanup_banner.offset_bottom = 202.0
+
+
+func _design_box(border: Color) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.16, 0.25, 0.93)
+	sb.border_color = border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	sb.shadow_size = 4
+	return sb
 
 
 func _apply_hud_notebook_styles() -> void:
@@ -268,108 +314,147 @@ func _build_cleanup_banner() -> void:
 
 
 func _build_main_menu_overlay() -> void:
+	# Menú estilo "Cuaderno de Máximo" (concepto de design/menu.jpeg y menu 2.jpeg).
 	_main_menu_overlay = PanelContainer.new()
 	_main_menu_overlay.name = "MainMenuOverlay"
-	_main_menu_overlay.set_anchors_preset(Control.PRESET_CENTER)
-	_main_menu_overlay.offset_left = -290.0
-	_main_menu_overlay.offset_right = 290.0
-	_main_menu_overlay.offset_top = -245.0
-	_main_menu_overlay.offset_bottom = 245.0
-	_main_menu_overlay.add_theme_stylebox_override("panel", NotebookTheme.make_paper_box())
+	_main_menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_main_menu_overlay.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	add_child(_main_menu_overlay)
 
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_main_menu_overlay.add_child(scroll)
+	var root: Control = Control.new()
+	root.name = "MenuRoot"
+	_main_menu_overlay.add_child(root)
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.name = "MenuVBox"
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 8)
-	scroll.add_child(vbox)
+	var art: MenuNotebookArt = MenuNotebookArt.new()
+	art.name = "NotebookArt"
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(art)
 
-	_menu_title_label = Label.new()
+	var canvas: Control = Control.new()
+	canvas.name = "MenuCanvas"
+	canvas.mouse_filter = Control.MOUSE_FILTER_PASS
+	canvas.set_anchors_preset(Control.PRESET_CENTER)
+	canvas.offset_left = -640.0
+	canvas.offset_right = 640.0
+	canvas.offset_top = -360.0
+	canvas.offset_bottom = 360.0
+	root.add_child(canvas)
+	_menu_font = _make_menu_font()
+
+	# ---- Hoja derecha: título, ¡JUGAR! de cartón y papelitos ----
+	_menu_title_label = _menu_label(canvas, Rect2(690.0, 58.0, 470.0, 64.0), 46, NotebookTheme.COLOR_INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_menu_title_label.name = "MenuTitleLabel"
-	_menu_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_menu_title_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-	_menu_title_label.add_theme_font_size_override("font_size", 32)
-	vbox.add_child(_menu_title_label)
-
-	_menu_subtitle_label = Label.new()
+	_menu_title_label.rotation = deg_to_rad(-1.5)
+	var underline: ColorRect = ColorRect.new()
+	underline.color = Color("#dc2626")
+	underline.position = Vector2(745.0, 122.0)
+	underline.size = Vector2(360.0, 4.0)
+	underline.rotation = deg_to_rad(-1.2)
+	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(underline)
+	_menu_tagline_label = _menu_label(canvas, Rect2(700.0, 130.0, 450.0, 26.0), 17, NotebookTheme.COLOR_INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_menu_subtitle_label = _menu_label(canvas, Rect2(712.0, 156.0, 430.0, 22.0), 13, NotebookTheme.COLOR_INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_menu_subtitle_label.name = "MenuSubtitleLabel"
-	_menu_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_menu_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_menu_subtitle_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK_MUTED)
-	_menu_subtitle_label.add_theme_font_size_override("font_size", 14)
-	vbox.add_child(_menu_subtitle_label)
 
-	_menu_play_btn = Button.new()
-	_menu_play_btn.name = "PlayAct1Button"
-	NotebookTheme.style_button(_menu_play_btn, Color("#bbf7d0"), Color("#16a34a"))
+	_menu_play_btn = _menu_button(canvas, "PlayAct1Button", Rect2(745.0, 190.0, 360.0, 82.0), -1.5, Color("#c99a5f"), Color("#b91c1c"), 4, 34)
 	_menu_play_btn.pressed.connect(_on_menu_play_pressed)
-	vbox.add_child(_menu_play_btn)
+	_add_tape(canvas, Vector2(732.0, 180.0), -28.0)
+	_add_tape(canvas, Vector2(1062.0, 254.0), -28.0)
 
-	_menu_notebook_btn = Button.new()
-	_menu_notebook_btn.name = "OpenNotebookButton"
-	NotebookTheme.style_button(_menu_notebook_btn, Color("#fef08a"), Color("#ca8a04"))
+	_menu_notebook_btn = _menu_button(canvas, "OpenNotebookButton", Rect2(735.0, 294.0, 320.0, 46.0), 1.2, Color("#fffdf6"), NotebookTheme.COLOR_INK, 2, 20)
 	_menu_notebook_btn.pressed.connect(_on_notebook_toggle_requested)
-	vbox.add_child(_menu_notebook_btn)
 
-	_menu_diff_btn = Button.new()
-	_menu_diff_btn.name = "DifficultyButton"
-	NotebookTheme.style_button(_menu_diff_btn)
+	_menu_diff_btn = _menu_button(canvas, "DifficultyButton", Rect2(735.0, 356.0, 320.0, 44.0), -1.0, Color("#fffdf6"), NotebookTheme.COLOR_INK, 2, 19)
 	_menu_diff_btn.pressed.connect(_on_menu_cycle_difficulty_pressed)
-	vbox.add_child(_menu_diff_btn)
-
-	_menu_diff_info_label = Label.new()
+	_menu_diff_info_label = _menu_label(canvas, Rect2(735.0, 402.0, 320.0, 20.0), 13, NotebookTheme.COLOR_INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_menu_diff_info_label.name = "DifficultyInfoLabel"
-	_menu_diff_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_menu_diff_info_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK_MUTED)
-	_menu_diff_info_label.add_theme_font_size_override("font_size", 13)
-	vbox.add_child(_menu_diff_info_label)
 
-	var opt_row: HBoxContainer = HBoxContainer.new()
-	opt_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(opt_row)
-
-	_menu_mode_btn = Button.new()
-	_menu_mode_btn.name = "ModeButton"
-	_menu_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	NotebookTheme.style_button(_menu_mode_btn)
+	_menu_mode_btn = _menu_button(canvas, "ModeButton", Rect2(722.0, 432.0, 210.0, 42.0), 1.5, Color("#fffdf6"), NotebookTheme.COLOR_INK, 2, 17)
 	_menu_mode_btn.pressed.connect(_on_menu_toggle_mode_pressed)
-	opt_row.add_child(_menu_mode_btn)
-
-	_menu_locale_btn = Button.new()
-	_menu_locale_btn.name = "LocaleButton"
-	_menu_locale_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	NotebookTheme.style_button(_menu_locale_btn)
+	_menu_locale_btn = _menu_button(canvas, "LocaleButton", Rect2(944.0, 432.0, 150.0, 42.0), -1.5, Color("#fffdf6"), NotebookTheme.COLOR_INK, 2, 17)
 	_menu_locale_btn.pressed.connect(_on_menu_cycle_locale_pressed)
-	opt_row.add_child(_menu_locale_btn)
-
-	_menu_tutorial_btn = Button.new()
-	_menu_tutorial_btn.name = "TutorialToggleButton"
-	NotebookTheme.style_button(_menu_tutorial_btn, Color("#e2e8f0"), Color("#64748b"))
+	_menu_tutorial_btn = _menu_button(canvas, "TutorialToggleButton", Rect2(755.0, 490.0, 300.0, 40.0), -0.6, Color("#eef2f7"), NotebookTheme.COLOR_INK_MUTED, 2, 16)
 	_menu_tutorial_btn.pressed.connect(_on_menu_toggle_tutorial_pressed)
-	vbox.add_child(_menu_tutorial_btn)
+
+	# Pestañas de colores en el borde del cuaderno (atajos).
+	var tab_defs: Array = [
+		["MENU_TAB_PLAY", Color("#4ade80"), _on_menu_play_pressed],
+		["MENU_TAB_NOTEBOOK", Color("#60a5fa"), _on_notebook_toggle_requested],
+		["MENU_TAB_DIFF", Color("#fde047"), _on_menu_cycle_difficulty_pressed],
+		["MENU_TAB_MODE", Color("#f87171"), _on_menu_toggle_mode_pressed],
+		["MENU_TAB_LANG", Color("#fb923c"), _on_menu_cycle_locale_pressed],
+	]
+	_menu_tab_buttons.clear()
+	for i: int in range(tab_defs.size()):
+		var td: Array = tab_defs[i]
+		var tab: Button = _menu_button(canvas, "Tab%d" % i, Rect2(1150.0, 150.0 + float(i) * 66.0, 120.0, 44.0), 3.0 if i % 2 == 0 else -2.5, td[1], (td[1] as Color).darkened(0.35), 0, 16)
+		tab.set_meta("label_key", td[0])
+		tab.pressed.connect(td[2])
+		_menu_tab_buttons.append(tab)
+
+	# ---- Hoja izquierda: foto del equipo, cartel, mapa de la casa y LAN ----
+	_build_menu_polaroid(canvas)
+	var sticky: PanelContainer = PanelContainer.new()
+	var st_sb: StyleBoxFlat = StyleBoxFlat.new()
+	st_sb.bg_color = Color("#fde68a")
+	st_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.3)
+	st_sb.shadow_size = 5
+	st_sb.content_margin_left = 10.0
+	st_sb.content_margin_right = 10.0
+	sticky.add_theme_stylebox_override("panel", st_sb)
+	sticky.position = Vector2(392.0, 88.0)
+	sticky.size = Vector2(176.0, 104.0)
+	sticky.rotation = deg_to_rad(6.0)
+	sticky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(sticky)
+	_menu_no_entry_label = _menu_label(sticky, Rect2(), 22, Color("#b91c1c"), HORIZONTAL_ALIGNMENT_CENTER)
+	_menu_no_entry_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_menu_no_entry_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	_menu_map_title_label = _menu_label(canvas, Rect2(112.0, 286.0, 440.0, 34.0), 24, NotebookTheme.COLOR_INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_menu_act_labels.clear()
+	for act_i: int in range(6):
+		var row_y: float = 326.0 + float(act_i) * 34.0
+		if act_i == 0:
+			var marker: ColorRect = ColorRect.new()
+			marker.color = Color(0.99, 0.87, 0.28, 0.6)
+			marker.position = Vector2(106.0, row_y + 4.0)
+			marker.size = Vector2(450.0, 26.0)
+			marker.rotation = deg_to_rad(-0.8)
+			marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			canvas.add_child(marker)
+		var col: Color = NotebookTheme.COLOR_INK if act_i == 0 else Color(0.35, 0.38, 0.44, 0.75)
+		var act_l: Label = _menu_label(canvas, Rect2(114.0, row_y, 450.0, 30.0), 17 if act_i == 0 else 15, col, HORIZONTAL_ALIGNMENT_LEFT)
+		_menu_act_labels.append(act_l)
 
 	var lan_card: PanelContainer = PanelContainer.new()
-	lan_card.add_theme_stylebox_override("panel", NotebookTheme.make_card_box())
-	vbox.add_child(lan_card)
+	var lan_sb: StyleBoxFlat = StyleBoxFlat.new()
+	lan_sb.bg_color = Color("#fffdf6")
+	lan_sb.border_color = Color("#60a5fa")
+	lan_sb.border_width_top = 4
+	lan_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.25)
+	lan_sb.shadow_size = 4
+	lan_sb.content_margin_left = 10.0
+	lan_sb.content_margin_right = 10.0
+	lan_sb.content_margin_top = 6.0
+	lan_sb.content_margin_bottom = 6.0
+	lan_card.add_theme_stylebox_override("panel", lan_sb)
+	lan_card.position = Vector2(104.0, 548.0)
+	lan_card.custom_minimum_size = Vector2(400.0, 0.0)
+	lan_card.rotation = deg_to_rad(-1.0)
+	canvas.add_child(lan_card)
 
 	var lan_vbox: VBoxContainer = VBoxContainer.new()
-	lan_vbox.add_theme_constant_override("separation", 6)
+	lan_vbox.add_theme_constant_override("separation", 4)
 	lan_card.add_child(lan_vbox)
-
 	_menu_lan_title_label = Label.new()
+	_menu_lan_title_label.add_theme_font_override("font", _menu_font)
 	_menu_lan_title_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-	_menu_lan_title_label.add_theme_font_size_override("font_size", 14)
+	_menu_lan_title_label.add_theme_font_size_override("font_size", 15)
 	lan_vbox.add_child(_menu_lan_title_label)
-
 	var lan_row: HBoxContainer = HBoxContainer.new()
 	lan_row.add_theme_constant_override("separation", 6)
 	lan_vbox.add_child(lan_row)
-
 	_menu_lan_ip_edit = LineEdit.new()
 	_menu_lan_ip_edit.name = "LanHostInput"
 	_menu_lan_ip_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -378,24 +463,113 @@ func _build_main_menu_overlay() -> void:
 	_menu_lan_ip_edit.add_theme_stylebox_override("normal", NotebookTheme.make_button_box(Color("#ffffff"), Color("#94a3b8")))
 	_menu_lan_ip_edit.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
 	lan_row.add_child(_menu_lan_ip_edit)
-
 	_menu_lan_host_btn = Button.new()
 	_menu_lan_host_btn.name = "LanHostButton"
 	NotebookTheme.style_button(_menu_lan_host_btn, Color("#fed7aa"), Color("#ea580c"))
 	_menu_lan_host_btn.pressed.connect(_on_menu_lan_host_pressed)
 	lan_row.add_child(_menu_lan_host_btn)
-
 	_menu_lan_join_btn = Button.new()
 	_menu_lan_join_btn.name = "LanJoinButton"
 	NotebookTheme.style_button(_menu_lan_join_btn, Color("#dbeafe"), Color("#2563eb"))
 	_menu_lan_join_btn.pressed.connect(_on_menu_lan_join_pressed)
 	lan_row.add_child(_menu_lan_join_btn)
-
 	_menu_lan_status_label = Label.new()
 	_menu_lan_status_label.name = "LanStatusLabel"
 	_menu_lan_status_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK_MUTED)
-	_menu_lan_status_label.add_theme_font_size_override("font_size", 13)
+	_menu_lan_status_label.add_theme_font_size_override("font_size", 12)
 	lan_vbox.add_child(_menu_lan_status_label)
+
+
+func _make_menu_font() -> Font:
+	var sf: SystemFont = SystemFont.new()
+	sf.font_names = PackedStringArray(["Segoe Print", "Ink Free", "Comic Sans MS", "Comic Neue", "Bahnschrift"])
+	sf.font_weight = 700
+	return sf
+
+
+func _menu_label(parent: Control, rect: Rect2, font_size: int, color: Color, align: HorizontalAlignment) -> Label:
+	var l: Label = Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", _menu_font)
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	l.horizontal_alignment = align
+	if rect.size != Vector2.ZERO:
+		l.position = rect.position
+		l.size = rect.size
+	parent.add_child(l)
+	return l
+
+
+func _menu_button(parent: Control, node_name: String, rect: Rect2, deg: float, bg: Color, border: Color, border_w: int, font_size: int) -> Button:
+	var btn: Button = Button.new()
+	btn.name = node_name
+	btn.position = rect.position
+	btn.size = rect.size
+	btn.pivot_offset = rect.size * 0.5
+	btn.rotation = deg_to_rad(deg)
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.add_theme_font_override("font", _menu_font)
+	btn.add_theme_font_size_override("font_size", font_size)
+	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb: StyleBoxFlat = StyleBoxFlat.new()
+		var c: Color = bg
+		if state == "hover" or state == "focus":
+			c = bg.lightened(0.12)
+		elif state == "pressed":
+			c = bg.darkened(0.1)
+		sb.bg_color = c
+		sb.border_color = border if state != "focus" else Color("#f59e0b")
+		sb.set_border_width_all(border_w if state != "focus" else maxi(border_w, 3))
+		sb.set_corner_radius_all(3)
+		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(2.0, 3.0)
+		btn.add_theme_stylebox_override(state, sb)
+	for c_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		btn.add_theme_color_override(c_name, NotebookTheme.COLOR_INK)
+	btn.add_theme_color_override("font_disabled_color", Color("#64748b"))
+	parent.add_child(btn)
+	return btn
+
+
+func _add_tape(parent: Control, pos: Vector2, deg: float) -> void:
+	var tape: ColorRect = ColorRect.new()
+	tape.color = Color(0.96, 0.93, 0.82, 0.72)
+	tape.position = pos
+	tape.size = Vector2(62.0, 20.0)
+	tape.rotation = deg_to_rad(deg)
+	tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(tape)
+
+
+func _build_menu_polaroid(parent: Control) -> void:
+	var frame: Panel = Panel.new()
+	frame.position = Vector2(118.0, 70.0)
+	frame.size = Vector2(250.0, 196.0)
+	frame.rotation = deg_to_rad(-4.0)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color("#fbfaf6")
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(3.0, 4.0)
+	frame.add_theme_stylebox_override("panel", sb)
+	parent.add_child(frame)
+	var x: float = 12.0
+	for file_name: String in ["portrait_maximo.png", "portrait_constantino.png", "portrait_tiimo.png"]:
+		var pic: TextureRect = TextureRect.new()
+		var path: String = "res://assets/ui/hud/" + file_name
+		pic.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.position = Vector2(x, 12.0)
+		pic.size = Vector2(72.0, 142.0)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(pic)
+		x += 76.0
+	_menu_photo_caption_label = _menu_label(frame, Rect2(8.0, 158.0, 234.0, 30.0), 17, NotebookTheme.COLOR_INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_add_tape(parent, Vector2(206.0, 58.0), -6.0)
 
 
 func _build_notebook_overlay() -> void:
@@ -619,6 +793,8 @@ func _on_wave_progress_changed(routed_count: int, total_count: int, prep_remaini
 	_routed_count = routed_count
 	_total_count = total_count
 	_prep_remaining = prep_remaining
+	if _design_layer != null:
+		_design_layer.prep_remaining = prep_remaining
 	_refresh_wave_panel()
 
 
@@ -818,12 +994,10 @@ func _refresh_hud() -> void:
 	var nb_open: bool = GameState.is_ready and GameState.is_notebook_open
 	var show_gameplay_hud: bool = not in_menu and not nb_open
 
-	if top_left_panel != null:
-		top_left_panel.visible = show_gameplay_hud
-	if top_right_panel != null:
-		top_right_panel.visible = show_gameplay_hud
-	if bottom_hint_panel != null:
-		bottom_hint_panel.visible = show_gameplay_hud
+	if _design_layer != null:
+		_design_layer.visible = show_gameplay_hud
+		if show_gameplay_hud:
+			_design_layer.refresh()
 	if tutorial_panel != null:
 		var tut_on: bool = GameState.is_ready and GameState.tutorial_active
 		tutorial_panel.visible = show_gameplay_hud and tut_on
@@ -991,7 +1165,7 @@ func _refresh_wave_panel() -> void:
 func _refresh_slowmo() -> void:
 	var active: bool = InputRouter.is_ready and InputRouter.is_tactical_slowmo
 	if slowmo_banner != null:
-		slowmo_banner.visible = active
+		slowmo_banner.visible = active and _design_layer == null
 	if slowmo_label != null and active:
 		slowmo_label.text = tr("HUD_SLOWMO_ACTIVE")
 
@@ -1040,6 +1214,19 @@ func _refresh_main_menu() -> void:
 		_menu_play_btn.text = tr("MENU_PLAY_ACT1")
 	if _menu_notebook_btn != null:
 		_menu_notebook_btn.text = tr("MENU_NOTEBOOK")
+	if _menu_tagline_label != null:
+		_menu_tagline_label.text = tr("MENU_TAGLINE")
+	if _menu_no_entry_label != null:
+		_menu_no_entry_label.text = tr("MENU_NO_ENTRY")
+	if _menu_photo_caption_label != null:
+		_menu_photo_caption_label.text = tr("MENU_PHOTO_CAPTION")
+	if _menu_map_title_label != null:
+		_menu_map_title_label.text = tr("MENU_MAP_TITLE")
+	for act_i: int in range(_menu_act_labels.size()):
+		var status_key: String = "MENU_ACT_CURRENT" if act_i == 0 else "MENU_ACT_LOCKED"
+		_menu_act_labels[act_i].text = "%s %s — %s" % ["★" if act_i == 0 else "✕", tr("MENU_ACT_%d" % (act_i + 1)), tr(status_key)]
+	for tab: Button in _menu_tab_buttons:
+		tab.text = tr(str(tab.get_meta("label_key", "")))
 
 	if ConfigLoader.is_valid and GameState != null:
 		var diff_cfg: Dictionary = ConfigLoader.get_difficulty(GameState.selected_difficulty)
