@@ -117,7 +117,12 @@ var _shrug_anim_timer: float = 0.0
 var _is_at_entry_breaching: bool = false
 var _model_root: Node3D = null
 var _skeleton: Skeleton3D = null
-var _retarget_animator: HumanoidRetargetAnimator = null
+var _retarget_animator: HumanoidAnimator = null
+const PROFILE_BONE_ALIAS: Dictionary = {
+	"Spine1": "Chest", "Spine2": "UpperChest",
+	"LeftArm": "LeftUpperArm", "LeftForeArm": "LeftLowerArm", "RightArm": "RightUpperArm", "RightForeArm": "RightLowerArm",
+	"LeftUpLeg": "LeftUpperLeg", "LeftLeg": "LeftLowerLeg", "RightUpLeg": "RightUpperLeg", "RightLeg": "RightLowerLeg",
+}
 var _bone_indices: Dictionary = {}
 var _bone_rest_rots: Dictionary = {}
 var _bone_global_rest_bases: Dictionary = {}
@@ -1055,7 +1060,7 @@ func _setup_thief_model(cfg: Dictionary) -> void:
 	for b_idx: int in range(_skeleton.get_bone_count()):
 		var b_name: String = _skeleton.get_bone_name(b_idx)
 		for key: String in wanted_bones:
-			if b_name.ends_with(":" + key) or b_name.ends_with("_" + key) or b_name == key:
+			if b_name == key or b_name == str(PROFILE_BONE_ALIAS.get(key, key)) or b_name.ends_with(":" + key) or b_name.ends_with("_" + key):
 				_bone_indices[key] = b_idx
 				_bone_rest_rots[key] = _skeleton.get_bone_rest(b_idx).basis.get_rotation_quaternion()
 				var gb: Basis = _skeleton.get_bone_global_rest(b_idx).basis.orthonormalized()
@@ -1066,10 +1071,10 @@ func _setup_thief_model(cfg: Dictionary) -> void:
 		_hips_rest_pos = _skeleton.get_bone_rest(int(_bone_indices["Hips"])).origin
 
 	_compute_skeleton_orientation_axes()
-	_retarget_animator = HumanoidRetargetAnimator.new()
-	_retarget_animator.name = "RetargetAnimator"
+	_retarget_animator = HumanoidAnimator.new()
+	_retarget_animator.name = "HumanoidAnimator"
 	add_child(_retarget_animator)
-	if _retarget_animator.setup(_skeleton):
+	if _retarget_animator.setup(_skeleton, model_path.get_file().get_basename()):
 		var axes: Dictionary = _retarget_animator.get_char_axes()
 		_anim_left_axis = axes.get("left", _anim_left_axis)
 		_anim_up_axis = axes.get("up", _anim_up_axis)
@@ -1216,31 +1221,24 @@ func _update_thief_skeleton_anim(delta: float) -> void:
 			_flashlight_hand_prop.visible = (state != State.GRABBING_TWIN and state != State.CARRYING_TWIN and state != State.FLEEING)
 
 		if state == State.FLEEING:
-			_retarget_animator.play_clip("Sprint_Loop", 0.10, 1.30)
+			_retarget_animator.set_locomotion(maxf(hs, 4.0), 0.0, 0.12)
 		elif state == State.TRAPPED_STUN:
 			_retarget_animator.play_clip("Hit_Head", 0.08, 1.0)
 		elif state == State.TRAPPED_SLIP:
-			_retarget_animator.play_clip("Death01", 0.08, 1.15)
+			_retarget_animator.play_clip("Death01", 0.12, 1.15)
 		elif state == State.TRAPPED_BLOCKED:
-			_retarget_animator.play_clip("Push_Loop", 0.10, 0.9)
+			_retarget_animator.play_clip("Push", 0.15, 0.9)
 		elif _is_at_entry_breaching:
 			if breach_speed_mult > 1.5:
 				_retarget_animator.play_clip("Punch_Cross", 0.08, 1.15)
 			else:
-				_retarget_animator.play_clip("Push_Loop", 0.10, 1.1)
+				_retarget_animator.play_clip("Push", 0.15, 1.1)
 		elif state == State.GRABBING_TWIN:
-			_retarget_animator.play_clip("Push_Loop", 0.10, 1.2)
-		elif state == State.CARRYING_TWIN:
-			_retarget_animator.play_clip("Walk_Loop" if hs > 0.2 else "Idle_Loop", 0.12, clampf(hs / maxf(0.5, _walk_speed * _carry_speed_mult), 0.7, 1.25))
-		elif state == State.CHASE:
-			if _enrage_timer > 0.0:
-				_retarget_animator.play_clip("Sprint_Loop", 0.10, 1.2)
-			else:
-				_retarget_animator.play_clip("Jog_Fwd_Loop", 0.12, clampf(hs / maxf(0.5, _chase_speed), 0.8, 1.35))
-		elif hs > 0.2:
-			_retarget_animator.play_clip("Walk_Loop", 0.14, clampf(hs / maxf(0.5, _walk_speed), 0.75, 1.3))
+			_retarget_animator.play_clip("Push", 0.15, 1.2)
+		elif state == State.CARRYING_TWIN or state == State.CHASE or hs > 0.15:
+			_retarget_animator.set_locomotion(hs, 0.0)
 		else:
-			_retarget_animator.play_clip("Idle_Loop", 0.16, 1.0)
+			_retarget_animator.set_locomotion(0.0, 0.0)
 
 		var carry_blend_val: float = 1.0 if (state == State.GRABBING_TWIN or state == State.CARRYING_TWIN) else 0.0
 		var panic_val: float = 1.0 if state == State.FLEEING else 0.0
@@ -1251,7 +1249,8 @@ func _update_thief_skeleton_anim(delta: float) -> void:
 			"panic_wave": sin(Time.get_ticks_msec() * 0.018),
 			"head_yaw_add": sin(Time.get_ticks_msec() * 0.004) * 0.45 if (state == State.INVESTIGATE and hs < 0.1) else 0.0,
 		}
-		_retarget_animator.apply_retargeted_pose(delta, overlay_cfg)
+		_retarget_animator.apply_overlay(delta, overlay_cfg)
+		_aim_hand_flashlight_forward()
 
 		if _flashlight_hand_prop != null and is_instance_valid(_flashlight_hand_prop):
 			if flashlight_spot != null and visual_root != null:
@@ -1519,3 +1518,16 @@ func _is_illuminated_by_any_twin() -> bool:
 		if hit.is_empty():
 			return true
 	return false
+
+
+## La linterna de la mano mira siempre al frente del personaje (levemente hacia abajo), sin
+## depender de cómo quede rotada la muñeca en cada clip. Conserva la escala heredada.
+func _aim_hand_flashlight_forward() -> void:
+	if _flashlight_hand_prop == null or not is_instance_valid(_flashlight_hand_prop) or not _flashlight_hand_prop.visible or _skeleton == null:
+		return
+	var fw: Vector3 = (_skeleton.global_basis * _anim_front_axis).normalized()
+	fw = (fw - Vector3.UP * 0.18).normalized()
+	if fw.length_squared() < 0.01:
+		return
+	var s: Vector3 = _flashlight_hand_prop.global_basis.get_scale()
+	_flashlight_hand_prop.global_basis = Basis.looking_at(-fw, Vector3.UP) * Basis.from_scale(s)

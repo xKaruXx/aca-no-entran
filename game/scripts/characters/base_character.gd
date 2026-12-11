@@ -112,8 +112,15 @@ var _hud_sync_timer: float = 0.0
 var _beam_mat: ShaderMaterial = null
 var _model_root: Node3D = null
 var _skeleton: Skeleton3D = null
-var _retarget_animator: HumanoidRetargetAnimator = null
+var _retarget_animator: HumanoidAnimator = null
 var _bone_indices: Dictionary = {}
+var _anim_crouch_target: float = 0.0
+## Claves de hueso estilo Mixamo que usa este script → nombre en SkeletonProfileHumanoid (retarget de importación).
+const PROFILE_BONE_ALIAS: Dictionary = {
+	"Spine1": "Chest", "Spine2": "UpperChest",
+	"LeftArm": "LeftUpperArm", "LeftForeArm": "LeftLowerArm", "RightArm": "RightUpperArm", "RightForeArm": "RightLowerArm",
+	"LeftUpLeg": "LeftUpperLeg", "LeftLeg": "LeftLowerLeg", "RightUpLeg": "RightUpperLeg", "RightLeg": "RightLowerLeg",
+}
 var _bone_rest_rots: Dictionary = {}
 var _bone_global_rest_bases: Dictionary = {}
 var _bone_global_rest_quats: Dictionary = {}
@@ -1062,7 +1069,7 @@ func _setup_character_model(cfg: Dictionary) -> void:
 	for b_idx: int in range(_skeleton.get_bone_count()):
 		var b_name: String = _skeleton.get_bone_name(b_idx)
 		for key: String in wanted_bones:
-			if b_name.ends_with(":" + key) or b_name.ends_with("_" + key) or b_name == key:
+			if b_name == key or b_name == str(PROFILE_BONE_ALIAS.get(key, key)) or b_name.ends_with(":" + key) or b_name.ends_with("_" + key):
 				_bone_indices[key] = b_idx
 				_bone_rest_rots[key] = _skeleton.get_bone_rest(b_idx).basis.get_rotation_quaternion()
 				var gb: Basis = _skeleton.get_bone_global_rest(b_idx).basis.orthonormalized()
@@ -1073,10 +1080,10 @@ func _setup_character_model(cfg: Dictionary) -> void:
 		_hips_rest_pos = _skeleton.get_bone_rest(int(_bone_indices["Hips"])).origin
 
 	_compute_skeleton_orientation_axes()
-	_retarget_animator = HumanoidRetargetAnimator.new()
-	_retarget_animator.name = "RetargetAnimator"
+	_retarget_animator = HumanoidAnimator.new()
+	_retarget_animator.name = "HumanoidAnimator"
 	add_child(_retarget_animator)
-	if _retarget_animator.setup(_skeleton):
+	if _retarget_animator.setup(_skeleton, model_path.get_file().get_basename()):
 		var axes: Dictionary = _retarget_animator.get_char_axes()
 		_anim_left_axis = axes.get("left", _anim_left_axis)
 		_anim_up_axis = axes.get("up", _anim_up_axis)
@@ -1459,26 +1466,17 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 		_carry_blend = lerpf(_carry_blend, 1.0 if is_carrying_chair else 0.0, b_alpha)
 		_hyperfocus_blend = lerpf(_hyperfocus_blend, 1.0 if is_hyperfocused else 0.0, b_alpha)
 
+		_anim_crouch_target = lerpf(_anim_crouch_target, 1.0 if is_sneaking else 0.0, clampf(8.0 * delta, 0.0, 1.0))
 		if is_being_carried:
-			_retarget_animator.play_clip("Jump_Loop", 0.10, 1.35)
+			_retarget_animator.play_clip("Jump", 0.15, 1.35)
 		elif is_captured:
-			_retarget_animator.play_clip("Sitting_Idle_Loop", 0.16, 1.0)
+			_retarget_animator.play_clip("Sitting_Idle", 0.2, 1.0)
 		elif is_paralyzed:
-			_retarget_animator.play_clip("Crouch_Idle_Loop", 0.12, 1.0)
+			_retarget_animator.play_clip("Crouch_Idle", 0.15, 1.0)
 		elif is_hyperfocused:
-			_retarget_animator.play_clip("Idle_Loop", 0.14, 1.0)
-		elif h_speed > 0.25:
-			if is_sneaking:
-				_retarget_animator.play_clip("Crouch_Fwd_Loop", 0.14, clampf(h_speed / 1.8, 0.7, 1.4))
-			elif h_speed > 2.6:
-				_retarget_animator.play_clip("Jog_Fwd_Loop", 0.14, clampf(h_speed / 3.8, 0.75, 1.35))
-			else:
-				_retarget_animator.play_clip("Walk_Loop", 0.14, clampf(h_speed / 2.2, 0.75, 1.35))
+			_retarget_animator.set_locomotion(0.0, 0.0)
 		else:
-			if is_sneaking:
-				_retarget_animator.play_clip("Crouch_Idle_Loop", 0.16, 1.0)
-			else:
-				_retarget_animator.play_clip("Idle_Loop", 0.16, 1.0)
+			_retarget_animator.set_locomotion(h_speed if h_speed > 0.15 else 0.0, _anim_crouch_target)
 
 		var overlay_cfg: Dictionary = {
 			"flashlight_blend": _flashlight_pose_blend,
@@ -1486,8 +1484,12 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			"hyperfocus_blend": _hyperfocus_blend,
 			"sketch_osc": sin(Time.get_ticks_msec() * 0.016),
 			"head_yaw_add": sin(Time.get_ticks_msec() * 0.025) * 0.22 if is_paralyzed else 0.0,
+			# Con mucho miedo (poco coraje) agita los brazos al correr.
+			"panic_arms_blend": clampf((fear_level - 70.0) / 25.0, 0.0, 1.0) if (not is_carrying_chair and not is_hyperfocused and not is_captured and Vector2(velocity.x, velocity.z).length() > 1.0) else 0.0,
+			"panic_wave": sin(Time.get_ticks_msec() * 0.02),
 		}
-		_retarget_animator.apply_retargeted_pose(delta, overlay_cfg)
+		_retarget_animator.apply_overlay(delta, overlay_cfg)
+		_aim_hand_flashlight_forward()
 
 		if _flashlight_hand_prop != null and is_instance_valid(_flashlight_hand_prop):
 			_flashlight_hand_prop.visible = (not is_carrying_chair and not is_hyperfocused and not is_captured and not is_being_carried)
@@ -2141,3 +2143,16 @@ func _apply_progression_bonuses() -> void:
 		_base_chamuyo_radius = float(_abilities_cfg.get("constantino_chamuyo_radius", 10.5)) * (1.0 + labia_bonus)
 		var aim_bonus: float = clampf(float(prog.call("get_attribute_bonus", character_id, "punteria")), 0.0, 0.6)
 		_cooldown_mult = 1.0 - aim_bonus
+
+
+## La linterna de la mano mira siempre al frente del personaje (levemente hacia abajo), sin
+## depender de cómo quede rotada la muñeca en cada clip. Conserva la escala heredada.
+func _aim_hand_flashlight_forward() -> void:
+	if _flashlight_hand_prop == null or not is_instance_valid(_flashlight_hand_prop) or not _flashlight_hand_prop.visible or _skeleton == null:
+		return
+	var fw: Vector3 = (_skeleton.global_basis * _anim_front_axis).normalized()
+	fw = (fw - Vector3.UP * 0.18).normalized()
+	if fw.length_squared() < 0.01:
+		return
+	var s: Vector3 = _flashlight_hand_prop.global_basis.get_scale()
+	_flashlight_hand_prop.global_basis = Basis.looking_at(-fw, Vector3.UP) * Basis.from_scale(s)
