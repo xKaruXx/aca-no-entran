@@ -18,6 +18,8 @@ var panic_wave: float = 0.0
 var head_yaw: float = 0.0
 var head_pitch: float = 0.0
 var spine_lean: float = 0.0
+## Inclinación lateral (rad) hacia adentro de la curva; la pone HumanoidAnimator.
+var turn_lean: float = 0.0
 
 var _bones: Dictionary = {}
 ## Eje del hueso (hacia su hijo) en espacio local del hueso.
@@ -66,6 +68,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var U: Vector3 = axis_up
 	var F: Vector3 = axis_front
 
+	if absf(turn_lean) > 0.001 and _bones.has("Spine"):
+		_rotate_global(skel, int(_bones["Spine"]), Quaternion(F, turn_lean))
+		if _bones.has("Head"):
+			_rotate_global(skel, int(_bones["Head"]), Quaternion(F, -turn_lean * 0.6))
 	if absf(spine_lean) > 0.001 and _bones.has("Chest"):
 		_rotate_global(skel, int(_bones["Chest"]), Quaternion(L, spine_lean))
 

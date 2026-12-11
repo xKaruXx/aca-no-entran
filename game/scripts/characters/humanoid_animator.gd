@@ -3,25 +3,39 @@ extends Node
 ## Animación de humanoides con AnimationTree sobre esqueletos retargeteados en la importación
 ## (BoneMap + SkeletonProfileHumanoid → todos comparten "%GeneralSkeleton" y nombres de hueso del perfil).
 ##
-## Árbol:  [Loco BlendSpace1D → TimeScale] ─┐
-##         [Crouch BlendSpace1D → TimeScale]┴ Blend2 (agachado) → Transition(loco | poseA | poseB) → OneShot(acción) → salida
-## Las poses (sentado, en brazos, etc.) entran por dos ranuras que se alternan para hacer crossfade.
-## Encima corre HumanoidOverlayModifier (linterna, cargar, cuaderno, pánico, cabeza).
+## Árbol:  Idle ─────────────────────────────┐
+##         Walk→TS ┐                          │
+##         Jog→TS  ┴ Blend2 ┐                 ├ Blend2 (moverse) ┐
+##         Sprint→TS ───────┴ Blend2 ─────────┘                  ├ Blend2 (agachado) → Transition(loco | poseA | poseB) → OneShot(acción)
+##         Crouch_Idle ┐                                         │
+##         Crouch_Fwd→TS ┴ Blend2 ───────────────────────────────┘
+## Cada paso (caminar / trotar / correr / agachado) tiene su propio TimeScale = velocidad real ÷
+## velocidad natural del clip, así el pie apoyado no patina; las mezclas entre pasos ocurren en
+## franjas cortas de velocidad. Las poses entran por dos ranuras que se alternan para hacer crossfade.
+## Encima corre HumanoidOverlayModifier (linterna, cargar, cuaderno, pánico, cabeza, inclinación).
 
 const LOOP_CLIPS: Array[String] = [
 	"Idle", "Walk", "Jog_Fwd", "Sprint", "Crouch_Fwd", "Crouch_Idle", "Sitting_Idle", "Jump", "Push",
 ]
-const DEFAULT_SPEEDS: Dictionary = {"walk": 0.8, "jog": 2.9, "sprint": 4.4, "crouch": 0.5}
-## Velocidad natural (m/s, con la escala del modelo) de cada clip por modelo, medida sobre los
-## frames de apoyo del pie. La caminata se midió mal (contacto muy corto), se toma ~42 % del trote.
+const DEFAULT_SPEEDS: Dictionary = {"walk": 0.7, "jog": 3.9, "sprint": 5.8, "crouch": 0.4}
+## Velocidad natural (m/s, con la escala del modelo) a la que avanza cada clip. Se midió simulando
+## el avance y buscando la velocidad que deja quieto el pie apoyado; trote y carrera escalan con la
+## altura de cadera (≈ 5.6× y 8.3×), lo que permite completar los modelos con medición ruidosa.
+## Agachado y carrera de Máximo se calibraron además en el juego (mínimo deslizamiento del pie).
 const MODEL_SPEEDS: Dictionary = {
-	"maximo": {"walk": 1.1, "jog": 2.63, "sprint": 3.25, "crouch": 0.55},
-	"constantino": {"walk": 1.2, "jog": 2.95, "sprint": 4.4, "crouch": 0.6},
-	"ladron_novato_1": {"walk": 1.55, "jog": 3.76, "sprint": 4.92, "crouch": 0.5},
-	"ladron_novato_2": {"walk": 1.55, "jog": 3.76, "sprint": 4.92, "crouch": 0.5},
-	"ladron_salame_1": {"walk": 1.55, "jog": 3.76, "sprint": 4.92, "crouch": 0.5},
-	"ladron_fuerte_1": {"walk": 1.8, "jog": 4.37, "sprint": 5.52, "crouch": 0.7},
+	"maximo": {"walk": 0.55, "jog": 3.0, "sprint": 4.4, "crouch": 0.38},
+	"constantino": {"walk": 0.6, "jog": 3.05, "sprint": 4.5, "crouch": 0.40},
+	"ladron_novato_1": {"walk": 0.74, "jog": 3.9, "sprint": 5.8, "crouch": 0.50},
+	"ladron_novato_2": {"walk": 0.82, "jog": 4.25, "sprint": 6.3, "crouch": 0.55},
+	"ladron_salame_1": {"walk": 0.76, "jog": 4.1, "sprint": 6.1, "crouch": 0.55},
+	"ladron_fuerte_1": {"walk": 0.93, "jog": 5.0, "sprint": 7.4, "crouch": 0.66},
 }
+## Cuánto se puede acelerar/frenar cada clip antes de pasar a otro paso.
+const WALK_MAX_SCALE: float = 2.4
+const JOG_MIN_SCALE: float = 0.55
+const JOG_MAX_SCALE: float = 1.12
+const SPRINT_MAX_SCALE: float = 1.6
+const CROUCH_MAX_SCALE: float = 3.5
 
 static var _cached_library: AnimationLibrary = null
 static var _cached_library_path: String = ""
@@ -39,7 +53,11 @@ var _action_node: AnimationNodeAnimation = null
 var _oneshot: AnimationNodeOneShot = null
 var _transition: AnimationNodeTransition = null
 var _crouch_blend: float = 0.0
-var _loco_pos: float = 0.0
+var _speed_smooth: float = 0.0
+var _speed_target: float = 0.0
+var _crouch_target: float = 0.0
+var _prev_yaw: float = 0.0
+var _turn_lean: float = 0.0
 
 
 ## `model_key`: nombre del archivo del modelo sin extensión (elige las velocidades de MODEL_SPEEDS).
@@ -68,6 +86,9 @@ func setup(skeleton: Skeleton3D, model_key: String = "") -> bool:
 	skeleton.add_child(overlay)
 	overlay.setup_from_skeleton(skeleton)
 
+	# La Transition arranca sin estado (índice -1) y entonces no sale nada: se fija "loco".
+	_transition.xfade_time = 0.0
+	_tree.set("parameters/State/transition_request", "loco")
 	set_locomotion(0.0, 0.0)
 	is_valid = true
 	return true
@@ -80,31 +101,69 @@ func get_char_axes() -> Dictionary:
 	return {"left": overlay.axis_left, "up": overlay.axis_up, "front": overlay.axis_front}
 
 
-## Locomoción continua: elige y mezcla Idle/Walk/Jog/Sprint según la velocidad real y ajusta
-## el ritmo para que la zancada coincida con el desplazamiento (sin patinar).
+## Locomoción continua. Guarda la velocidad real y el agachado; el árbol se actualiza en
+## `_process` con valores suavizados (sin saltos si la IA varía la velocidad cuadro a cuadro).
 func set_locomotion(speed: float, crouch_amount: float, blend_time: float = 0.18) -> void:
 	if _tree == null:
 		return
-	speed = maxf(0.0, speed)
-	var vs: float = float(_speeds["sprint"])
-	_loco_pos = minf(speed, vs)
-	_tree.set("parameters/Loco/blend_position", _loco_pos)
-	var loco_scale: float = 1.0
-	if speed > vs:
-		loco_scale = speed / vs
-	_tree.set("parameters/LocoSpeed/scale", clampf(loco_scale, 0.6, 1.8))
-
-	var vc: float = float(_speeds["crouch"])
-	_tree.set("parameters/Crouch/blend_position", clampf(speed / vc, 0.0, 1.0))
-	_tree.set("parameters/CrouchSpeed/scale", clampf(speed / vc, 1.0, 2.2) if speed > vc else 1.0)
-
-	_crouch_blend = clampf(crouch_amount, 0.0, 1.0)
-	_tree.set("parameters/CrouchMix/blend_amount", _crouch_blend)
+	_speed_target = maxf(0.0, speed)
+	_crouch_target = clampf(crouch_amount, 0.0, 1.0)
 	if _pose_slot != -1:
 		_pose_slot = -1
 		_pose_clip = ""
 		_transition.xfade_time = blend_time
 		_tree.set("parameters/State/transition_request", "loco")
+
+
+func _process(delta: float) -> void:
+	if _tree == null:
+		return
+	# Acelerar rápido, frenar un poco más suave (el último paso no se corta en seco).
+	var rate: float = 14.0 if _speed_target > _speed_smooth else 9.0
+	_speed_smooth = lerpf(_speed_smooth, _speed_target, clampf(rate * delta, 0.0, 1.0))
+	_crouch_blend = lerpf(_crouch_blend, _crouch_target, clampf(10.0 * delta, 0.0, 1.0))
+	_update_gait(_speed_smooth)
+	_update_turn_lean(delta)
+
+
+func _update_gait(speed: float) -> void:
+	var vw: float = float(_speeds["walk"])
+	var vj: float = float(_speeds["jog"])
+	var vs: float = float(_speeds["sprint"])
+	var vc: float = float(_speeds["crouch"])
+
+	# Quieto → moverse: entra caminando aunque la velocidad sea baja.
+	var move: float = smoothstep(0.04, 0.3, speed)
+	# Caminar hasta ~2.4× su ritmo; después trote. Trote hasta ~1.3×; después carrera.
+	var walk_top: float = minf(vw * WALK_MAX_SCALE, vj * JOG_MIN_SCALE)
+	var w2j: float = smoothstep(walk_top, walk_top * 1.4, speed)
+	var jog_top: float = minf(vj * JOG_MAX_SCALE, vs * 0.85)
+	# Franja corta: mezclar dos ciclos con distinta fase hace que ningún pie quede apoyado.
+	var j2s: float = smoothstep(jog_top, jog_top * 1.08, speed)
+
+	_tree.set("parameters/Move/blend_amount", move)
+	_tree.set("parameters/WalkJog/blend_amount", w2j)
+	_tree.set("parameters/RunMix/blend_amount", j2s)
+	_tree.set("parameters/WalkSpeed/scale", clampf(speed / vw, 0.75, WALK_MAX_SCALE * 1.3))
+	_tree.set("parameters/JogSpeed/scale", clampf(speed / vj, JOG_MIN_SCALE * 0.9, JOG_MAX_SCALE * 1.08))
+	_tree.set("parameters/SprintSpeed/scale", clampf(speed / vs, 0.7, SPRINT_MAX_SCALE))
+
+	_tree.set("parameters/CrouchMove/blend_amount", smoothstep(0.04, 0.25, speed))
+	_tree.set("parameters/CrouchSpeed/scale", clampf(speed / vc, 0.8, CROUCH_MAX_SCALE))
+	_tree.set("parameters/CrouchMix/blend_amount", _crouch_blend)
+
+
+## Se inclina hacia adentro de la curva al girar en movimiento.
+func _update_turn_lean(delta: float) -> void:
+	if overlay == null or _skeleton == null or delta <= 0.0:
+		return
+	var yaw: float = _skeleton.global_basis.get_euler().y
+	var rate: float = angle_difference(_prev_yaw, yaw) / delta
+	_prev_yaw = yaw
+	var moving: float = clampf(_speed_smooth / 2.0, 0.0, 1.0) * (1.0 - _crouch_blend * 0.6)
+	var target: float = clampf(-rate * 0.05 * moving, -0.22, 0.22)
+	_turn_lean = lerpf(_turn_lean, target, clampf(8.0 * delta, 0.0, 1.0))
+	overlay.turn_lean = _turn_lean
 
 
 ## Pose o ciclo especial (sentado, en brazos, empujar...). Hace crossfade desde lo que esté sonando.
@@ -148,31 +207,32 @@ func apply_overlay(delta: float, cfg: Dictionary) -> void:
 func _build_tree() -> AnimationNodeBlendTree:
 	var bt: AnimationNodeBlendTree = AnimationNodeBlendTree.new()
 
-	var loco: AnimationNodeBlendSpace1D = AnimationNodeBlendSpace1D.new()
-	loco.min_space = 0.0
-	loco.max_space = float(_speeds["sprint"])
-	loco.sync = true
-	loco.add_blend_point(_anim("Idle"), 0.0, -1, &"idle")
-	loco.add_blend_point(_anim("Walk"), float(_speeds["walk"]), -1, &"walk")
-	loco.add_blend_point(_anim("Jog_Fwd"), float(_speeds["jog"]), -1, &"jog")
-	loco.add_blend_point(_anim("Sprint"), float(_speeds["sprint"]), -1, &"sprint")
-	bt.add_node("Loco", loco, Vector2(0, 0))
-	bt.add_node("LocoSpeed", AnimationNodeTimeScale.new(), Vector2(200, 0))
-	bt.connect_node("LocoSpeed", 0, "Loco")
+	var x: int = 0
+	for gait: Array in [["Walk", "WalkSpeed"], ["Jog_Fwd", "JogSpeed"], ["Sprint", "SprintSpeed"], ["Crouch_Fwd", "CrouchSpeed"]]:
+		bt.add_node(str(gait[0]) + "Anim", _anim(str(gait[0])), Vector2(0, x * 120))
+		bt.add_node(str(gait[1]), AnimationNodeTimeScale.new(), Vector2(200, x * 120))
+		bt.connect_node(str(gait[1]), 0, str(gait[0]) + "Anim")
+		x += 1
+	bt.add_node("IdleAnim", _anim("Idle"), Vector2(0, -150))
+	bt.add_node("CrouchIdleAnim", _anim("Crouch_Idle"), Vector2(0, 520))
 
-	var crouch: AnimationNodeBlendSpace1D = AnimationNodeBlendSpace1D.new()
-	crouch.min_space = 0.0
-	crouch.max_space = 1.0
-	crouch.sync = true
-	crouch.add_blend_point(_anim("Crouch_Idle"), 0.0, -1, &"idle")
-	crouch.add_blend_point(_anim("Crouch_Fwd"), 1.0, -1, &"move")
-	bt.add_node("Crouch", crouch, Vector2(0, 150))
-	bt.add_node("CrouchSpeed", AnimationNodeTimeScale.new(), Vector2(200, 150))
-	bt.connect_node("CrouchSpeed", 0, "Crouch")
+	bt.add_node("WalkJog", AnimationNodeBlend2.new(), Vector2(400, 60))
+	bt.connect_node("WalkJog", 0, "WalkSpeed")
+	bt.connect_node("WalkJog", 1, "JogSpeed")
+	bt.add_node("RunMix", AnimationNodeBlend2.new(), Vector2(560, 120))
+	bt.connect_node("RunMix", 0, "WalkJog")
+	bt.connect_node("RunMix", 1, "SprintSpeed")
+	bt.add_node("Move", AnimationNodeBlend2.new(), Vector2(720, 0))
+	bt.connect_node("Move", 0, "IdleAnim")
+	bt.connect_node("Move", 1, "RunMix")
 
-	bt.add_node("CrouchMix", AnimationNodeBlend2.new(), Vector2(400, 50))
-	bt.connect_node("CrouchMix", 0, "LocoSpeed")
-	bt.connect_node("CrouchMix", 1, "CrouchSpeed")
+	bt.add_node("CrouchMove", AnimationNodeBlend2.new(), Vector2(400, 480))
+	bt.connect_node("CrouchMove", 0, "CrouchIdleAnim")
+	bt.connect_node("CrouchMove", 1, "CrouchSpeed")
+
+	bt.add_node("CrouchMix", AnimationNodeBlend2.new(), Vector2(880, 200))
+	bt.connect_node("CrouchMix", 0, "Move")
+	bt.connect_node("CrouchMix", 1, "CrouchMove")
 
 	_transition = AnimationNodeTransition.new()
 	_transition.add_input("loco")

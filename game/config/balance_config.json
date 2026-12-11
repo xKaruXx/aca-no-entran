@@ -145,7 +145,7 @@
     "maximo": {
       "display_name_key": "CHAR_MAXIMO",
       "walk_speed": 4.2,
-      "sneak_speed_multiplier": 0.55,
+      "sneak_speed_multiplier": 0.26,
       "acceleration": 26.0,
       "friction": 22.0,
       "turn_speed": 12.0,
@@ -183,7 +183,7 @@
     "constantino": {
       "display_name_key": "CHAR_CONSTANTINO",
       "walk_speed": 5.0,
-      "sneak_speed_multiplier": 0.62,
+      "sneak_speed_multiplier": 0.26,
       "acceleration": 30.0,
       "friction": 24.0,
       "turn_speed": 14.0,
@@ -205,7 +205,7 @@
       "starting_pockets": ["detergente"],
       "model_scene_path": "res://assets/models/characters/constantino.glb",
       "model_scale": 1.31,
-      "model_yaw_deg": 0.0,
+      "model_yaw_deg": 180.0,
       "model_arm_down_deg": 62.0,
       "flashlight_hand_offset": [0.0, 0.03, 0.04],
       "flashlight_hand_rot_deg": [0.0, 0.0, 0.0],
