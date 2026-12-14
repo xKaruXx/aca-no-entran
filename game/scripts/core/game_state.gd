@@ -1,6 +1,9 @@
 extends Node
 ## Autoload de estado del acto actual: fase (PREP/SIEGE/VICTORY/DEFEAT), stock de trampas y capturas.
 
+signal save_failed
+
+const SAVE_VERSION := 2
 const PHASE_MENU: String = "MENU"
 const PHASE_PREP: String = "PREP"
 const PHASE_SIEGE: String = "SIEGE"
@@ -15,7 +18,14 @@ var power_on := false
 var act := 1
 var unlocked_act := 1
 var in_prologue := false
-var progress_file := "user://house_progress.cfg"
+var progress_file := "user://house_progress.cfg":
+	set(value):
+		progress_file = value
+		if is_ready and ProgressionManager.is_ready:
+			load_campaign()
+var has_campaign := false
+var save_problem := false
+var _incompatible_save := false
 var stolen := 0
 var siege_remaining := 0.0
 var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://config/house_plan.json"))
@@ -50,9 +60,105 @@ var final_rank_comment_key: String = "RANK_C_COMMENT"
 
 func load_campaign() -> void:
 	var data := ConfigFile.new()
-	unlocked_act = 1
-	if progress_file != "" and data.load(progress_file) == OK:
-		unlocked_act = clampi(int(data.get_value("campaign","unlocked",1)),1,plan.acts.size())
+	_incompatible_save = false
+	save_problem = false
+	if not progress_file.is_empty() and FileAccess.file_exists(progress_file):
+		var result := data.load(progress_file)
+		var version = data.get_value("campaign","version",1)
+		# No sobrescribir una partida de una versión posterior ni un archivo ilegible.
+		if result != OK or not (version is int) or version > SAVE_VERSION:
+			_incompatible_save = true
+			_save_error()
+			data.clear()
+	_restore_campaign(data)
+
+
+func _restore_campaign(data: ConfigFile) -> void:
+	var unlocked = data.get_value("campaign","unlocked",1)
+	has_campaign = data.has_section_key("campaign","unlocked")
+	unlocked_act = clampi(unlocked,1,plan.acts.size()) if unlocked is int else 1
+	var xp = data.get_value("campaign","exp",0)
+	session_exp = maxi(xp,0) if xp is int else 0
+	var bond = data.get_value("campaign","tiimo",0)
+	tiimo_bond_points = clampi(bond,0,tiimo_bond_threshold) if bond is int else 0
+	_update_bond_level()
+	var completed = data.get_value("campaign","tutorial_complete",false)
+	tutorial_completed_once = completed is bool and completed
+	var tutorial = data.get_value("campaign","tutorial_enabled",ConfigLoader.game_config.tutorial.enabled)
+	if tutorial is bool:
+		ConfigLoader.game_config.tutorial.enabled = tutorial
+	var difficulty = data.get_value("campaign","difficulty","")
+	if difficulty is String and difficulty in ConfigLoader.get_difficulty_keys():
+		selected_difficulty = difficulty
+	# El formato original sólo guardaba el acto. Cada acto abierto acredita
+	# exactamente los hitos anteriores, también al migrar ese formato.
+	var notebook = data.get_value("campaign","notebook",{})
+	ProgressionManager.restore_notebook(notebook if notebook is Dictionary else {},session_exp,unlocked_act)
+	EventBus.exp_changed.emit(session_exp,0,"")
+	EventBus.tiimo_bond_changed.emit(tiimo_bond_points,tiimo_bond_level,tiimo_bond_threshold)
+
+
+func _save_error() -> bool:
+	save_problem = true
+	save_failed.emit()
+	return false
+
+
+func _write_campaign(data: ConfigFile) -> bool:
+	if progress_file.is_empty():
+		return true
+	# Escribir junto al destino. Si se interrumpe la escritura, la última
+	# partida completa sigue en su sitio.
+	var path := ProjectSettings.globalize_path(progress_file)
+	var tmp := path+".tmp"
+	if data.save(tmp) != OK or DirAccess.rename_absolute(tmp,path) != OK:
+		return _save_error()
+	save_problem = false
+	return true
+
+
+func save_campaign() -> bool:
+	if _incompatible_save:
+		return false
+	var data := ConfigFile.new()
+	data.set_value("campaign","version",SAVE_VERSION)
+	data.set_value("campaign","unlocked",unlocked_act)
+	data.set_value("campaign","exp",session_exp)
+	data.set_value("campaign","tiimo",tiimo_bond_points)
+	data.set_value("campaign","tutorial_complete",tutorial_completed_once)
+	data.set_value("campaign","tutorial_enabled",ConfigLoader.game_config.tutorial.enabled)
+	data.set_value("campaign","difficulty",selected_difficulty)
+	data.set_value("campaign","notebook",ProgressionManager.notebook_data())
+	if not _write_campaign(data):
+		return false
+	has_campaign = true
+	return true
+
+
+func start_new_campaign() -> bool:
+	# Sólo después de confirmar en el menú. Si falla el reemplazo, conservar
+	# también el cuaderno y el vínculo que están en memoria.
+	if phase != PHASE_MENU or in_prologue:
+		return false
+	var data := ConfigFile.new()
+	data.set_value("campaign","version",SAVE_VERSION)
+	data.set_value("campaign","unlocked",1)
+	data.set_value("campaign","difficulty",selected_difficulty)
+	data.set_value("campaign","tutorial_enabled",ConfigLoader.game_config.tutorial.enabled)
+	if not _write_campaign(data):
+		return false
+	_incompatible_save = false
+	act = 1
+	_restore_campaign(data)
+	return true
+
+
+func _update_bond_level() -> void:
+	if unlocked_act >= 3:
+		tiimo_bond_points = tiimo_bond_threshold
+		tiimo_bond_level = 3 if unlocked_act >= 5 else 2
+	else:
+		tiimo_bond_level = int(tiimo_bond_points >= tiimo_bond_threshold)
 
 
 func _unlock_next() -> void:
@@ -60,12 +166,12 @@ func _unlock_next() -> void:
 	if act != unlocked_act or next <= unlocked_act:
 		return
 	unlocked_act = next
-	if progress_file.is_empty():
-		return
-	var data := ConfigFile.new()
-	data.set_value("campaign","unlocked",unlocked_act)
-	if data.save(progress_file) != OK:
-		push_warning("No se pudo guardar el avance de la casa.")
+	if act in [2,3,4,5]:
+		for id in ProgressionManager.CHAR_IDS:
+			ProgressionManager.grant_milestone_point(id)
+	_update_bond_level()
+	EventBus.tiimo_bond_changed.emit(tiimo_bond_points,tiimo_bond_level,tiimo_bond_threshold)
+	save_campaign()
 
 
 func wave_roster() -> Array[String]:
@@ -92,8 +198,8 @@ func record_theft() -> void:
 
 
 func _ready() -> void:
-	load_campaign()
 	EventBus.power_restored_changed.connect(func(on: bool): power_on = on)
+	EventBus.tutorial_completed.connect(save_campaign)
 	if not ConfigLoader.is_valid:
 		push_error("[GameState] FAIL FAST: ConfigLoader no es valido.")
 		return
@@ -139,9 +245,9 @@ func reset_for_act1(start_in_menu: bool = false) -> void:
 
 	var tiimo_cfg: Dictionary = ConfigLoader.get_tiimo_config()
 	tiimo_bond_threshold = int(tiimo_cfg.get("bond_level_1_threshold", 100))
-	if act == 1:
-		tiimo_bond_points = 0
-		tiimo_bond_level = 0
+	if not start_in_menu:
+		ProgressionManager.reset_session_streak()
+		save_campaign()
 	if EventBus != null:
 		EventBus.exp_changed.emit(session_exp, 0, "")
 		EventBus.tiimo_bond_changed.emit(tiimo_bond_points, tiimo_bond_level, tiimo_bond_threshold)
@@ -153,6 +259,8 @@ func set_difficulty(diff_key: String) -> void:
 	if diff_cfg.is_empty():
 		return
 	selected_difficulty = diff_key
+	if has_campaign:
+		save_campaign()
 	total_thieves = maxi(2, wave_roster().size())
 	if EventBus != null:
 		EventBus.difficulty_changed.emit(selected_difficulty)
@@ -337,6 +445,7 @@ func add_raw_exp(base_amount: int, reason_key: String) -> int:
 		prog.call("on_exp_changed", session_exp)
 	if EventBus != null:
 		EventBus.exp_changed.emit(session_exp, delta_exp, reason_key)
+	save_campaign()
 	return delta_exp
 
 
@@ -345,9 +454,9 @@ func add_tiimo_bond(points: int) -> bool:
 		return false
 	var prev_level: int = tiimo_bond_level
 	tiimo_bond_points = mini(tiimo_bond_threshold, tiimo_bond_points + points)
-	if tiimo_bond_points >= tiimo_bond_threshold:
-		tiimo_bond_level = 1
-	add_exp("tiimo_bond_gesture")
+	_update_bond_level()
+	if add_exp("tiimo_bond_gesture") == 0:
+		save_campaign()
 	if EventBus != null:
 		EventBus.tiimo_bond_changed.emit(tiimo_bond_points, tiimo_bond_level, tiimo_bond_threshold)
 	return tiimo_bond_level > prev_level

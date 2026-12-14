@@ -23,6 +23,11 @@ var _root := Transform3D.IDENTITY
 var _shift := Vector3.ZERO
 var _movable := false
 var _weight := .0
+# Una linterna no cambia de diámetro entre pasos. Conservar su agarre en
+# el marco de la muñeca y volver a validarlo en Jolt al mover el brazo.
+var _cached_axis := Vector3.ZERO
+var _cached_shift := Vector3.ZERO
+var _cached_pose: Array[Quaternion] = []
 
 
 func _build(sk: Skeleton3D, hand) -> void:
@@ -55,6 +60,7 @@ func _build(sk: Skeleton3D, hand) -> void:
 
 
 func clear() -> void:
+	_cached_pose.clear()
 	gap = INF
 	depth = 0.
 	touching = 0
@@ -83,11 +89,53 @@ func resolve(sk: Skeleton3D, hand, solver, data: Dictionary, movable := false) -
 	# detenerse o flexionar más sin obligar a sus vecinos a cerrar igual.
 	var toward := -Vector3(data.get("normal",Vector3.ZERO))
 	var length_m: float = hand.length*_root.basis.y.length()
-	for iteration in 6:
+	# La pinza se centra entre las yemas, no en el centro de la palma.
+	var precision: bool = data.get("precision",false)
+	var wrap: bool = data.get("wrap",false)
+	var fit := smoothstep(.61,.92,_weight)
+	if precision and fit>0.:
+		var thumb := _root*(sk.get_bone_global_pose(hand.joints[2])*_tips[0])
+		var index := _root*(sk.get_bone_global_pose(hand.joints[5])*_tips[1])
+		var pinch := (index+thumb)*.5
+		var target := solid.pose.origin
+		if solid.kind==Solid.Kind.CAPSULE:
+			var u := solid.pose.basis.y
+			target += u*clampf(u.dot(pinch-target),-solid.half.y*.72,solid.half.y*.72)
+		var shift := (target-pinch).limit_length(length_m*.96)*fit
+		_shift = _adjust(sk,hand,solver,wrist,start,shift)
+	var frame := (_root.basis*wrist.basis).orthonormalized()
+	var cache := wrap and movable
+	if cache and _reuse(sk,hand,solid,obstacles,frame):
+		return -_shift
+	# En objetos con tapa, sujetar el lateral sin atraer los nudillos
+	# contra la tapa. Los rollos grandes necesitan la mano más abierta.
+	var broad := solid.radius>length_m*.58 or not obstacles.is_empty()
+	var clamped: bool = precision or (wrap and (movable or not broad or data.get("rim",false)))
+	var first := 0 if precision or movable else 1
+	var attempts := 12 if clamped else 6
+	for iteration in attempts:
 		var worst := _measure(sk,hand,solid,obstacles)
-		if iteration==5:
+		if iteration==attempts-1:
 			break
 		var attract: float = data.get("attract",1.)
+		if clamped and fit>.05 and iteration<6 and not (iteration==0 and wrap and not movable and gap<-.003):
+			var correction := Vector3.ZERO
+			var influence := 0.
+			for d in 5:
+				var dist := SKIN-_distance[d]
+				if d!=first and d!=first+1 and dist<=0.:
+					continue
+				var importance := 1. if d==first or d==first+1 else .56
+				correction += _normal[d]*clampf(dist,-.04,.04)*importance
+				influence += importance
+			var move := correction*(1.36*fit/influence)
+			if movable:
+				move = move.slide(solid.pose.basis.y)
+			if move.length_squared()<.0000001 and depth<.001 and absf(_distance[first])<.001 and absf(_distance[first+1])<.001:
+				break
+			_bend(sk,hand,1.,first,move)
+			_shift = _adjust(sk,hand,solver,wrist,start,(_shift+move).limit_length(length_m*1.2))
+			continue
 		if iteration==1:
 			if _bend(sk,hand,attract):
 				continue
@@ -102,23 +150,128 @@ func resolve(sk: Skeleton3D, hand, solver, data: Dictionary, movable := false) -
 		var delta := -_normal[worst]*error*strength
 		# Con el mango entre varios dedos las normales pueden ser opuestas.
 		# Buscar un plano que separe el conjunto antes de volver a cerrar.
-		if gap<-.003 and iteration in [0,2]:
+		if gap<-.003 and (iteration in [0,2] or (wrap and not movable and iteration==6)):
 			var outside := _separate(solid,start+_shift,toward)
 			if outside.length_squared()>.000001:
 				delta = outside*strength
 		var offset := (_shift+delta).limit_length(minf(.124,length_m*1.18)*_weight)
 		if offset.distance_squared_to(_shift)<.00000001 and iteration>1:
 			break
-		if movable:
-			_shift = offset
-		else:
-			solver._grip(sk,hand.side,sk.to_local(start+offset),solver.axis_left*hand.sign_x*.63-solver.axis_up,1.)
-			var adjusted := sk.get_bone_global_pose(hand.wrist)
-			adjusted.basis = wrist.basis
-			sk.set_bone_global_pose(hand.wrist,adjusted)
-			_shift = _root*adjusted.origin-start
+		_shift = _adjust(sk,hand,solver,wrist,start,offset)
+	if wrap and fit>.01 and touching<5:
+		_enclose(sk,hand,solid,obstacles,fit)
+	if cache and touching>=2 and depth<.0015:
+		_cached_axis = frame.transposed()*solid.pose.basis.y
+		_cached_shift = frame.transposed()*_shift
+		_cached_pose.resize(15)
+		for i in 15:
+			_cached_pose[i] = sk.get_bone_pose_rotation(hand.joints[i])
 	# Con la linterna se mueve el mango libre en vez del brazo que apunta.
 	return -_shift if movable else Vector3.ZERO
+
+
+func _reuse(sk: Skeleton3D, hand, solid: Solid, obstacles: Array, frame: Basis) -> bool:
+	if _cached_pose.is_empty() or (frame*_cached_axis).distance_squared_to(solid.pose.basis.y)>.0002:
+		return false
+	var original: Array[Quaternion] = []
+	for i in 15:
+		var id: int = hand.joints[i]
+		original.append(sk.get_bone_pose_rotation(id))
+		sk.set_bone_pose_rotation(id,_cached_pose[i])
+	_shift = frame*_cached_shift
+	_measure(sk,hand,solid,obstacles)
+	if touching>=2 and absf(gap)<.0015 and depth<.0015:
+		return true
+	for i in 15:
+		sk.set_bone_pose_rotation(hand.joints[i],original[i])
+	_shift = Vector3.ZERO
+	return false
+
+
+# Envolver la pieza con los dedos que todavía no la tocan. Las falanges
+# que ya apoyan permanecen fijas. Trabajar en el marco de la mano evita
+# arrastrar el mango con un dedo que no llega al otro lado.
+func _enclose(sk: Skeleton3D, hand, solid: Solid, obstacles: Array, fit: float) -> void:
+	var original := {}
+	var frame := _root
+	if _movable:
+		frame.origin += _shift
+	for d in 5:
+		if _distance[d]<.002 or _distance[d]>.063:
+			continue
+		var start := 3*d
+		var angles := Vector3.ZERO
+		var spread := .0
+		var old := [sk.get_bone_pose_rotation(hand.joints[start]),sk.get_bone_pose_rotation(hand.joints[start+1]),sk.get_bone_pose_rotation(hand.joints[start+2])]
+		var direction: Vector3 = (frame.basis*sk.get_bone_global_pose(hand.joints[start]).basis*hand._spread[start]).normalized()
+		for iteration in 4:
+			var joint := frame*sk.get_bone_global_pose(hand.joints[start])
+			var axis := Basis.IDENTITY
+			var pos := Basis.IDENTITY
+			var score := INF
+			var turn := Vector3.ZERO
+			var fan := .0
+			for k in 3:
+				var i := start+k
+				axis[k] = (joint.basis*hand._fold[i]).normalized()
+				pos[k] = joint.origin
+				var point: Vector3
+				if k<2:
+					joint = frame*sk.get_bone_global_pose(hand.joints[i+1])
+					point = joint.origin
+				else:
+					point = joint*_tips[d]
+				var error := SKIN+_pads[i]-solid.distance(point)
+				var normal := solid.normal(point)
+				var gradient := Vector3.ZERO
+				for j in k+1:
+					gradient[j] = axis[j].cross(point-pos[j]).dot(normal)
+				var side := direction.cross(point-pos.x).dot(normal)*(.8 if d==0 else .28)
+				var norm := gradient.length_squared()+side*side+.000035
+				# Entre dos yemas cercanas, preferir el movimiento más corto.
+				var cost := absf(error)/sqrt(norm)
+				if error>0.:
+					cost = -error
+				if cost<score:
+					score = cost
+					turn = gradient*error/norm
+					fan = side*error/norm*(.8 if d==0 else .28)
+			if turn.length_squared()+fan*fan<.00008:
+				break
+			spread = clampf(spread+fan*fit,-.37 if d==0 else -.13,.37 if d==0 else .13)
+			angles += turn.limit_length(.47)*fit
+			for k in 3:
+				var i := start+k
+				var local: Quaternion = hand._rest[i].inverse()*old[k]
+				var angle := wrapf(2.*atan2(Vector3(local.x,local.y,local.z).dot(hand._fold[i]),local.w),-PI,PI)
+				angles[k] = clampf(angles[k],maxf(-.61,-.06-angle),minf(.61,1.47-angle))
+				var q: Quaternion = old[k]
+				if k==0:
+					q *= Quaternion(hand._spread[i],spread)
+				sk.set_bone_pose_rotation(hand.joints[i],(q*Quaternion(hand._fold[i],angles[k])).normalized())
+			original[d] = old
+	if original.is_empty():
+		return
+	_measure(sk,hand,solid,obstacles)
+	var reverted := false
+	for d in original:
+		if _distance[d]>=-.002 and _distance[d]<=.003:
+			continue
+		for k in 3:
+			sk.set_bone_pose_rotation(hand.joints[3*d+k],original[d][k])
+		reverted = true
+	if reverted:
+		_measure(sk,hand,solid,obstacles)
+
+
+func _adjust(sk: Skeleton3D, hand, solver, wrist: Transform3D, start: Vector3, offset: Vector3) -> Vector3:
+	if _movable:
+		return offset
+	solver._grip(sk,hand.side,sk.to_local(start+offset),solver.axis_left*hand.sign_x*.63-solver.axis_up,1.)
+	var adjusted := sk.get_bone_global_pose(hand.wrist)
+	adjusted.basis = wrist.basis
+	sk.set_bone_global_pose(hand.wrist,adjusted)
+	return _root*adjusted.origin-start
 
 
 func _separate(solid: Solid, wrist: Vector3, hint: Vector3) -> Vector3:
@@ -245,11 +398,13 @@ func _record(d: int, index: int, pair: PackedVector3Array) -> float:
 	return dist
 
 
-func _bend(sk: Skeleton3D, hand, attract: float) -> bool:
+func _bend(sk: Skeleton3D, hand, attract: float, first := -1, move := Vector3.ZERO) -> bool:
 	var changed := false
 	for d in 5:
-		var delta := SKIN-_distance[d]
-		if absf(delta)<.0008 or delta<-.025 or (delta<0. and (_weight<.72 or attract<.5)):
+		var delta := SKIN-_distance[d]-_normal[d].dot(move)
+		if first>=0 and d!=first and d!=first+1 and delta<=0.:
+			continue
+		if absf(delta)<.0008 or delta<(-.066 if first>=0 else -.025) or (delta<0. and (_weight<.72 or attract<.5)):
 			continue
 		# Jacobiano de la distancia en la normal de colisión. Los nudillos
 		# mandan cuando choca la primera falange y las puntas quedan libres.

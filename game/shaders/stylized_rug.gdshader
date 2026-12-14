@@ -72,7 +72,11 @@ void fragment() {
 			col = rug_accent*(.71+.18*fray);
 		}
 	}
-	col *= .96+.026*sin(rug_pos.x*19.+rug_pos.y*13.)+.05*fract(sin(dot(floor(rug_pos*89.),vec2(75.2,117.4)))*14156.);
+	float close = 1.-smoothstep(.004,.023,length(fwidth(rug_pos)));
+	float nap = sin(rug_pos.y*179.+.44*sin(rug_pos.x*94.));
+	float tuft = fract(sin(dot(floor(rug_pos*89.),vec2(75.2,117.4)))*14156.);
+	col *= .985+.026*sin(rug_pos.x*19.+rug_pos.y*13.)+close*(.095*(tuft-.5)+.049*nap);
+	col += rug_accent*.074*pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
 	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
 	ROUGHNESS = roughness_val;
 }

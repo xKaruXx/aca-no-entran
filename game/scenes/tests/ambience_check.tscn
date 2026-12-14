@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tests/ambience_check.gd" id="1_check"]
+
+[node name="ambience_check" type="Node"]
+script = ExtResource("1_check")

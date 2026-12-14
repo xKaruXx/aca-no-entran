@@ -10,6 +10,8 @@ var turns := {}
 var gaps := {}
 var samples := {}
 var touches := {}
+var opposed := {}
+var multiple := {}
 var chest_clearance := INF
 
 
@@ -19,16 +21,33 @@ func _skin_gap(sk: Skeleton3D, hand: Hand, contact: Dictionary) -> float:
 	var ph := hand.physics
 	if ph.capsules.size()!=15 or not contact.has("solid"):
 		return INF
-	var result := INF
+	var nearest := PackedFloat32Array([INF,INF,INF,INF,INF])
+	var normals := PackedVector3Array()
+	normals.resize(5)
 	for i in 15:
+		var digit := floori(i/3.)
 		var joint := sk.get_bone_global_pose(hand.joints[i])
 		var a := sk.to_global(joint.origin)
-		var end := joint*ph._tips[i/3] if i%3==2 else sk.get_bone_global_pose(hand.joints[i+1]).origin
+		var end := joint*ph._tips[digit] if i%3==2 else sk.get_bone_global_pose(hand.joints[i+1]).origin
 		var b := sk.to_global(end)
 		var radius := ph.capsules[i].radius-ph.PROBE
 		for step in 7:
-			result = minf(result,contact.solid.distance(a.lerp(b,step/6.))-radius)
-	return result
+			var point := a.lerp(b,step/6.)
+			var dist: float = contact.solid.distance(point)-radius
+			if dist<nearest[digit]:
+				nearest[digit] = dist
+				normals[digit] = contact.solid.normal(point)
+	var count := 0
+	var gap := INF
+	for dist in nearest:
+		count += int(absf(dist)<.003)
+		gap = minf(gap,dist)
+	if count>=2:
+		multiple[hand.side] = multiple.get(hand.side,0)+1
+	# No basta con apoyar los dos dedos sobre la misma cara de la pieza.
+	if absf(nearest[0])<.003 and absf(nearest[1])<.003 and normals[0].dot(normals[1])<.5:
+		opposed[hand.side] = opposed.get(hand.side,0)+1
+	return gap
 
 
 func check(ok: bool, label: String) -> void:
@@ -124,6 +143,8 @@ func _test_item(actor: BaseCharacter, other: BaseCharacter, item: InteractableBa
 	gaps.clear()
 	samples.clear()
 	touches.clear()
+	opposed.clear()
+	multiple.clear()
 	chest_clearance = INF
 	for i in range(int(time*60.)-1):
 		actor._process_timed_action(1./60.)
@@ -145,6 +166,11 @@ func _test_item(actor: BaseCharacter, other: BaseCharacter, item: InteractableBa
 		var n: int = samples.get(side,0)
 		var hits: int = touches.get(side,0)
 		check(n>0 and hits>=n*.9,"%s %s contacto de falanges %d/%d"%[label,side,hits,n])
+		if item is InteractiveChair:
+			check(n>0 and multiple.get(side,0)>=n*.95,label+" varios dedos bajo el asiento "+side)
+		if side=="Right" and (item is InteractiveBattery or item is InteractiveRadio or
+				(item is InteractiveTiimoItem and item.item_type=="biscuit")):
+			check(n>0 and opposed.get(side,0)>=n*.95,label+" pulgar e índice opuestos")
 	actor.cancel_timed_action()
 	if small:
 		check(item.pieces._pieces.back().transform.is_equal_approx(restore) and item.can_interact(other),label+" cancelar sin consumir")

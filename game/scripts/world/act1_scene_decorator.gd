@@ -25,6 +25,7 @@ var _pendant: Node3D
 var _pane: Node3D
 var _door: Node3D
 var _draft := 0.
+var _gust := 0.
 var _angle := 0.
 var _angular_speed := 0.
 var _opening := 0.
@@ -784,13 +785,14 @@ func _physics_process(delta: float) -> void:
 	var opening := gap+.38*absf(sin(_door.rotation.y))
 	# Un cambio de presión da un impulso al colgante, que se amortigua por gravedad.
 	_angular_speed += .29*(opening-_opening)
+	_gust = minf(.7,_gust*exp(-delta*3.2)+absf(opening-_opening)*1.48)
 	_opening = opening
 	_angular_speed -= (7.6*sin(_angle)+1.12*_angular_speed)*delta
 	_angle += _angular_speed*delta
 	_pendant.rotation.x = _angle
 	_pendant.rotation.z = _angle*.33
 	_draft = lerpf(_draft,gap,1.-exp(-delta*(4.1 if gap>_draft else 1.9)))
-	_curtain.set_instance_shader_parameter("breeze",_draft)
+	_curtain.set_instance_shader_parameter("breeze",minf(1.25,_draft+_gust))
 
 
 func _on_power_restored_changed(restored: bool) -> void:

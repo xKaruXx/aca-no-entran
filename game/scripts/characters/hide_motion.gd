@@ -12,10 +12,13 @@ var table := false
 var restore_light := false
 var ready_to_move := false
 var lane := 0.0
+var careful := false
+var glance := 0.
 
 
 func setup(actor: BaseCharacter, place: InteractiveHideSpot) -> void:
 	spot = place
+	careful = actor.character_id == InputRouter.CHAR_MAXIMO
 	restore_light = actor.is_flashlight_on
 	table = spot.under_table()
 	var start := actor.global_position - spot.global_position
@@ -63,14 +66,18 @@ func advance(actor: BaseCharacter, delta: float) -> bool:
 	var left := total - distance
 	var low := (1.0 - smoothstep(0.95, 1.65, left)) if table else 0.0
 	var speed := lerpf(2.55, 1.03, low)
-	var factor := smoothstep(0.01, 0.24, elapsed)
+	# Máximo mira hacia el paso libre. Constantino se agacha de una.
+	var factor := smoothstep(0.01, .30 if careful else .19, elapsed)
+	var look := smoothstep(0.,.13,elapsed)*(1.-smoothstep(.15,.49,elapsed))
+	glance = lane*look*(.38 if careful else -.17)*smoothstep(0.,.24,left if entering else distance)
+	speed *= .97 if careful else 1.12
 	var remaining := left if entering else distance
 	speed *= factor * lerpf(0.32, 1.0, smoothstep(0, 0.38, remaining))
 	var duck := low * (smoothstep(0.0, 0.29, elapsed) if entering else 1.0)
 	crawl = move_toward(crawl, duck, delta * 5.0)
 	var step := minf(remaining, speed * delta)
 	distance += step if entering else -step
-	stride += step * 9.0
+	stride += step * (9.48 if careful else 8.57)
 	var next := curve.sample_baked(distance, true)
 	var dir := next - actor.global_position
 	dir.y = 0

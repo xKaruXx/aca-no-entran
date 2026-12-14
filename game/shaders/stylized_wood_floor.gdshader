@@ -25,8 +25,9 @@ void fragment() {
 	vec2 wood = v_world_pos.xz;
 	// Damero de roble de cuatro tablillas alternadas por bloque.
 	vec2 block = floor(wood/.884);
-	if(parquet && mod(block.x+block.y,2.)>.5) wood = wood.yx;
-	float row = floor(wood.y / plank_width);
+	bool sideways = parquet && mod(block.x+block.y,2.)>.5;
+	if(sideways) wood = wood.yx;
+	float row = floor(wood.y / (parquet ? .221 : plank_width));
 	float row_offset = fract(sin(row * 17.31) * 43758.5453) * 0.65;
 	float px = parquet ? wood.x/.884 : (wood.x/plank_length)+row_offset;
 	float pz = wood.y/(parquet ? .221 : plank_width);
@@ -51,9 +52,13 @@ void fragment() {
 	float seam_x = smoothstep(0.0, 0.018, f.x) * (1.0 - smoothstep(0.982, 1.0, f.x));
 	float seam_z = smoothstep(0.0, 0.055, f.y) * (1.0 - smoothstep(0.945, 1.0, f.y));
 	float plank_mask = seam_x * seam_z;
+	vec2 bevel = sign(f-.5)*(1.-vec2(seam_x,seam_z));
+	if (sideways) bevel = bevel.yx;
+	float detail = 1.-smoothstep(.009,.036,length(fwidth(v_world_pos.xz)));
+	NORMAL = normalize(NORMAL+(mat3(VIEW_MATRIX)*vec3(bevel.x,0.,bevel.y))*.21*detail);
 
 	ALBEDO = mix(mix(grout_color,base_col,.52), base_col, plank_mask);
-	ROUGHNESS = roughness_val+.065*(tone-.5);
+	ROUGHNESS = clamp(roughness_val+.065*(tone-.5)+.14*(1.-plank_mask),.1,1.);
 }
 
 void light() {

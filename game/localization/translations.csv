@@ -1,5 +1,16 @@
 keys,es,en,pt_BR,ko,zh_CN,ja
 ONOM_TWIN_AMBUSH,¡En equipo!,Teamwork!,Em dupla!,팀워크!,完美配合！,連携成功！
+ONOM_CHAIN,¡En cadena!,Chain reaction!,Em cadeia!,연쇄 반응!,连锁反应！,連鎖反応！
+CHEST_WAIT,¡Dame una mano!,Give me a hand!,Me dá uma mão!,도와줘!,帮我一下！,手伝って！
+CHEST_MOVE,[E] Mover baúl entre los dos,[E] Move chest together,[E] Mover baú em dupla,[E] 함께 궤짝 옮기기,[E] 合力移动箱子,[E] 二人で箱を動かす
+CHEST_BUSY,Moviendo baúl %d%%,Moving chest %d%%,Movendo baú %d%%,궤짝 옮기기 %d%%,移动箱子 %d%%,箱を動かす %d%%
+CHEST_SOUND,¡CRRRR!,CREEEAK!,CRRRR!,끼이익!,嘎吱！,ギギギッ！
+EPI_DAY,Sábado,Saturday,Sábado,토요일,星期六,土曜日
+EPI_MOM,¡Ya volvimos! ¿Todo bien por acá?,We're back! Everything all right?,Voltamos! Tudo bem por aqui?,우리 왔다! 다들 괜찮니?,我们回来了！一切都好吗？,ただいま！ みんな元気？
+EPI_NEAT,¿Hasta ordenaron el living? ¿Quiénes son y qué hicieron con mis hijos?,You even tidied up? What have you done with my kids?,Até arrumaram a sala? O que fizeram com os meus filhos?,거실 청소까지 했어? 우리 애들 맞아?,连客厅都收拾好了？你们真是我的孩子吗？,居間まで片付けたのか？ 本当にうちの子か？
+EPI_MESS,¿Por qué hay harina hasta en mis pantuflas?,How did flour get inside my slippers?,Por que tem farinha até nos meus chinelos?,내 슬리퍼 안에 왜 밀가루가 있지?,怎么连我的拖鞋里都有面粉？,なんでスリッパの中まで小麦粉だらけなんだ？
+EPI_M,Nos cuidamos entre los tres.,The three of us looked after each other.,Nós três cuidamos uns dos outros.,우리 셋이 서로 지켜줬어.,我们三个互相照顾。,３人でお互いを守ったよ。
+EPI_C,¡Y Tiimo se ganó el medio del sillón!,And Tiimo earned the best seat on the couch!,E o Tiimo ganhou o melhor lugar no sofá!,티모가 소파 명당을 차지했어요!,蒂莫赢得了沙发中间的宝座！,ティーモにはソファの真ん中をあげたんだ！
 GAME_TITLE,¡Acá no entran!,Not in Our House!,Aqui Não Entram!,여긴 못 들어와!,休想进来！,ここには入れない！
 UI_PLAY,Jugar,Play,Jogar,플레이,开始游戏,プレイ
 UI_COOP,Cooperativo,Co-op,Cooperativo,협동 플레이,合作模式,協力プレイ
@@ -140,6 +151,8 @@ CHAR_TIIMO,Tiimo,Tiimo,Tiimo,티모,小蒂莫,ティモ
 HUD_EXP_LABEL,EXP: %d,EXP: %d,EXP: %d,EXP: %d,经验: %d,EXP: %d
 HUD_TIIMO_BOND_0,Tiimo: Vínculo 0 (Celoso) %d/%d,Tiimo: Bond 0 (Jealous) %d/%d,Tiimo: Vínculo 0 (Ciumento) %d/%d,티모: 유대 0 (질투) %d/%d,小蒂莫: 羁绊 0 (吃醋) %d/%d,ティモ: 絆 0 (やきもち) %d/%d
 HUD_TIIMO_BOND_1,Tiimo: Vínculo 1 (Tregua) | [V] Vení y ladrá,Tiimo: Bond 1 (Truce) | [V] Come & Bark,Tiimo: Vínculo 1 (Trégua) | [V] Vir e latir,티모: 유대 1 (화해) | [V] 이리 와서 짖기,小蒂莫: 羁绊 1 (休战) | [V] 过来叫唤,ティモ: 絆 1 (和解) | [V] 来て吠える
+HUD_TIIMO_BOND_2,Tiimo · Vínculo 2 (Compañero) | [V] Vení y ladrá,Tiimo · Bond 2 (Companion) | [V] Come & Bark,Tiimo · Vínculo 2 (Companheiro) | [V] Vir e latir,티모 · 유대 2 (동료) | [V] 이리 와서 짖기,小蒂莫 · 羁绊 2 (伙伴) | [V] 过来叫唤,ティモ · 絆 2 (仲間) | [V] 来て吠える
+HUD_TIIMO_BOND_3,Tiimo · Vínculo 3 (Mejor amigo) | [V] Vení y ladrá,Tiimo · Bond 3 (Best friend) | [V] Come & Bark,Tiimo · Vínculo 3 (Melhor amigo) | [V] Vir e latir,티모 · 유대 3 (단짝) | [V] 이리 와서 짖기,小蒂莫 · 羁绊 3 (挚友) | [V] 过来叫唤,ティモ · 絆 3 (親友) | [V] 来て吠える
 HUD_HYPERFOCUS,Hiperfoco,Hyperfocus,Hiperfoco,초집중,超专注,過集中
 HUD_SKILLS_MAXIMO,Q: Cuaderno/Retrato | R: Pedo Nervios | V: Tiimo,Q: Notebook/Sketch | R: Nervous Fart | V: Tiimo,Q: Caderno/Retrato | R: Pum Nervoso | V: Tiimo,Q: 노트/캐리커처 | R: 긴장 방귀 | V: 티모,Q: 笔记本/画贼 | R: 紧张屁 | V: 叫蒂莫,Q: ノート/似顔絵 | R: ビビりオナラ | V: ティモ
 HUD_SKILLS_CONSTANTINO,Q: Chamuyo/Burla | R: Pedo (%d) | V: Tiimo,Q: Trash-Talk/Taunt | R: Fart (%d) | V: Tiimo,Q: Lábia/Zoação | R: Pum (%d) | V: Tiimo,Q: 약올리기/도발 | R: 방귀 (%d) | V: 티모,Q: 嘴炮/嘲讽 | R: 放屁 (%d) | V: 叫蒂莫,Q: 口車/挑発 | R: オナラ (%d) | V: ティモ
@@ -173,6 +186,11 @@ HUD_PARALYZED,¡Paralizado!,Paralyzed!,Paralisado!,마비됨!,吓僵了!,すく�
 ONOM_PARALYZED,¡N-NO ME PUEDO MOVER!,C-CAN'T MOVE!,N-NÃO CONSIGO ME MEXER!,움직일 수 없어!,动弹不得!,う…動けない!
 MENU_SUBTITLE,Defendé la casa durante el apagón sin que se den cuenta,Defend the house during the blackout before curfew,Defenda a casa durante o apagão sem ser visto,정전된 밤 도둑들에게서 집을 지켜내세요,在停电夜悄悄守住家门别被发现,停電の夜 バレずに家をまもり抜け
 MENU_PLAY_ACT1,¡Jugar Acto 1!,Play Act 1!,Jogar Ato 1!,1막 플레이!,开始第1幕！,第1幕をプレイ！
+MENU_CONTINUE_ACT,Continuar · Acto %d,Continue · Act %d,Continuar · Ato %d,계속하기 · %d막,继续 · 第%d幕,つづきから · 第%d幕
+MENU_NEW_GAME,Nueva partida,New game,Novo jogo,새 게임,新游戏,はじめから
+MENU_KEEP_SAVE,Conservar partida,Keep save,Manter partida,기존 게임 유지,保留进度,セーブを残す
+MENU_NEW_CONFIRM,"¿Empezar de cero? Se reinician los actos, el cuaderno y el vínculo con Tiimo.",Start over? This clears your unlocked acts and resets your notebook upgrades and bond with Tiimo.,"Recomeçar? Os atos, as melhorias do caderno e o vínculo com Tiimo serão reiniciados.",처음부터 시작할까요? 잠금 해제한 막과 수첩의 강화 내역 및 티모와의 유대가 초기화됩니다.,要从头开始吗？已解锁的章节、笔记本升级和与蒂莫的羁绊都将重置。,最初から始めますか？解放した幕やノートの強化とティーモとの絆がリセットされます。
+MENU_SAVE_ERROR,No se pudo guardar el avance. Revisá el archivo de la partida.,Could not save progress. Check your save file.,Não foi possível salvar o progresso. Confira o arquivo do jogo.,진행 상황을 저장하지 못했습니다. 저장 파일을 확인하세요.,无法保存进度。请检查存档文件。,進行状況を保存できません。セーブファイルを確認してください。
 MENU_NOTEBOOK,Cuaderno de Máximo [N],Maximo's Notebook [N],Caderno do Máximo [N],막시모의 노트 [N],马克西莫的笔记本 [N],マキシモのノート [N]
 MENU_DIFFICULTY,Dificultad: %s,Difficulty: %s,Dificuldade: %s,난이도: %s,难度：%s,難易度: %s
 MENU_MODE,Modo: %s,Mode: %s,Modo: %s,모드: %s,模式：%s,モード: %s
@@ -306,6 +324,8 @@ HUD_COURAGE,CORAJE,COURAGE,CORAGEM,용기,勇气,勇気
 HUD_BOND_LEVEL,VÍNCULO: NV %d,BOND: LV %d,VÍNCULO: NV %d,유대: Lv %d,羁绊：%d级,きずな: Lv %d
 HUD_TIIMO_JEALOUS,Celoso,Jealous,Ciumento,질투 중,吃醋中,やきもち
 HUD_TIIMO_TRUCE,Tregua · [V] Vení,Truce · [V] Come,Trégua · [V] Vem,휴전 · [V] 이리 와,休战 · [V] 过来,休戦 · [V] おいで
+HUD_TIIMO_COMPANION,Compañero · [V] Vení,Companion · [V] Come,Companheiro · [V] Vem,동료 · [V] 이리 와,伙伴 · [V] 过来,仲間 · [V] おいで
+HUD_TIIMO_BEST_FRIEND,Mejor amigo · [V] Vení,Best friend · [V] Come,Melhor amigo · [V] Vem,단짝 · [V] 이리 와,挚友 · [V] 过来,親友 · [V] おいで
 HUD_STREAK_TITLE,"RACHA DE
 TRAVESURAS","MISCHIEF
 STREAK","SEQUÊNCIA DE

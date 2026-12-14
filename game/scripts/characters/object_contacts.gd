@@ -67,6 +67,7 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 		# Perilla de 4 cm de profundidad, con el indicador girando sobre Z.
 		var knob := Solid.ball(dial*Vector3(0,0,.001),.041*dial.basis.x.length())
 		cfg.contacts = {"Right":_touch(item.grip_position(),"pinch",cfg.take_reach,dial.basis.y,knob,-dial.basis.z)}
+		cfg.contacts.Right.precision = true
 	elif item is InteractiveContainer and item.lid:
 		cfg.contacts = {"Left":_lid(item,cfg.lid_reach,p)}
 		if item.stash.visible and cfg.take_reach>.001:
@@ -89,7 +90,10 @@ static func _chair_edge(pose: Transform3D, facing: Basis, side: float, weight: f
 	var center := edge-out*.033
 	var wood := _bar(pose,center-along*.047,center+along*.047,.033)
 	var cushion := Solid.box(pose.translated_local(Vector3.UP*.031),Vector3(.411,.098,.403))
-	return _touch(pose*edge,"ledge",weight,pose.basis*along,wood,-(pose.basis*out),[cushion])
+	var grab := _touch(pose*edge,"ledge",weight,pose.basis*along,wood,-(pose.basis*out),[cushion])
+	grab.wrap = true
+	grab.rim = true
+	return grab
 
 
 static func _rope(seat: Node3D, point: Vector3, grip: String, weight: float) -> Dictionary:
@@ -212,6 +216,7 @@ static func _pickup(item: InteractableBase, p: float, facing: Basis) -> Dictiona
 		grip = "ledge"
 		solid = _bar(pose,Vector3(-.042,.083,.007),Vector3(.042,.083,.007),.081)
 	contacts.Right = _touch(item.pieces.grip,grip,grasp,item.pieces.axis,solid,Vector3.DOWN)
+	contacts.Right.precision = grip=="pinch"
 	return contacts
 
 

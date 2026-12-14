@@ -22,6 +22,7 @@ var vehicle := Node3D.new()
 var chassis := Node3D.new()
 var wheels: Array[Node3D] = []
 var facade: Mesh
+var _window_paint: StandardMaterial3D
 var players: Array[AnimationPlayer] = []
 var faces: Array[Face] = []
 var poses: Array[Passenger] = []
@@ -54,14 +55,17 @@ func _house(pos: Vector3) -> MeshInstance3D:
 	for i in facade.get_surface_count():
 		var mat := facade.surface_get_material(i) as StandardMaterial3D
 		if mat.resource_name=="Window":
-			var paint := mat.duplicate() as StandardMaterial3D
-			if not van:
-				paint.emission_enabled = true
-				paint.emission = paint.albedo_color
-				paint.emission_energy_multiplier = 1.14
-			else:
-				paint.albedo_color = Color("#2b4562")
-			item.set_surface_override_material(i,paint)
+			# Las ventanas comparten un acabado por calle. Mantenerlo vivo
+			# hasta liberar la última instancia de la fachada.
+			if not _window_paint:
+				_window_paint = mat.duplicate() as StandardMaterial3D
+				if not van:
+					_window_paint.emission_enabled = true
+					_window_paint.emission = _window_paint.albedo_color
+					_window_paint.emission_energy_multiplier = 1.14
+				else:
+					_window_paint.albedo_color = Color("#2b4562")
+			item.set_surface_override_material(i,_window_paint)
 	return item
 
 

@@ -14,6 +14,7 @@ varying vec3 local_pos;
 varying vec3 local_normal;
 uniform int finish = 0;
 instance uniform float breeze = 0.0;
+instance uniform vec4 cushion = vec4(0.);
 instance uniform bool stairwell = false;
 instance uniform int wind_mode = 0;
 uniform float textile = 0.0;
@@ -36,6 +37,14 @@ float smooth_noise(vec2 p) {
 void vertex() {
 	local_pos = VERTEX;
 	local_normal = NORMAL;
+	if (finish == 2 && cushion.w > .0001) {
+		vec2 offset = VERTEX.xz-cushion.xy;
+		float pressure = cushion.w*(1.-smoothstep(.02,cushion.z,length(offset)));
+		float pad = smoothstep(.20,.42,VERTEX.y);
+		VERTEX.y -= pressure*pad;
+		VERTEX.xz += offset*pressure*pad*.69;
+		NORMAL = normalize(NORMAL-vec3(offset.x,0.,offset.y)*pressure*8.*pad*max(0.,NORMAL.y));
+	}
 	if (wind_mode != 0) {
 		vec3 world = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
 		float gust = .61*sin(1.83*TIME+world.x*.88+world.z*.41)+.27*sin(TIME*3.7+world.x*1.8)+.12*sin(TIME*5.2+world.z);
@@ -68,15 +77,18 @@ void fragment() {
 	vec2 p = axis.y > .6 ? local_pos.xz : vec2(local_pos.x+local_pos.z,local_pos.y);
 	float shade = mix(1.0 - variation_strength, 1.0 + variation_strength, n);
 	float tooth = smooth_noise(p * 42.);
+	float relief = 0.;
 	if(finish == 1){
 		float warp = smooth_noise(p*vec2(2.,5.)+n*.6);
 		float grain = smooth_noise(vec2(p.x*1.7,p.y*32.+warp*2.));
 		float cut = sin(p.y*101.+warp*16.+n*5.);
 		float pore = smooth_noise(vec2(p.x*6.,p.y*152.+grain*3.));
+		relief = .0013*grain + .00041*cut;
 		shade *= .78+.31*grain+.12*tooth+(.092*cut+.20*(pore-.5))*(1.-smoothstep(.012,.047,fwidth(p.y)));
 	} else if(finish == 2){
 		float weave = sin(p.x*132.)*sin(p.y*116.);
 		float close = 1.-smoothstep(.007,.028,length(fwidth(p)));
+		relief = (.00083*weave+.0011*tooth)*close;
 		shade *= .86+.23*tooth+.072*weave*close+.035*n;
 		if (textile>.5) {
 			vec2 line = abs(fract(vec2(p.x+p.y,p.x-p.y)*4.75)-.5);
@@ -89,7 +101,17 @@ void fragment() {
 	} else {
 		shade *= .91+tooth*.18;
 	}
-	float ink = 1.0 - 0.24*pow(1.-max(0.,dot(NORMAL,VIEW)),3.);
+	if (finish == 1 || finish == 2) {
+		// Relieve en el espacio de vista, sin exigir UV en las piezas de Blender.
+		vec3 a = dFdx(VERTEX);
+		vec3 b = dFdy(VERTEX);
+		vec3 x = cross(b,NORMAL);
+		vec3 y = cross(NORMAL,a);
+		float det = dot(a,x);
+		vec3 grad = (x*dFdx(relief)+y*dFdy(relief))*sign(det)/max(.0000001,abs(det));
+		NORMAL = normalize(NORMAL-clamp(grad,vec3(-.15),vec3(.15)));
+	}
+	float ink = 1.0 - 0.24*pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
 	ALBEDO = albedo_color * shade * ink;
 	if (finish==2) {
 		float edge = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);

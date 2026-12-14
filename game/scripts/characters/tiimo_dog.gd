@@ -1,6 +1,7 @@
 class_name TiimoDog
 extends CharacterBody3D
-## Mascota de la casa (Acto 1: Vínculo 0 -> 1). Celoso en la puerta principal; responde a pantufla/galletitas y orden [V].
+## Tiimo vigila la puerta. Con confianza avisa, aprende qué acceso vigilar y
+## finalmente calma a los gemelos cercanos, incluso a oscuras.
 
 @onready var visual_root: Node3D = $VisualRoot
 @onready var body_mesh: MeshInstance3D = $VisualRoot/Body
@@ -24,6 +25,13 @@ var _target_pos: Vector3 = Vector3(-3.6, 0.0, -4.6)
 var _has_move_target: bool = false
 var _pending_bark_on_arrival: bool = false
 var _bark_cd: float = 0.0
+var _cues := preload("res://scripts/enemies/house_cues.gd").new()
+var _scan_in := 0.
+var _attention := 0.
+var _look_at := Vector3.ZERO
+var _watch_post := Vector3.ZERO
+var _watch_left := 0.
+var _calm_in := 0.
 var _patrol_timer: float = 0.0
 var _tail_phase: float = 0.0
 var _trot_phase: float = 0.0
@@ -72,6 +80,7 @@ func _ready() -> void:
 
 	_apply_palette(cfg)
 	_setup_tiimo_model(cfg)
+	add_child(_cues)
 	call_deferred("_register_collision_exceptions")
 
 	if EventBus != null:
@@ -80,6 +89,7 @@ func _ready() -> void:
 		EventBus.tiimo_bribed_by_fiambre.connect(_on_tiimo_bribed_by_fiambre)
 		EventBus.tiimo_bond_changed.connect(_on_tiimo_bond_changed)
 		EventBus.restart_act_requested.connect(_on_restart_act_requested)
+		EventBus.phase_changed.connect(_on_phase_changed)
 		EventBus.progression_changed.connect(_on_progression_changed)
 
 	_apply_progression_bonuses()
@@ -152,9 +162,8 @@ func _physics_process(delta: float) -> void:
 	if _fiambre_distract_timer > 0.0:
 		_fiambre_distract_timer = maxf(0.0, _fiambre_distract_timer - delta)
 
-	if GameState.is_ready and GameState.phase == GameState.PHASE_SIEGE and _bark_cd <= 0.0 and _fiambre_distract_timer <= 0.0:
-		if _is_enemy_in_range(_alert_radius):
-			_emit_bark(_alert_radius)
+	if GameState.is_ready and GameState.phase == GameState.PHASE_SIEGE:
+		_watch(delta)
 
 	var desired := Vector3.ZERO
 	_listening = maxf(0.,_listening-delta)
@@ -171,7 +180,10 @@ func _physics_process(delta: float) -> void:
 				_emit_bark(_command_bark_radius)
 		else:
 			desired = _toward(_target_pos,delta,minf(_walk_speed, sqrt(38.0 * (dist - 0.60))))
-	elif _listening > 0.:
+	elif _listening > 0. or _attention>0.:
+		if _attention>0.:
+			var turn := global_position-_look_at
+			visual_root.rotation.y = rotate_toward(visual_root.rotation.y,atan2(turn.x,turn.z),delta*11.)
 		desired = Vector3.ZERO
 	elif _arrival_pause > 0.0:
 		_arrival_pause = maxf(0.0, _arrival_pause - delta)
@@ -181,6 +193,8 @@ func _physics_process(delta: float) -> void:
 		var idle_goal: Vector3 = _home_spot + offset
 		if absf(global_position.x) > 32:
 			idle_goal = Vector3(roundf(global_position.x/72.0)*72.0 - 1,0,7)+offset
+		if _watch_left>0. and absf(_watch_post.x-global_position.x)<32.:
+			idle_goal = _watch_post+offset*.58
 		var to_idle: Vector3 = Vector3(idle_goal.x - global_position.x, 0.0, idle_goal.z - global_position.z)
 		if to_idle.length() > 0.25:
 			desired = _toward(idle_goal,delta,minf(_walk_speed * 0.35, to_idle.length() * 2.4))
@@ -199,22 +213,72 @@ func _physics_process(delta: float) -> void:
 	_update_tiimo_skeleton_anim(delta, Vector2(step.x, step.z).length())
 
 
-func _emit_bark(radius: float) -> void:
+func _emit_bark(radius: float, automatic := false) -> void:
 	_bark_cd = _bark_cooldown
 	_bark_anim_timer = 0.45
+	_cues.bark(self,automatic)
 	if EventBus != null:
-		EventBus.decoy_noise_emitted.emit(global_position, radius, "")
+		# En guardia no atraer al ladrón sobre el escondite de un hermano.
+		# La orden explícita sí permite usar a Tiimo como señuelo.
+		if not automatic or GameState.tiimo_bond_level<2 or not _near_hideout():
+			EventBus.decoy_noise_emitted.emit(global_position, radius, "")
 		EventBus.tiimo_barked.emit(global_position, radius)
 		EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_BARK", global_position + Vector3(0.0, 1.1, 0.0), Color("#fbbf24"))
 
 
-func _is_enemy_in_range(radius: float) -> bool:
-	for node: Node in get_tree().get_nodes_in_group("enemies"):
-		if node is ThiefNovato and not (node as ThiefNovato).is_fleeing():
-			var pos: Vector3 = (node as Node3D).global_position
-			if Vector2(pos.x - global_position.x, pos.z - global_position.z).length() <= radius:
-				return true
+func _near_hideout() -> bool:
+	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+		if twin.is_hidden and global_position.distance_to(twin.global_position)<2.8:
+			return true
 	return false
+
+
+func _watch(delta: float) -> void:
+	_attention = maxf(0.,_attention-delta)
+	_watch_left = maxf(0.,_watch_left-delta)
+	var bond := GameState.tiimo_bond_level
+	if bond>=3:
+		_calm_in -= delta
+		if _calm_in<=0.:
+			_calm_in = .25
+			for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+				if twin.fear_level>0. and global_position.distance_to(twin.global_position)<3.2:
+					twin.relieve_fear(2.6)
+	_scan_in -= delta
+	if _has_move_target or _fiambre_distract_timer>0. or _bark_cd>0. or _scan_in>0.:
+		return
+	_scan_in = .18
+	var best: ThiefNovato
+	var range_m := _alert_radius*(1.+bond*.08)
+	var nearest := range_m
+	for thief: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
+		if thief.is_queued_for_deletion() or thief.is_fleeing():
+			continue
+		var distance := global_position.distance_to(thief.global_position)
+		if distance<nearest:
+			nearest = distance
+			best = thief
+	if not best:
+		return
+	_look_at = best.global_position
+	_attention = .65
+	if bond>=1:
+		var director := get_tree().get_first_node_in_group("wave_director")
+		var house = director.house if director else null
+		var at := best.global_position
+		if best.state==ThiefNovato.State.BREACHING and is_instance_valid(best._assigned_entry):
+			at = best._assigned_entry.get_inside_position()
+		if is_instance_valid(house):
+			var room: Dictionary = house.room_at(at)
+			if not room.is_empty():
+				EventBus.approach_heard.emit(room.name)
+		if bond>=2:
+			# Seguir haciendo rondas por el acceso recién utilizado. No
+			# rastrear la posición del intruso después de perder el rastro.
+			_watch_post = best._assigned_entry.get_inside_position() if is_instance_valid(best._assigned_entry) else at
+			_watch_post.y = 0.
+			_watch_left = 9. if bond==2 else 15.
+	_emit_bark(range_m,true)
 
 
 func _on_tiimo_lured(world_pos: Vector3, bond_gain: int, _item_type: String) -> void:
@@ -240,6 +304,8 @@ func _on_tiimo_command_requested(caller_id: String) -> void:
 	if caller_node == null or GameState.phase == GameState.PHASE_MENU:
 		return
 	_caller = caller_node
+	_attention = 0.
+	_watch_left = 0.
 	_listening = .29
 	_replan = 0.
 	_target_pos = Vector3(caller_node.global_position.x, 0.0, caller_node.global_position.z)
@@ -250,9 +316,11 @@ func _on_tiimo_command_requested(caller_id: String) -> void:
 
 
 func _on_tiimo_bribed_by_fiambre(world_pos: Vector3, distract_seconds: float) -> void:
-	if GameState != null and GameState.tiimo_bond_level >= 2:
+	if GameState != null and GameState.tiimo_bond_level >= 3:
 		return
-	_fiambre_distract_timer = maxf(_fiambre_distract_timer, distract_seconds)
+	var duration := distract_seconds*(.55 if GameState.tiimo_bond_level==2 else 1.)
+	_fiambre_distract_timer = maxf(_fiambre_distract_timer,duration)
+	_attention = 0.
 	_target_pos = Vector3(world_pos.x, 0.0, world_pos.z)
 	_has_move_target = true
 	_pending_bark_on_arrival = false
@@ -277,7 +345,16 @@ func _apply_progression_bonuses() -> void:
 	_command_bark_radius = _base_command_bark_radius * (1.0 + olfato_bonus)
 
 
+func _on_phase_changed(phase: String) -> void:
+	if phase!=GameState.PHASE_SIEGE:
+		_attention = 0.
+		_watch_left = 0.
+		_scan_in = 0.
+		_calm_in = 0.
+
+
 func _on_restart_act_requested() -> void:
+	_on_phase_changed(GameState.PHASE_PREP)
 	global_position = _home_spot
 	velocity = Vector3.ZERO
 	_target_pos = _home_spot
@@ -468,7 +545,7 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	var head_pitch := -bark_pulse * 0.38 + sin(_trot_phase) * 0.05 * trot_weight + sin(_idle_time * 3.8) * 0.035
 	var glance := sin(_idle_time * 2.3) * 0.17 * (1.0 - trot_weight)
 	var h0_q: Quaternion = _pose_dog_bone_chain("Head_0", sp4_q, Quaternion(_dog_up_axis, glance) * Quaternion(_dog_left_axis, head_pitch * 0.45))
-	var attentive := sin(PI*_listening/.29)
+	var attentive := maxf(sin(PI*_listening/.29),sin(PI*_attention/.65))
 	var h1_q: Quaternion = _pose_dog_bone_chain("Head_1", h0_q, Quaternion(_dog_left_axis, head_pitch * 0.55) * Quaternion(_dog_front_axis,.32*attentive))
 
 	var ear_flop: float = sin(_trot_phase) * 0.14 * trot_weight + bark_pulse * 0.25 - attentive*.21

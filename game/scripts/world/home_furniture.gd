@@ -35,6 +35,7 @@ static func _load_meshes() -> void:
 					mat.shader = preload("res://shaders/stylized_toon_prop.gdshader")
 					mat.resource_name = key
 					mat.set_shader_parameter("albedo_color", base.albedo_color)
+					mat.set_shader_parameter("roughness_val",.49 if key in WOODS else .88)
 					if key in ["Teal","Denim","Coral","Flannel"]:
 						mat.set_shader_parameter("textile",1.)
 					mat.set_shader_parameter("finish", 1 if key in WOODS else (2 if key in FABRICS else 3))
@@ -43,7 +44,13 @@ static func _load_meshes() -> void:
 					var pbr := base.duplicate() as StandardMaterial3D
 					pbr.roughness = .23 if key in ["Glass","Screen","Metal","Brass","Copper"] else .48
 					if key in ["Metal","Brass","Copper"]:
-						pbr.metallic = .27
+						pbr.metallic = .53 if key=="Metal" else .46
+						pbr.roughness = .32 if key=="Metal" else .24
+					elif key in ["Glass","Screen"]:
+						pbr.clearcoat_enabled = true
+						pbr.clearcoat = .67
+						pbr.clearcoat_roughness = .16
+						pbr.roughness = .14
 					_finishes[key] = pbr
 			mesh.surface_set_material(i,_finishes[key])
 		meshes[str(source.name)] = mesh
@@ -74,6 +81,9 @@ static func spawn(parent: Node3D, id: String, at:=Vector3.ZERO) -> MeshInstance3
 	part.name = id
 	part.position = at
 	parent.add_child(part)
+	if id in ["Sofa","Butaca","CamaMaximo","CamaConstantino","CamaDoble","Llaves","Especiero","Pava","VajillaMesa","Peluche","Sombrero","RopaLimpia"]:
+		part.set_meta("home_piece",id)
+		part.add_to_group("reactive_props")
 	if id in ["Tendedero","Banderas","Naranjo","Jardinera","ColganteVerde"]:
 		part.set_instance_shader_parameter("wind_mode",1 if id=="Tendedero" else (2 if id=="Banderas" else 3))
 		part.extra_cull_margin = .19

@@ -1,5 +1,8 @@
 extends Node
 ## Prueba de integración. Las transiciones y las interacciones pasan por los actores del juego.
+## ANE_ROUTE_PLAYERS=1 prueba el cambio de gemelo. Con 2 se inyectan dos mandos.
+const PADS: Array[int] = [9,13]
+var solo := OS.get_environment("ANE_ROUTE_PLAYERS")=="1"
 var errors := 0
 var checks := 0
 
@@ -14,6 +17,54 @@ func check(value: bool, message: String) -> void:
 func frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
+
+
+func _tap_key(code: Key) -> void:
+	for down in [true,false]:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.physical_keycode = code
+		key.pressed = down
+		Input.parse_input_event(key)
+		Input.flush_buffered_events()
+		await frames(2)
+
+
+func _move(device: int, x: float) -> void:
+	var stick := InputEventJoypadMotion.new()
+	stick.device = device
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = x
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+
+
+func _check_controls(m: BaseCharacter,c: BaseCharacter) -> void:
+	var first := m.global_position
+	var second := c.global_position
+	if solo:
+		await _tap_key(KEY_2)
+		check(c.is_controlled and not m.is_controlled,"control de Constantino en solitario")
+		_move(PADS[0],1.)
+	else:
+		check(c.is_controlled and m.is_controlled,"dos controles activos")
+		_move(PADS[0],-1.)
+		_move(PADS[1],1.)
+	await frames(8)
+	_move(PADS[0],0.)
+	_move(PADS[1],0.)
+	await frames(2)
+	check(c.global_position.distance_to(second)>.08,"la palanca mueve a Constantino")
+	if solo:
+		check(m.global_position.distance_to(first)<.05,"Máximo espera sin mando")
+		await _tap_key(KEY_1)
+		check(m.is_controlled and not c.is_controlled,"devolver el mando a Máximo")
+		_move(PADS[0],-1.)
+		await frames(8)
+		_move(PADS[0],0.)
+		await frames(2)
+	check(m.global_position.distance_to(first)>.08,"la palanca mueve a Máximo")
+	check((m.global_position-first).dot(c.global_position-second)<0.,"direcciones independientes")
 
 
 func _ready() -> void:
@@ -33,7 +84,10 @@ func _ready() -> void:
 	var m = main.get_node("Characters/Maximo")
 	var c = main.get_node("Characters/Constantino")
 	ConfigLoader.game_config["tutorial"]["enabled"] = false
-	InputRouter.set_coop_mode("2p_local")
+	InputRouter._pad_source = func(): return PADS
+	InputRouter.set_coop_mode("1p" if solo else "2p_local")
+	if solo:
+		InputRouter.set_partner_mode(InputRouter.PARTNER_STAY)
 	hud._select_act(6)
 	check(hud._selected_act == 1 and hud._menu_act_labels[5].disabled,"casa cerrada al empezar")
 	hud._select_act(1)
@@ -144,6 +198,7 @@ func _ready() -> void:
 		check(w.house.rooms.size() == [2,6,9,15,18,21][act-1], "ambientes %d" % act)
 		check(w.house.gateways.size() == mini(2*act,11), "accesos %d" % act)
 		check(GameState.total_thieves == act+1 and w._thieves_to_spawn == act+1, "cantidad %d" % act)
+		await _check_controls(m,c)
 		if act > 1:
 			for i in w.house.gateways:
 				var e: InteractiveEntry = w.house.gateways[i]
@@ -242,7 +297,7 @@ func _ready() -> void:
 			check(m.global_position.y<.05 and not m.is_busy,"interrumpir la subida vuelve al descanso")
 			var upstairs := Vector3(71,0,4)
 			var dog = main.get_node("Tiimo")
-			GameState.tiimo_bond_level = 1
+			check(GameState.tiimo_bond_level==3,"vínculo completo antes del acto final")
 			m.global_position = upstairs
 			dog.global_position = Vector3(-3.9,0,.9)
 			EventBus.tiimo_command_requested.emit("maximo")
@@ -255,6 +310,8 @@ func _ready() -> void:
 			check(dog.global_position.distance_to(upstairs)<1.2 and dog._bark_cd>0, "Tiimo llega por la escalera y ladra")
 			w.place_pocket_trap("bolitas",upstairs,"maximo")
 			check(w._traps_container.get_child(0).global_position.distance_to(upstairs)<.01,"trampa en planta alta")
+		# Acelerar la oleada y la huida para probar el avance de los seis
+		# actos. Este recorrido no pretende medir la dificultad del combate.
 		EventBus.start_wave_requested.emit()
 		for i in range(w._spawned_count, w._thieves_to_spawn):
 			w._spawn_next_thief()
@@ -269,10 +326,28 @@ func _ready() -> void:
 		await frames(3)
 		check(GameState.phase == GameState.PHASE_VICTORY, "victoria %d" % act)
 		check(GameState.unlocked_act == mini(6,act+1), "desbloqueo de un acto")
+		if act==6:
+			check(GameState.in_prologue and is_instance_valid(hud._reunion),"epílogo tras defender la casa")
+			await frames(15)
+			await _tap_key(KEY_ESCAPE)
+			await frames(3)
+			check(not GameState.in_prologue and hud._results_overlay.visible,"salir del epílogo a los resultados")
+		var p := ProgressionManager
+		var xp := GameState.session_exp
+		var expected := mini(4,act-1)
+		for threshold in p.exp_point_thresholds:
+			expected += int(xp >= threshold)
+		for id in p.CHAR_IDS:
+			check(p.get_earned_points(id)==expected,"experiencia e hitos para "+id)
+		if act==2:
+			check(p.learn_jump("maximo") and p.upgrade_attribute("constantino","agilidad") and p.unlock_branch_tier("tiimo","a",1),"gastar en las tres páginas")
 		GameState.unlocked_act = 1
 		GameState.load_campaign()
 		check(GameState.unlocked_act == mini(6,act+1), "recuperar avance en disco %d" % act)
-		print("Acto ", act, " · ",checks, " comprobaciones acumuladas")
+		check(GameState.session_exp==xp and p.get_earned_points("tiimo")==expected,"recuperar EXP y puntos")
+		if act>=2:
+			check(p.knows_jump("maximo") and p.get_attribute_level("constantino","agilidad")==1 and p.has_skill("tiimo","a",1),"recuperar compras tras el acto %d"%act)
+		print(InputRouter.coop_mode," · Acto ",act," · ",xp," EXP · ",expected," puntos · ",checks," comprobaciones acumuladas")
 		hud._on_results_retry_pressed()
 	await frames(3)
 	check(GameState.act == 1, "volver al comienzo")

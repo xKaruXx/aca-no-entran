@@ -141,7 +141,11 @@ func refresh(cid: String) -> void:
 	_jump.visible = cid in InputRouter.PLAYABLE_IDS
 	_call.visible = not _jump.visible
 	if _call.visible:
-		_call.text = tr("HUD_TIIMO_BOND_1").replace("[V]","["+InputRouter.shared_hint("V","V",tr("DPAD_UP"))+"]") if GameState.tiimo_bond_level >= 1 else tr("HUD_TIIMO_BOND_0") % [GameState.tiimo_bond_points,GameState.tiimo_bond_threshold]
+		if GameState.tiimo_bond_level >= 1:
+			var key := InputRouter.shared_hint("V", "V", tr("DPAD_UP"))
+			_call.text = tr("HUD_TIIMO_BOND_%d" % GameState.tiimo_bond_level).replace("[V]", "[" + key + "]")
+		else:
+			_call.text = tr("HUD_TIIMO_BOND_0") % [GameState.tiimo_bond_points,GameState.tiimo_bond_threshold]
 	if _jump.visible:
 		var learned := prog.knows_jump(cid)
 		_jump.disabled = learned or avail < 1

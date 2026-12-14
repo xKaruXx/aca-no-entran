@@ -69,7 +69,13 @@ var _main_menu_overlay: PanelContainer = null
 var _menu_title_label: Label = null
 var _menu_subtitle_label: Label = null
 var _comic: Control
+var _reunion: Control
 var _menu_play_btn: Button = null
+var _menu_new_btn: Button
+var _new_prompt: ColorRect
+var _keep_save: Button
+var _replace_save: Button
+var _reset_warning: Label
 var _menu_notebook_btn: Button = null
 var _menu_diff_btn: Button = null
 var _menu_diff_info_label: Label = null
@@ -117,6 +123,7 @@ const EXIT_CONFIRM_WINDOW_MSEC: int = 2500
 var _exit_confirm_panel: PanelContainer = null
 var _exit_confirm_label: Label = null
 var _exit_confirm_deadline_msec: int = 0
+var _showing_save_error := false
 
 ## HUD de juego con el diseño de design/HUB.jpeg (reemplaza los paneles de texto viejos).
 var _design_layer: HudDesignLayer = null
@@ -147,6 +154,9 @@ func _ready() -> void:
 	for cid in InputRouter.PLAYABLE_IDS:
 		_build_escape_qte_panel(cid)
 	_build_exit_confirm_panel()
+	GameState.save_failed.connect(_show_save_error)
+	if GameState.save_problem:
+		_show_save_error()
 	_build_design_layer()
 	add_child(preload("res://scripts/ui/window_view.gd").new())
 
@@ -385,6 +395,11 @@ func _build_main_menu_overlay() -> void:
 	_menu_locale_btn.pressed.connect(_on_menu_cycle_locale_pressed)
 	_menu_tutorial_btn = _menu_button(canvas,"TutorialToggleButton",Rect2(759,492,288,40),-.6,17)
 	_menu_tutorial_btn.pressed.connect(_on_menu_toggle_tutorial_pressed)
+	_menu_new_btn = _menu_button(canvas,"NewCampaignButton",Rect2(775,545,232,36),-.6,17)
+	_menu_new_btn.pressed.connect(_ask_new_campaign)
+	for state in ["font_color","font_focus_color","font_hover_color"]:
+		_menu_new_btn.add_theme_color_override(state,Color("#973321"))
+	_build_campaign_prompt(root)
 	var tab_defs := [
 		["MENU_TAB_PLAY",_on_menu_play_pressed],
 		["MENU_TAB_NOTEBOOK",_on_notebook_toggle_requested],
@@ -426,6 +441,70 @@ func _build_main_menu_overlay() -> void:
 	_menu_lan_join_btn.pressed.connect(_on_menu_lan_join_pressed)
 	_menu_lan_status_label = _menu_label(canvas,Rect2(117,620,385,26),12,Color("#554437"),HORIZONTAL_ALIGNMENT_LEFT)
 	_menu_lan_status_label.clip_text = true
+
+
+func _build_campaign_prompt(root: Control) -> void:
+	_new_prompt = ColorRect.new()
+	_new_prompt.name = "ConfirmNewCampaign"
+	_new_prompt.color = Color(0.08,0.045,0.02,.66)
+	_new_prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_new_prompt.hide()
+	root.add_child(_new_prompt)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel",NotebookTheme.make_paper_box(Color("#aa3829")))
+	card.size = Vector2(520,210)
+	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_new_prompt.add_child(card)
+	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_KEEP_SIZE)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation",20)
+	card.add_child(box)
+	_reset_warning = _menu_label(box,Rect2(),19,NotebookTheme.COLOR_INK,HORIZONTAL_ALIGNMENT_CENTER)
+	_reset_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",22)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row)
+	_keep_save = _menu_button(row,"KeepCampaign",Rect2(),0.,17)
+	_replace_save = _menu_button(row,"ReplaceCampaign",Rect2(),0.,17)
+	for btn in [_keep_save,_replace_save]:
+		btn.custom_minimum_size = Vector2(210,44)
+		var color := Color("#f8c18c") if btn==_replace_save else Color("#cce3b7")
+		NotebookTheme.style_button(btn,color,NotebookTheme.COLOR_INK)
+	_keep_save.pressed.connect(_cancel_new_campaign)
+	_replace_save.pressed.connect(_begin_new_campaign)
+
+
+func _ask_new_campaign() -> void:
+	_hide_exit_confirm()
+	_reset_warning.text = tr("MENU_NEW_CONFIRM")
+	_keep_save.text = tr("MENU_KEEP_SAVE")
+	_replace_save.text = tr("MENU_NEW_GAME")
+	_new_prompt.show()
+	_menu_play_btn.get_parent().focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	_keep_save.grab_focus()
+
+
+func _cancel_new_campaign() -> void:
+	_new_prompt.hide()
+	_menu_play_btn.get_parent().focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	_menu_new_btn.grab_focus()
+
+
+func _begin_new_campaign() -> void:
+	_cancel_new_campaign()
+	if GameState.start_new_campaign():
+		_select_act(1)
+		_on_menu_play_pressed(true)
+
+
+func _show_save_error() -> void:
+	_showing_save_error = true
+	_exit_confirm_deadline_msec = Time.get_ticks_msec()+5000
+	_exit_confirm_label.text = tr("MENU_SAVE_ERROR")
+	_exit_confirm_panel.show()
 
 
 func _make_menu_font() -> Font:
@@ -578,7 +657,9 @@ func _input(event: InputEvent) -> void:
 		_on_menu_toggle_requested()
 		return
 	if (pad or event is InputEventKey) and get_viewport().gui_get_focus_owner() == null:
-		if GameState.is_notebook_open:
+		if _new_prompt.visible:
+			_keep_save.grab_focus()
+		elif GameState.is_notebook_open:
 			_nb_char_buttons[_nb_selected_char].grab_focus()
 		elif _main_menu_overlay.visible:
 			_menu_play_btn.grab_focus()
@@ -752,9 +833,21 @@ var _street_caption: Label
 
 
 func _on_phase_changed(new_phase: String) -> void:
+	if new_phase==GameState.PHASE_VICTORY and GameState.act==GameState.plan.acts.size():
+		if not is_instance_valid(_reunion):
+			GameState.in_prologue = true
+			get_viewport().gui_release_focus()
+			var comic := preload("res://scripts/ui/comic_prologue.gd").new()
+			_reunion = comic
+			comic.ending = true
+			comic.finished.connect(_end_reunion,CONNECT_ONE_SHOT)
+			add_child(comic)
+	elif is_instance_valid(_reunion):
+		_end_reunion()
 	if is_instance_valid(_street_caption):
 		_street_caption.queue_free()
-	_hide_exit_confirm()
+	if not _showing_save_error:
+		_hide_exit_confirm()
 	if new_phase != GameState.PHASE_SIEGE:
 		for qte in _escape_panels.values():
 			qte.panel.hide()
@@ -992,7 +1085,7 @@ func _on_network_state_changed(_state: String, _detail: String, _peers: int) -> 
 
 
 func _on_notebook_toggle_requested() -> void:
-	if GameState == null or not GameState.is_ready:
+	if GameState == null or not GameState.is_ready or _new_prompt.visible:
 		return
 	if not GameState.is_notebook_open:
 		_return_focus = get_viewport().gui_get_focus_owner()
@@ -1008,6 +1101,9 @@ func _on_notebook_toggle_requested() -> void:
 func _on_menu_toggle_requested() -> void:
 	if GameState == null or not GameState.is_ready:
 		return
+	if _new_prompt.visible:
+		_cancel_new_campaign()
+		return
 	if GameState.is_notebook_open:
 		_on_notebook_toggle_requested()
 		return
@@ -1016,12 +1112,13 @@ func _on_menu_toggle_requested() -> void:
 		return
 	# Con el acto terminado no hay nada que perder: volver directo.
 	var act_over: bool = GameState.phase == GameState.PHASE_VICTORY or GameState.phase == GameState.PHASE_DEFEAT
-	if act_over or Time.get_ticks_msec() < _exit_confirm_deadline_msec:
+	if act_over or (not _showing_save_error and Time.get_ticks_msec() < _exit_confirm_deadline_msec):
 		_hide_exit_confirm()
 		if EventBus != null:
 			EventBus.return_to_menu_requested.emit()
 		return
 	# Primer Esc en pleno acto: pedir confirmación (tiempo real, ignora la cámara lenta).
+	_showing_save_error = false
 	_exit_confirm_deadline_msec = Time.get_ticks_msec() + EXIT_CONFIRM_WINDOW_MSEC
 	if _exit_confirm_label != null:
 		_exit_confirm_label.text = tr("HUD_EXIT_CONFIRM").replace("Esc","[Esc]")
@@ -1030,6 +1127,7 @@ func _on_menu_toggle_requested() -> void:
 
 
 func _hide_exit_confirm() -> void:
+	_showing_save_error = false
 	_exit_confirm_deadline_msec = 0
 	if _exit_confirm_panel != null:
 		_exit_confirm_panel.visible = false
@@ -1175,7 +1273,8 @@ func _refresh_character_lines() -> void:
 	if tiimo_label != null:
 		var lvl: int = GameState.tiimo_bond_level if GameState.is_ready else 0
 		if lvl >= 1:
-			tiimo_label.text = tr("HUD_TIIMO_BOND_1")
+			var key := InputRouter.shared_hint("V", "V", tr("DPAD_UP"))
+			tiimo_label.text = tr("HUD_TIIMO_BOND_%d" % lvl).replace("[V]", "[" + key + "]")
 		else:
 			var pts: int = GameState.tiimo_bond_points if GameState.is_ready else 0
 			var thr: int = GameState.tiimo_bond_threshold if GameState.is_ready else 100
@@ -1364,7 +1463,12 @@ func _refresh_main_menu() -> void:
 	if _menu_subtitle_label != null:
 		_menu_subtitle_label.text = tr("MENU_SUBTITLE")
 	if _menu_play_btn != null:
-		_menu_play_btn.text = tr("MENU_PLAY_ACT1").replace("1",str(_selected_act)).to_upper()+"    "
+		var resume := GameState.has_campaign and _selected_act == GameState.unlocked_act
+		var play := tr("MENU_CONTINUE_ACT") % _selected_act if resume else tr("MENU_PLAY_ACT1").replace("1",str(_selected_act))
+		_menu_play_btn.text = play.to_upper()+"    "
+		_fit_paper_text(_menu_play_btn,24 if resume else 34)
+		_menu_new_btn.text = tr("MENU_NEW_GAME")
+		_menu_new_btn.visible = GameState.has_campaign or GameState.save_problem
 	if _menu_tagline_label != null:
 		_menu_tagline_label.text = tr("MENU_TAGLINE")
 	if _menu_no_entry_label != null:
@@ -1447,6 +1551,9 @@ func _refresh_notebook_overlay() -> void:
 func _refresh_results_overlay() -> void:
 	if _results_overlay == null:
 		return
+	if is_instance_valid(_reunion):
+		_results_overlay.hide()
+		return
 	var current_phase: String = GameState.phase if GameState.is_ready else GameState.PHASE_MENU
 	var is_shown: bool = (current_phase == GameState.PHASE_VICTORY or current_phase == GameState.PHASE_DEFEAT) and not GameState.is_notebook_open
 	_results_overlay.visible = is_shown
@@ -1484,12 +1591,12 @@ func _select_act(index: int) -> void:
 	_menu_play_btn.grab_focus()
 
 
-func _on_menu_play_pressed() -> void:
-	if GameState.in_prologue or GameState.phase != GameState.PHASE_MENU:
+func _on_menu_play_pressed(fresh := false) -> void:
+	if GameState.in_prologue or GameState.phase != GameState.PHASE_MENU or _new_prompt.visible:
 		return
 	GameState.act = clampi(_selected_act,1,GameState.unlocked_act)
 	GameState.set_notebook_open(false)
-	if GameState.act == 1:
+	if GameState.act == 1 and (fresh or not GameState.has_campaign or GameState.unlocked_act>1):
 		GameState.in_prologue = true
 		get_viewport().gui_release_focus()
 		_main_menu_overlay.hide()
@@ -1500,6 +1607,15 @@ func _on_menu_play_pressed() -> void:
 		add_child(comic)
 		return
 	EventBus.start_game_requested.emit()
+
+
+func _end_reunion() -> void:
+	if not is_instance_valid(_reunion):
+		return
+	_reunion.queue_free()
+	_reunion = null
+	GameState.in_prologue = false
+	_refresh_hud()
 
 
 func _end_comic() -> void:
@@ -1544,6 +1660,8 @@ func _on_menu_toggle_tutorial_pressed() -> void:
 	tut_cfg["enabled"] = not cur
 	if not cur and GameState != null:
 		GameState.tutorial_completed_once = false
+	if GameState.has_campaign:
+		GameState.save_campaign()
 	_refresh_main_menu()
 
 

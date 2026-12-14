@@ -835,7 +835,14 @@ func _process_partner_ai(delta: float) -> void:
 		move_and_slide()
 		return
 
-	var to_leader: Vector3 = Vector3(leader.global_position.x - global_position.x, 0.0, leader.global_position.z - global_position.z)
+	var rendezvous := leader.global_position
+	var assisting := false
+	for box in get_tree().get_nodes_in_group("team_chests"):
+		if box.caller==leader and box.wait_time>0.:
+			rendezvous = box.helper_target()
+			assisting = true
+			break
+	var to_leader := (rendezvous-global_position)*Vector3(1,0,1)
 	if GameState.act > 1 and absf(to_leader.x)>32:
 		velocity = Vector3.ZERO
 		return
@@ -844,11 +851,11 @@ func _process_partner_ai(delta: float) -> void:
 	_set_sneaking_state(wants_sneak)
 	_update_crouch_visual_and_capsule(delta)
 
-	if dist > _partner_follow_distance:
+	if dist > (.12 if assisting else _partner_follow_distance):
 		var move_dir: Vector3 = to_leader.normalized()
 		if GameState.act > 1 and dist > 2:
 			var director := get_tree().get_first_node_in_group("wave_director")
-			var route: PackedVector3Array = director.house.path(global_position, leader.global_position)
+			var route: PackedVector3Array = director.house.path(global_position, rendezvous)
 			for waypoint in route:
 				if global_position.distance_to(waypoint) > .42:
 					move_dir = global_position.direction_to(waypoint)
@@ -943,7 +950,7 @@ func _handle_interact_action(secondary := false) -> void:
 				if target.is_in_group("stairs"):
 					target.start_trip(self,secondary)
 				target.update_use(self, 0.0)
-		elif nearest_interactable.interact(self) and not hide_motion:
+		elif nearest_interactable.interact(self) and not hide_motion and not is_busy:
 			_play_action_anim("interact", 0.38)
 		return
 
@@ -1089,6 +1096,10 @@ func _process_timed_action(delta: float) -> void:
 			velocity.x = move.x / maxf(delta,.001)
 			velocity.z = move.z / maxf(delta,.001)
 			to_target = focus.focus_position() - global_position - move
+		if focus.is_in_group("team_chests"):
+			to_target = Vector3.BACK
+			var to_grip: Vector3 = focus.stance(self)-global_position
+			velocity = (to_grip*18.).limit_length(_walk_speed)
 		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
 		if focus is InteractiveSnack:
 			to_target = -focus.global_basis.z*(1. if focus.snack_kind=="pizza" else -1.)
@@ -1782,6 +1793,8 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 		elif is_busy:
 			if _busy_item != null and _busy_item.is_in_group("stairs"):
 				_retarget_animator.set_locomotion(1.72,.07,.08)
+			elif _busy_item and _busy_item.is_in_group("team_chests"):
+				_retarget_animator.set_locomotion(minf(h_speed,1.25),.135,.1)
 			elif _busy_item is InteractiveEntry and not is_carrying_chair:
 				_retarget_animator.set_locomotion(minf(h_speed,1.45),0.,.1)
 			elif _busy_item is InteractiveTiimoItem:
@@ -1840,13 +1853,27 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			"take_reach": smoothstep(.12,.42,progress)*(1.-smoothstep(.77,.98,progress)) if tuning else (smoothstep(.273,.522,progress)*(1.-smoothstep(.852,1.,progress)) if searching else snack_weight),
 			"hyperfocus_blend": _hyperfocus_blend,
 			"sketch_osc": sin(Time.get_ticks_msec() * 0.016),
-			"head_yaw_add": sin(Time.get_ticks_msec() * 0.025) * 0.22 if is_paralyzed else 0.0,
+			"head_yaw_add": sin(Time.get_ticks_msec() * 0.025) * 0.22 if is_paralyzed else (hide_motion.glance if hide_motion else 0.0),
 			# Con mucho miedo (poco coraje) agita los brazos al correr.
 			"panic_arms_blend": clampf((fear_level - 70.0) / 25.0, 0.0, 1.0) if (not is_carrying_chair and not is_hyperfocused and not is_captured and Vector2(velocity.x, velocity.z).length() > 1.0) else 0.0,
 			"panic_wave": sin(Time.get_ticks_msec() * 0.02),
 		}
+		if _busy_item and _busy_item.is_in_group("stairs"):
+			overlay_cfg.treads = _busy_item.foot_targets(self)
+		elif is_on_floor() and not (jump.flight or hide_motion or is_captured or is_being_carried or _sitting_down):
+			overlay_cfg.floor = {"at":global_position,"height":global_position.y,"normal":get_floor_normal()}
+		if is_carrying_chair:
+			# El torso compensa la carga al frenar y al cambiar de dirección.
+			overlay_cfg.spine_lean_add = -.075*_carry_blend+.047*_load_lean.y
+			overlay_cfg.head_pitch_add += .087*_carry_blend
 		if _busy_item is InteractiveEntry and not is_carrying_chair:
 			overlay_cfg.contacts = _busy_item.hand_contacts(self,progress,"player")
+		elif _busy_item and _busy_item.is_in_group("team_chests"):
+			overlay_cfg.contacts = _busy_item.supports(self,progress)
+			var effort := sin(PI*progress)
+			var pulling: bool = _busy_item.end.z<_busy_item.start.z
+			overlay_cfg.spine_lean_add = (-.088 if pulling else .054)*effort
+			overlay_cfg.head_pitch_add -= .096*effort
 		elif _assembly:
 			overlay_cfg.contacts = _assembly.contacts
 		elif _busy_item is InteractiveRug:

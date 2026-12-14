@@ -51,7 +51,7 @@ func _ready() -> void:
 
 	camera.size = _base_size
 	camera.near = 0.1
-	camera.far = 120.0
+	camera.far = distance + 31.0
 	camera.current = true
 	camera.rotation_degrees = Vector3(pitch_deg, yaw_deg, 0.0)
 	camera.position = camera.basis.z * distance
@@ -130,7 +130,7 @@ func _compute_desired_size() -> float:
 # Cada hermano conserva su lado cuando se separan. El HUD queda encima de ambas cámaras.
 func _update_coop_view() -> bool:
 	var separate := false
-	if _targets.size() == 2 and GameState.act > 1 and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
+	if not GameState.in_prologue and GameState.phase!=GameState.PHASE_MENU and _targets.size() == 2 and GameState.act > 1 and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
 		var distance := _targets[0].global_position.distance_to(_targets[1].global_position)
 		separate = distance > (10.0 if _split else 12.5)
 	if separate and not _right:
@@ -145,6 +145,7 @@ func _update_coop_view() -> bool:
 		_right.add_child(_secondary)
 		_other_camera = Camera3D.new()
 		_other_camera.projection = camera.projection
+		_other_camera.far = camera.far
 		_secondary.add_child(_other_camera)
 		_other_camera.current = true
 		var seam := ColorRect.new()

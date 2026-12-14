@@ -83,6 +83,7 @@ func record(i: int) -> void:
 	var ph := actor._retarget_animator.overlay.hands.Right.physics
 	samples[i].append({
 		"light":maxf(absf(ph.gap),ph.depth) if actor._hand_flashlight.visible else INF,
+		"fingers":ph.touching,
 		"wrist":(hand-elbow).angle_to(finger-hand),
 		"free_wrist":(palm-free_elbow).angle_to(knuckle-palm),
 		"curl":(knuckle-palm).angle_to(tip-knuckle),
@@ -115,6 +116,7 @@ func verify(i: int, pace: String) -> void:
 	var look := 0.
 	var flight := 0.
 	var separation := 0.
+	var fingers := 5
 	var sk := actor._skeleton
 	var ankle := sk.get_bone_global_rest(sk.find_bone("LeftFoot")).origin.y*sk.global_basis.y.length()
 	for n in range(25,samples[i].size()):
@@ -122,6 +124,7 @@ func verify(i: int, pace: String) -> void:
 		var last: Dictionary = samples[i][n-1]
 		wrist = maxf(wrist,pose.wrist)
 		separation = maxf(separation,pose.light)
+		fingers = mini(fingers,pose.fingers)
 		free_wrist = maxf(free_wrist,pose.free_wrist)
 		curl = maxf(curl,pose.curl)
 		drop = maxf(drop,pose.drop)
@@ -141,6 +144,7 @@ func verify(i: int, pace: String) -> void:
 			previous = n
 	check(wrist < deg_to_rad(32.),"muñeca alineada "+report)
 	check(separation<.003,"contacto con el mango de la linterna "+report)
+	check(fingers>=2,"al menos dos dedos sostienen la linterna "+report)
 	check(free_wrist < deg_to_rad(20.),"muñeca libre alineada "+report)
 	check(curl < deg_to_rad(85.),"dedos sin apretar el puño "+report)
 	if pace=="reposo":

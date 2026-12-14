@@ -298,6 +298,7 @@ static func pack(t: ThiefNovato, cfg: Dictionary) -> void:
 		if prop:
 			var search := .21*s*sin(t._work_phase*.66)*(1.-lift)
 			grips[arm] = _loot_contact(prop,side*s,normal,reach,search)
+			grips[arm].wrap = true
 		else:
 			var point := t.loot.global_position+Vector3.UP*.23+side*s*.145
 			grips[arm] = _contact(point,reach,"box",Vector3.UP,-side*s)

@@ -14,6 +14,7 @@ var _restored_ambient_energy: float = 0.48
 var _restored_ambient_color: Color = Color("#fff3d6")
 var _restored_light_energy: float = 1.15
 var _power_restored: bool = false
+var _transition: Tween
 
 
 func _ready() -> void:
@@ -103,9 +104,16 @@ func _apply_window_spot(cfg: Dictionary) -> void:
 
 
 func _on_power_restored_changed(restored: bool) -> void:
+	if _transition:
+		_transition.kill()
 	_power_restored = restored
 	if _env_ref != null:
 		_env_ref.ambient_light_color = _restored_ambient_color if restored else _blackout_ambient_color
 		_env_ref.ambient_light_energy = _restored_ambient_energy if restored else _ambient_lit
 	if moonlight != null:
 		moonlight.light_energy = _restored_light_energy if restored else _blackout_moon_energy
+	# Un encendido cálido que se estabiliza sin destellos repetidos. El corte es inmediato.
+	if restored and _env_ref and moonlight:
+		_transition = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_transition.tween_property(_env_ref,"ambient_light_energy",_restored_ambient_energy,.34).from(_restored_ambient_energy*.76)
+		_transition.tween_property(moonlight,"light_energy",_restored_light_energy,.52).from(_restored_light_energy*1.16)

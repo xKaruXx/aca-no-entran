@@ -17,6 +17,7 @@ const SHAPES := {
 	"torch":[.83,.64,.83,.87,.91,.012],
 	"tool":[.81,.51,.83,.86,.91,.018],
 	"pinch":[.77,.61,.35,.44,.53,.045],
+	"precision":[.67,.39,.68,.74,.78,.047],
 	"pen":[.83,.66,.62,.78,.84,.012],
 	"phone":[.49,.52,.58,.6,.61,.035],
 	"pour":[.74,.44,.65,.74,.8,.018],
@@ -106,7 +107,7 @@ func _shape(key: String) -> Array[Quaternion]:
 			if k==0:
 				spread = .42*flex-.19
 		else:
-			var pinch := d==1 and key in ["pinch","pen","tool"]
+			var pinch := d==1 and key in ["pinch","precision","pen","tool"]
 			angle = flex*([.81,1.62,1.13][k] if pinch else [1.12,1.42,.93][k])
 			if k==0:
 				spread = settings[5]*[-.0,-.91,-.22,.42,1.][d]
@@ -186,8 +187,8 @@ func contact(sk: Skeleton3D, solver, data: Dictionary) -> void:
 		var at := sk.to_local(data.target)
 		if key=="box" and data.has("solid"):
 			at -= normal.normalized()*length*.3
-		reach(sk,solver,at,bar,normal,key,amount)
-	pose(sk,key,amount)
+		reach(sk,solver,at,bar,normal,key,amount,data.get("rim",false))
+	pose(sk,"precision" if data.get("precision",false) else key,amount)
 	if amount>.7 and data.has("target") and key in ["pinch","pen"] and mini(joints[2],joints[5])>=0:
 		# Centrar la pieza entre las falanges distales reales del pulgar y el
 		# índice. La longitud de esos dedos varía mucho entre los dos gemelos.
@@ -199,7 +200,7 @@ func contact(sk: Skeleton3D, solver, data: Dictionary) -> void:
 		solver._grip(sk,side,origin+correction,solver.axis_left*sign_x*.63-solver.axis_up,smoothstep(.7,1.,amount))
 
 
-func reach(sk: Skeleton3D, solver, target: Vector3, bar: Vector3, normal: Vector3, key: String, weight: float) -> void:
+func reach(sk: Skeleton3D, solver, target: Vector3, bar: Vector3, normal: Vector3, key: String, weight: float, rim := false) -> void:
 	if joints.is_empty() or weight<=.001 or not target.is_finite():
 		return
 	var up: Vector3 = solver.axis_up
@@ -256,6 +257,9 @@ func reach(sk: Skeleton3D, solver, target: Vector3, bar: Vector3, normal: Vector
 		across = -across
 	var strength := smoothstep(.05,.49,across.length())
 	across = hint.normalized().lerp(across.normalized(),strength)
+	if rim and not palm_normal.is_zero_approx():
+		# El pulgar queda arriba y las otras falanges rodean la madera desde abajo.
+		across = -sign_x*aim.cross(palm_normal)
 	if across.length_squared()<.001:
 		return
 	across = across.normalized()

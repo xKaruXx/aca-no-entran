@@ -41,6 +41,16 @@ Durante cada oleada, las jugadas exitosas suman puntos al marcador en tiempo rea
 - **Total máximo posible en campaña:** **10 Puntos por personaje** (Máximo: 10 · Constantino: 10 · Tiimo: 10).
 - *(Nota de diseño: las trampas "a los ponchazos" o fallos cómicos en primer intento dan EXP reducida de aprendizaje, pero no rompen el tope de 10 puntos.)*
 
+### Guardado de campaña
+
+**Continuar** abre la preparación del último acto desbloqueado. El selector permite repetir actos anteriores sin perder el avance. En **Nueva partida** hay que confirmar el reemplazo del guardado. El cursor empieza en la opción de conservarlo y se puede cancelar con B o Esc.
+
+El juego guarda en `user://house_progress.cfg` al comenzar la preparación y cada vez que cambia el progreso. Se conservan los actos, la EXP del equipo, el salto aprendido, los atributos y las ramas de cada personaje, el vínculo con Tiimo, la dificultad y el estado de finalización del tutorial. Al retomar se reinician las posiciones, los relojes y la racha de la oleada.
+
+Los puntos disponibles se calculan al cargar a partir de la EXP, los hitos y las compras. Cada victoria en los actos 2 a 5 da un punto por personaje solo la primera vez. Abrir los actos 3 y 5 eleva a Tiimo a Compañero y Mejor amigo, respectivamente. Los guardados antiguos solo contienen el último acto desbloqueado. Se recuperan los hitos y el vínculo que corresponden a ese acto.
+
+**Pruebas en Godot**. Desde la raíz del repositorio, ejecutá `godot --headless --path game --fixed-fps 60 res://scenes/tests/campaign_check.tscn` para comprobar la recarga y los menús. Para recorrer los seis actos, usá el mismo comando con `house_check.tscn` y la variable de entorno `ANE_ROUTE_PLAYERS` en `1` o `2`. Las entradas de los mandos se simulan. La prueba fuerza la aparición de los ladrones, les baja la moral y termina la limpieza para comprobar el paso de un acto al siguiente. El balance de la noche requiere una partida real.
+
 ### Mecánicas de Habilidad para EXP Extra (Sin Farmeo Infinito)
 Para premiar el juego atrevido y la lectura entre hermanos sin permitir abusos ni "farmeo":
 1. **Retrato del Chorro (Máximo — Anti-Spam):** Requiere **2–2,5 segundos** de línea de visión directa mientras entra en **Hiperfoco** (vulnerable por la espalda) y cuenta **1 sola vez por ladrón único**. Revela su ruta, suma **+25% daño moral** en su próxima trampa y llena el **Álbum de Caricaturas**.

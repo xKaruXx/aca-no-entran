@@ -52,6 +52,9 @@ func _ready() -> void:
 		EventBus.restart_act_requested.connect(_on_restart_act_requested)
 
 	is_ready = true
+	# GameState entra primero al árbol. El cuaderno necesita los costos,
+	# niveles y umbrales definitivos antes de restaurar una campaña.
+	GameState.load_campaign()
 
 
 func _process(delta: float) -> void:
@@ -75,11 +78,60 @@ func _init_character_states() -> void:
 				attr_map[str((a as Dictionary).get("id", ""))] = 0
 		_char_data[cid] = {
 			"earned": 0,
-		"jump": false,
+			"jump": false,
 			"spent": 0,
 			"attributes": attr_map,
 			"branches": {"a": 0, "b": 0},
 		}
+
+
+func notebook_data() -> Dictionary:
+	var data := {}
+	for id in CHAR_IDS:
+		var st: Dictionary = _char_data[id]
+		data[id] = {"jump":st.jump,"attributes":st.attributes.duplicate(),"branches":st.branches.duplicate()}
+	return data
+
+
+func restore_notebook(data: Dictionary, xp: int, unlocked: int) -> void:
+	_init_character_states()
+	reset_session_streak()
+	for threshold in exp_point_thresholds:
+		if xp >= threshold:
+			_crossed_thresholds += 1
+	# El saldo se deduce de la EXP y los hitos. Recalcular los gastos evita
+	# volver a entregar puntos o cargar dos especialidades incompatibles.
+	var earned := mini(max_points_per_character,_crossed_thresholds+clampi(unlocked-2,0,4))
+	for id in CHAR_IDS:
+		var state: Dictionary = _char_data[id]
+		state.earned = earned
+		var saved = data.get(id,{})
+		if not saved is Dictionary:
+			continue
+		var jump = saved.get("jump",false)
+		if id != "tiimo" and jump is bool and jump and earned > 0:
+			state.jump = true
+			state.spent += 1
+		var attributes = saved.get("attributes",{})
+		if attributes is Dictionary:
+			for attr in state.attributes:
+				var amount = attributes.get(attr,0)
+				if amount is int:
+					var level := clampi(amount,0,mini(earned-state.spent,max_attribute_level))
+					state.attributes[attr] = level
+					state.spent += level
+		var branches = saved.get("branches",{})
+		if branches is Dictionary:
+			for branch in BRANCH_KEYS:
+				var level = branches.get(branch,0)
+				if not level is int:
+					continue
+				for tier in range(1,mini(level,3)+1):
+					if not can_unlock_branch_tier(id,branch,tier):
+						break
+					state.branches[branch] = tier
+					state.spent += _get_tier_cost(id,branch,tier)
+	EventBus.progression_changed.emit("all")
 
 
 func get_current_multiplier() -> float:
@@ -167,6 +219,7 @@ func learn_jump(char_id: String) -> bool:
 	var state: Dictionary = _char_data[char_id]
 	state.spent += 1
 	state.jump = true
+	GameState.save_campaign()
 	EventBus.progression_changed.emit(char_id)
 	return true
 
@@ -193,7 +246,7 @@ func get_attribute_bonus(char_id: String, attr_id: String) -> float:
 
 
 func can_upgrade_attribute(char_id: String, attr_id: String) -> bool:
-	if not _char_data.has(char_id):
+	if not _char_data.has(char_id) or not _char_data[char_id].attributes.has(attr_id):
 		return false
 	if get_available_points(char_id) < 1:
 		return false
@@ -209,6 +262,7 @@ func upgrade_attribute(char_id: String, attr_id: String) -> bool:
 	var attrs: Dictionary = st["attributes"]
 	attrs[attr_id] = int(attrs.get(attr_id, 0)) + 1
 	st["spent"] = int(st["spent"]) + 1
+	GameState.save_campaign()
 	if EventBus != null:
 		EventBus.progression_changed.emit(char_id)
 	return true
@@ -236,7 +290,7 @@ func has_skill(char_id: String, branch_key: String, min_tier: int) -> bool:
 
 
 func can_unlock_branch_tier(char_id: String, branch_key: String, tier: int) -> bool:
-	if not _char_data.has(char_id) or not (branch_key in BRANCH_KEYS):
+	if not _char_data.has(char_id) or not (branch_key in BRANCH_KEYS) or tier<1 or tier>3:
 		return false
 	var cur_tier: int = get_branch_tier(char_id, branch_key)
 	if cur_tier != tier - 1:
@@ -261,6 +315,7 @@ func unlock_branch_tier(char_id: String, branch_key: String, tier: int) -> bool:
 	var branches: Dictionary = st["branches"]
 	branches[branch_key] = tier
 	st["spent"] = int(st["spent"]) + cost
+	GameState.save_campaign()
 	if EventBus != null:
 		EventBus.progression_changed.emit(char_id)
 	return true

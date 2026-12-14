@@ -81,12 +81,12 @@ func set_held(held: bool, lit: bool) -> void:
 func fit_handle(hand, solver) -> void:
 	var wrist := _skeleton.get_bone_global_pose(_wrist).origin
 	var palm: Basis = hand.frame(_skeleton)
-	var center := _skeleton.to_global(wrist+(palm.y*.86+palm.z*.42)*hand.length)
+	var center := _skeleton.to_global(wrist+(palm.y*.86+palm.z*.99+palm.x*.045)*hand.length)
 	rotation.x = _pitch if _lit else deg_to_rad(-55.0)
 	var axis := global_basis.z
 	var grip := Solid.capsule(center-axis*.0515,center+axis*.0515,.017*axis.length())
 	var bezel := Solid.capsule(center-axis*.088,center-axis*.098,.033*axis.length())
-	var offset: Vector3 = hand.physics.resolve(_skeleton,hand,solver,{"solid":grip,"obstacles":[bezel]},true)
+	var offset: Vector3 = hand.physics.resolve(_skeleton,hand,solver,{"solid":grip,"obstacles":[bezel],"wrap":true},true)
 	global_position = center+offset
 	_solved = true
 

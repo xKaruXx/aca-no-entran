@@ -896,7 +896,8 @@ func _refresh_cards(active_id: String) -> void:
 			(c["stat"] as Label).text = tr("HUD_BOND_LEVEL") % lvl
 			(c["pct"] as Label).text = "" if lvl >= 1 else "%d/%d" % [pts, thr]
 			(c["bar"] as ProgressBar).value = 100.0 if lvl >= 1 else clampf(100.0 * float(pts) / float(thr), 0.0, 100.0)
-			(c["status"] as Label).text = tr("HUD_TIIMO_TRUCE").replace("[V]", "[" + key + "]") if lvl >= 1 else tr("HUD_TIIMO_JEALOUS")
+			const BOND_LABELS := ["HUD_TIIMO_JEALOUS", "HUD_TIIMO_TRUCE", "HUD_TIIMO_COMPANION", "HUD_TIIMO_BEST_FRIEND"]
+			(c["status"] as Label).text = tr(BOND_LABELS[lvl]).replace("[V]", "[" + key + "]")
 			(c["badge"] as Label).text = ""
 			continue
 

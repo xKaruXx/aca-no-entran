@@ -59,6 +59,9 @@ var hands: Dictionary[String,Hand] = {}
 var contacts: Dictionary = {}
 var holding_torch := false
 var hand_light: Node3D
+var body_contacts := preload("res://scripts/characters/body_contacts.gd").new()
+var footing: Dictionary = {}
+var treads: Dictionary = {}
 ## Eje del hueso (hacia su hijo) en espacio local del hueso.
 var _bone_axis: Dictionary = {}
 
@@ -90,6 +93,8 @@ func setup_from_skeleton(skel: Skeleton3D) -> void:
 
 
 func apply_config(delta: float, cfg: Dictionary) -> void:
+	footing = cfg.get("floor",{})
+	treads = cfg.get("treads",{})
 	contacts = cfg.get("contacts",{})
 	holding_torch = cfg.get("holding_torch",false)
 	var a: float = clampf(12.0 * delta, 0.0, 1.0)
@@ -334,7 +339,11 @@ func _process_modification_with_delta(delta: float) -> void:
 		pitch += (.075-.88*tilt)*look_ahead
 	if _bones.has("Head") and (absf(head_yaw) > 0.001 or absf(pitch) > 0.001):
 		_rotate_global(skel, int(_bones["Head"]), Quaternion(U, head_yaw) * Quaternion(L, pitch))
+	if not gait:
+		body_contacts.feet(skel,self,footing,treads)
 	_pose_hands(skel,1. if holding_torch else fl,delta)
+	if not gait or not contacts.is_empty():
+		body_contacts.arms(skel,self,delta)
 
 
 func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
@@ -342,6 +351,7 @@ func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
 	# Inclinar el torso sólo si la mano y el brazo no alcanzan por sí solos.
 	var reach := Vector3.ZERO
 	var total := .0
+	var pinching := ""
 	for arm in contacts:
 		var c: Dictionary = contacts[arm]
 		if c.has("follow_bone") and _bones.has(c.follow_bone):
@@ -355,6 +365,8 @@ func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
 		if not c.has("target") or not hands.has(arm):
 			continue
 		var hand := hands[arm]
+		if c.get("precision",false):
+			pinching = arm
 		var start := sk.get_bone_global_pose(_bones[arm+"UpperArm"]).origin
 		var elbow := sk.get_bone_global_pose(_bones[arm+"LowerArm"]).origin
 		var wrist := sk.get_bone_global_pose(hand.wrist).origin
@@ -371,6 +383,26 @@ func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
 		_rotate_global(sk,_bones.Spine,Quaternion(axis_left,lean)*Quaternion(axis_front,tilt))
 		if _bones.has("Head"):
 			_rotate_global(sk,_bones.Head,Quaternion(axis_left,-lean*.48))
+	if pinching!="" and _bones.has("Spine"):
+		# Dejar el objeto dentro del arco de las dos yemas. El índice solo
+		# llega más lejos que una pinza con oposición del pulgar.
+		var c: Dictionary = contacts[pinching]
+		var start := sk.get_bone_global_pose(_bones[pinching+"UpperArm"]).origin
+		var elbow := sk.get_bone_global_pose(_bones[pinching+"LowerArm"]).origin
+		var wrist := sk.get_bone_global_pose(hands[pinching].wrist).origin
+		var span := start.distance_to(elbow)+elbow.distance_to(wrist)+hands[pinching].length*.92
+		var goal := sk.to_local(c.solid.pose.origin)
+		var hip := sk.get_bone_global_pose(_bones.Spine).origin
+		var from := start-hip
+		var to := goal-hip
+		var angle := from.angle_to(to)
+		var max_angle := acos(clampf((from.length_squared()+to.length_squared()-span*span)/maxf(.0001,2.*to.length()*from.length()),-1.,1.))
+		if angle>max_angle+.001:
+			var turn := Quaternion(from.normalized(),to.normalized())
+			var amount := minf(.5,angle-max_angle)*smoothstep(.18,.88,c.weight)/angle
+			_rotate_global(sk,_bones.Spine,Quaternion.IDENTITY.slerp(turn,amount))
+			if _bones.has("Head"):
+				_rotate_global(sk,_bones.Head,Quaternion.IDENTITY.slerp(turn.inverse(),amount*.6))
 	for side in hands:
 		var hand := hands[side]
 		var right := side=="Right"

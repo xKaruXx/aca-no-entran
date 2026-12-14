@@ -50,6 +50,13 @@ var flashlight_remaining := 0.0
 var _lamp_base_energy := 0.0
 var _unlit_range := 2.1
 var trap_awareness := 1.0
+var _instinct := preload("res://scripts/enemies/thief_instinct.gd").new()
+var _cues := preload("res://scripts/enemies/house_cues.gd").new()
+var _listen_in := 0.
+var _ambient_cd := 0.
+var _following_noise := false
+var _taunter: BaseCharacter
+var _last_seen := Vector3.ZERO
 var house: Node3D
 var loot: Node3D
 var _stealing := 0.0
@@ -79,6 +86,7 @@ var _cone_directions := PackedVector3Array()
 var _cone_query: PhysicsRayQueryParameters3D
 var _cone_refresh: float = 0.0
 var _cone_last_pose: Transform3D
+var _in_view: VisibleOnScreenNotifier3D
 
 var _assigned_entry: InteractiveEntry = null
 var _crossing := false
@@ -220,11 +228,19 @@ func _ready() -> void:
 	_load_stats(cfg)
 	_setup_visuals(cfg)
 	trap_awareness = float(cfg.get("trap_awareness", 1.0))
+	_instinct.configure(enemy_id,model_variant_index)
+	add_child(_cues)
 	_build_vision_cone_mesh()
+	if GameState.act > 1 and DisplayServer.get_name() != "headless":
+		_in_view = VisibleOnScreenNotifier3D.new()
+		# Incluye el alcance de la luz y las dos cámaras de cooperativo.
+		_in_view.aabb = AABB(Vector3(-8.,-2.,-8.), Vector3(16.,6.,16.))
+		add_child(_in_view)
 	_update_moral_label()
 	_update_moral_label_visibility()
 	if EventBus != null:
 		EventBus.decoy_noise_emitted.connect(_on_decoy_noise_emitted)
+		EventBus.trap_triggered.connect(_witness_accident)
 	_last_check_pos = global_position
 	_apply_outside_stealth_mode(state == State.BREACHING)
 	call_deferred("_register_enemy_collision_exceptions")
@@ -272,6 +288,10 @@ func _register_enemy_collision_exceptions() -> void:
 			other.add_collision_exception_with(self)
 
 
+func notice_chance(kind: String, at: Vector3, chance: float) -> float:
+	return _instinct.chance(kind,at,chance,trap_awareness,_enrage_timer>0.)
+
+
 func can_trigger_trap() -> bool:
 	return not _crossing and state not in [State.BREACHING, State.FLEEING] and not (state == State.TRAPPED_BLOCKED and _toy_reaction == "red")
 
@@ -292,6 +312,7 @@ func apply_environmental_moral_damage(amount: float) -> void:
 func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, extra_mult: float = 1.0) -> void:
 	if state == State.FLEEING:
 		return
+	_instinct.remember(trap_id,trap_pos)
 
 	if _has_loot and not (trap_id == "bolitas" and _resists_bolitas_stun):
 		_enter_fleeing()
@@ -388,10 +409,14 @@ func apply_taunt_hit(moral_damage: float, enrage_mult: float, enrage_seconds: fl
 	taunt_window_remaining = 0.0
 	apply_environmental_moral_damage(moral_damage * _taunt_moral_mult)
 	if state != State.FLEEING and taunter != null and not taunter.is_hidden and not taunter.is_captured:
-		_enrage_timer = enrage_seconds
+		_enrage_timer = enrage_seconds*_instinct.temper
 		_enrage_speed_mult = enrage_mult
+		_taunter = taunter
+		_last_seen = taunter.global_position
 		_drop_carried_twin(true, "taunt")
 		if state in [State.TRAPPED_BLOCKED, State.TRAPPED_STUN, State.TRAPPED_SLIP]:
+			# El tiempo de persecución empieza cuando vuelve a ponerse de pie.
+			_enrage_timer += _state_timer
 			return true
 		state = State.CHASE
 		_target_twin = taunter
@@ -434,8 +459,17 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_update_moral_label_visibility()
+	if GameState.is_ready and (GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open or GameState.phase == GameState.PHASE_VICTORY or GameState.phase == GameState.PHASE_DEFEAT):
+		velocity.x = 0.0
+		velocity.z = 0.0
+		move_and_slide()
+		if not GameState.is_notebook_open:
+			_update_thief_skeleton_anim(delta)
+		return
 	_repath -= delta
 	_distraction_cd -= delta
+	_ambient_cd -= delta
+	_instinct.advance(delta,global_position,-visual_root.global_basis.z,current_moral/maxf(1.,max_moral),_enrage_timer>0.)
 
 	if taunt_window_remaining > 0.0:
 		taunt_window_remaining = maxf(0.0, taunt_window_remaining - delta)
@@ -447,6 +481,7 @@ func _physics_process(delta: float) -> void:
 		_enrage_timer = maxf(0.0, _enrage_timer - delta)
 		if _enrage_timer <= 0.0:
 			_enrage_speed_mult = 1.0
+			_taunter = null
 			_update_moral_label()
 
 	if global_position.y < _fall_recovery_y:
@@ -462,14 +497,6 @@ func _physics_process(delta: float) -> void:
 	elif velocity.y < 0.0:
 		velocity.y = 0.0
 
-	if GameState.is_ready and (GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open or GameState.phase == GameState.PHASE_VICTORY or GameState.phase == GameState.PHASE_DEFEAT):
-		velocity.x = 0.0
-		velocity.z = 0.0
-		move_and_slide()
-		if not GameState.is_notebook_open:
-			_update_thief_skeleton_anim(delta)
-		return
-
 	if _crossing:
 		_process_passage(delta)
 		_update_vision_cone()
@@ -481,6 +508,8 @@ func _physics_process(delta: float) -> void:
 		var level := smoothstep(0.0, 4.0, flashlight_remaining)
 		flashlight_spot.light_energy = _lamp_base_energy * level
 	_is_at_entry_breaching = false
+	if state!=State.INVESTIGATE:
+		_following_noise = false
 	match state:
 		State.BREACHING:
 			_process_breaching(delta)
@@ -517,8 +546,9 @@ func _physics_process(delta: float) -> void:
 		var facing := lerp_angle(_grab_facing, visual_root.rotation.y + PI, reach)
 		_carried_twin.follow_carrier(pos, facing, pos.y - global_position.y)
 	_cone_refresh -= delta
-	_update_vision_cone()
-	_update_thief_skeleton_anim(delta)
+	var detailed := _needs_detail()
+	_update_vision_cone(detailed)
+	_update_thief_skeleton_anim(delta, detailed)
 
 
 func _process_breaching(delta: float) -> void:
@@ -615,6 +645,18 @@ func _process_patrol_or_enter(delta: float) -> void:
 	_scan_for_twins(delta)
 	if state == State.CHASE:
 		return
+
+	_listen_in -= delta
+	if _listen_in<=0. and _ambient_cd<=0. and GameState.phase==GameState.PHASE_SIEGE and not _packing() and not _has_loot:
+		_listen_in = .2
+		for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+			if twin.is_hidden or twin.is_captured or twin.is_being_carried or twin.is_sneaking or not twin.is_on_floor():
+				continue
+			var speed := twin.get_real_velocity().length()
+			if speed>2.3:
+				hear_ambient(twin.global_position,minf(3.9,speed*.83))
+				if state==State.INVESTIGATE:
+					return
 
 	if house:
 		_seek_loot(delta)
@@ -734,7 +776,9 @@ func _process_chase(delta: float) -> void:
 		return
 
 	var eff_speed: float = _chase_speed * (_enrage_speed_mult if _enrage_timer > 0.0 else 1.0)
-	_steer_toward(_resolve_nav_waypoint(_target_twin.global_position), eff_speed, delta)
+	# Tras perder el contacto, buscar la última posición observada. Esto
+	# permite doblar una esquina a oscuras sin regalar el nuevo escondite.
+	_steer_toward(_resolve_nav_waypoint(_last_seen), eff_speed, delta)
 
 
 func _begin_grab_twin(twin: BaseCharacter) -> void:
@@ -811,6 +855,7 @@ func _succeed_escape_qte() -> void:
 			EventBus.onomatopoeia_requested.emit("ONOM_ESCAPED", freed_twin.global_position + Vector3(0.0, 1.7, 0.0), Color("#22c55e"))
 
 	_enrage_timer = _escape_enrage_seconds
+	_taunter = null
 	_enrage_speed_mult = _escape_enrage_speed_mult
 	_update_moral_label()
 	_target_twin = freed_twin
@@ -923,7 +968,7 @@ func _drop_carried_twin(freed: bool, reason: String) -> void:
 func _try_bribe_tiimo() -> void:
 	if not _can_bribe_tiimo or _fiambre_cd > 0.0 or _packing() or _has_loot or not _holds_torch():
 		return
-	if GameState != null and GameState.tiimo_bond_level >= 2:
+	if GameState != null and GameState.tiimo_bond_level >= 3:
 		return
 	for node: Node in get_tree().get_nodes_in_group("tiimo"):
 		if not (node is Node3D):
@@ -981,6 +1026,11 @@ func _process_trapped(delta: float) -> void:
 		_avoid_timer = 0.0
 		state = State.PATROL
 		_target_twin = null
+		if _enrage_timer>0. and is_instance_valid(_taunter) and not _taunter.is_captured and not _taunter.is_hidden and not _taunter.is_being_carried:
+			_target_twin = _taunter
+			state = State.CHASE
+			_lose_sight_timer = _lose_sight_seconds
+			_set_cone_color(_cone_color_chase)
 
 
 func _process_fleeing(delta: float) -> void:
@@ -1072,17 +1122,56 @@ func consume_ambush(placer: String) -> bool:
 	return owner != placer and GameState.twin_exp.has(owner) and GameState.twin_exp.has(placer)
 
 
+func _witness_accident(kind: String, _damage: float, _effect: String, at: Vector3) -> void:
+	if state not in [State.PATROL,State.ENTERING,State.INVESTIGATE,State.CHASE] or _crossing:
+		return
+	var offset := at-global_position
+	if offset.length()>sight_distance() or -visual_root.global_basis.z.dot(offset.normalized())<cos(_vision_half_angle_rad):
+		return
+	var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP,at+Vector3.UP*.4,1,[get_rid()])
+	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+		return
+	_instinct.remember(kind,at,true)
+	_instinct.startle(-visual_root.global_basis.x.dot(offset))
+
+
+func hear_ambient(at: Vector3, radius: float) -> void:
+	# Un crujido no interrumpe una captura, un robo ni un señuelo deliberado.
+	if state not in [State.PATROL,State.ENTERING] or _crossing or _packing() or _has_loot:
+		return
+	if GameState.phase!=GameState.PHASE_SIEGE or GameState.is_notebook_open or _ambient_cd>0.:
+		return
+	var distance := at.distance_to(global_position)
+	var reach := radius*_instinct.hearing
+	if distance>reach or distance<.18:
+		return
+	var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP,at+Vector3.UP*.55,1,[get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	# La cápsula del gemelo que produjo el paso también está en la capa 1.
+	if not hit.is_empty() and not hit.collider is BaseCharacter and distance>reach*.4:
+		return
+	_ambient_cd = 4.5
+	_following_noise = true
+	_instinct.startle(-visual_root.global_basis.x.dot(at-global_position))
+	_lured_by = ""
+	_investigate_target = Vector3(at.x,0.,at.z)
+	_investigate_wait = 1.25
+	_state_stuck_timer = 0.
+	state = State.INVESTIGATE
+
+
 func _on_decoy_noise_emitted(world_pos: Vector3, radius: float, lure_owner := "") -> void:
-	if house and (_distraction_cd > 0 or state == State.INVESTIGATE):
+	if house and (_distraction_cd > 0 or (state == State.INVESTIGATE and not _following_noise)):
 		return
 	if state != State.PATROL and state != State.ENTERING and state != State.INVESTIGATE:
 		return
 	var dist: float = Vector2(world_pos.x - global_position.x, world_pos.z - global_position.z).length()
 	if dist <= radius:
 		_lured_by = lure_owner
+		_following_noise = false
 		_distraction_cd = 9.0
 		_investigate_target = Vector3(world_pos.x, 0.0, world_pos.z)
-		_investigate_wait = 2.5
+		_investigate_wait = 2.5*_instinct.temper
 		state = State.INVESTIGATE
 
 
@@ -1143,11 +1232,15 @@ func _scan_for_twins(_delta: float) -> bool:
 		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, 1, [get_rid()])
 		var hit: Dictionary = space_state.intersect_ray(query)
 		if hit.is_empty() or hit.get("collider") == twin:
+			if twin==_taunter and _enrage_timer>0.:
+				best_twin = twin
+				break
 			if dist < best_dist:
 				best_dist = dist
 				best_twin = twin
 
 	if best_twin != null:
+		_last_seen = best_twin.global_position
 		_target_twin = best_twin
 		state = State.CHASE
 		_lose_sight_timer = _lose_sight_seconds
@@ -1229,6 +1322,8 @@ func _face_yaw(yaw: float, delta: float) -> void:
 
 
 func _steer_toward(target_pos: Vector3, speed: float, delta: float, allow_avoid: bool = true, facing := Vector3.ZERO) -> void:
+	if state in [State.PATROL,State.INVESTIGATE] and not _has_loot:
+		speed *= _instinct.walk_factor()
 	var desired: Vector3 = Vector3(target_pos.x - global_position.x, 0.0, target_pos.z - global_position.z)
 	var dist_to_target: float = desired.length()
 	if dist_to_target < 0.03:
@@ -1492,7 +1587,7 @@ func _pose_bone_chain(key: String, parent_world_q: Quaternion, add_world_q: Quat
 	return (add_world_q * parent_world_q).normalized()
 
 
-func _update_thief_skeleton_anim(delta: float) -> void:
+func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 	if _lifted_prop and not _packing():
 		Motion.restore_loot(self)
 	var fl_on := torch_lit()
@@ -1502,6 +1597,8 @@ func _update_thief_skeleton_anim(delta: float) -> void:
 		_face.update(delta,3 if _toy_reaction != "red" else 2)
 	elif _enrage_timer > 0. or state in [State.CHASE,State.GRABBING_TWIN] or _is_at_entry_breaching:
 		_face.update(delta,2)
+	elif _instinct.fear>.1 or absf(_instinct.glance)>.1:
+		_face.update(delta,0,maxf(_instinct.fear,absf(_instinct.glance)*.68))
 	else:
 		_face.update(delta,-1)
 	if _hand_flashlight != null:
@@ -1512,6 +1609,9 @@ func _update_thief_skeleton_anim(delta: float) -> void:
 		return
 
 	if _retarget_animator != null and _retarget_animator.is_valid:
+		# Sólo se omite el modificador de la pose de marcha. La animación base,
+		# la fase de los pasos y cualquier interacción siguen avanzando.
+		_retarget_animator.overlay.active = detailed or not _holds_torch() or _has_loot or is_instance_valid(_slice)
 		var actual := get_real_velocity()
 		var hs := minf(Vector2(actual.x, actual.z).length(),_flee_speed * 1.3)
 		var slip := 0.0
@@ -1520,6 +1620,8 @@ func _update_thief_skeleton_anim(delta: float) -> void:
 		var gait := _retarget_animator.overlay.gait
 		if gait:
 			gait.brace = move_toward(gait.brace,1. if _is_at_entry_breaching else 0.,delta*9.)
+			if not working and not _crossing and state in [State.PATROL,State.ENTERING,State.BREACHING,State.CHASE,State.INVESTIGATE,State.FLEEING,State.CARRYING_TWIN]:
+				_cues.step(self,gait.phase,hs,gait.weight,enemy_id in ["chorro_fuerte","chorro_jefe"],enemy_id=="chorro_acrobata")
 		_gesture_time += delta
 		_step_phase += delta * hs * 4.9
 		_work_phase = _work_phase + delta * (8.0 if packing else 10.0) if working else 0.0
@@ -1584,12 +1686,14 @@ func _update_thief_skeleton_anim(delta: float) -> void:
 			Motion.entry(self,overlay_cfg)
 		elif reacting or state == State.TRAPPED_SLIP:
 			Motion.react(self,overlay_cfg)
+			_instinct.react(overlay_cfg,_toy_reaction,_hop_elapsed,overlay_cfg.reaction_weight)
 		elif is_instance_valid(_carried_twin):
 			Motion.carry(self,overlay_cfg)
 		elif packing:
 			Motion.pack(self,overlay_cfg)
 		elif patrolling:
 			Motion.patrol(self,overlay_cfg,hs)
+			_instinct.observe(overlay_cfg,_gesture_time)
 		elif state == State.CHASE:
 			overlay_cfg.spine_lean_add = .17 if _enrage_timer>0. else .085
 			overlay_cfg.head_pitch_add = .04
@@ -1786,10 +1890,22 @@ func _build_vision_cone_mesh() -> void:
 		_cone_directions.append(Vector3(sin(angle), 0.0, -cos(angle)))
 
 
-func _update_vision_cone() -> void:
+func _needs_detail() -> bool:
+	if not _in_view or GameState.phase != GameState.PHASE_SIEGE or _in_view.is_on_screen():
+		return true
+	# El aviso de visibilidad puede llegar un cuadro después de usar las escaleras.
+	# Conservá el detalle junto a ambos gemelos, aun al unir o separar las cámaras.
+	var twins := get_tree().get_nodes_in_group("twins")
+	for twin: Node3D in twins:
+		if global_position.distance_squared_to(twin.global_position) < 32. * 32.:
+			return true
+	return twins.is_empty()
+
+
+func _update_vision_cone(detailed := true) -> void:
 	if _cone_query == null:
 		return
-	vision_cone_mesh.visible = torch_lit() and state != State.BREACHING
+	vision_cone_mesh.visible = detailed and torch_lit() and state != State.BREACHING
 	if not vision_cone_mesh.visible:
 		_cone_refresh = 0.0
 		return

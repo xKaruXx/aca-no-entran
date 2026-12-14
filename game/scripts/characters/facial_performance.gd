@@ -16,7 +16,20 @@ const PROFILE := {
 }
 const NAMES := ["Susto","Burla","Enojo","Impacto","Parpadeo"]
 const DIALOGUE := ["Habla","Parpadeo"]
-const TWINS_DIALOGUE := ["Habla","Parpadeo","Susto","Burla","Enojo"]
+const TWINS_DIALOGUE := ["Habla","Parpadeo","Susto","Burla","Enojo","Sonrisa"]
+# Elevación de cejas, apertura de párpados, lado dominante y velocidad de reacción.
+# La boca, los ojos y las cejas están pintados sobre una sola malla.
+const ACTING := {
+	"maximo": Vector4(1.14,1.05,-.31,15.),
+	"constantino": Vector4(.93,.92,1.,22.),
+	"ladron_novato_1": Vector4(1.,1.18,-.37,18.),
+	"ladron_novato_2": Vector4(1.1,.86,.82,20.),
+	"ladron_fuerte_1": Vector4(.64,.55,-.22,11.),
+	"ladron_salame_1": Vector4(.91,1.19,-1.,14.),
+	"ladron_acrobata": Vector4(.74,.83,.68,24.),
+	"ladron_cerebro": Vector4(.66,.72,-.49,16.),
+	"ladron_jefe": Vector4(.65,.57,-.47,12.),
+}
 static var cache := {}
 var skin: MeshInstance3D
 var lips: Node3D
@@ -25,12 +38,14 @@ var teeth: MeshInstance3D
 var blink_time := 0.
 var clock := 0.
 var id: String
+var style := Vector4(1.,1.,0.,16.)
 var weights := [0.,0.,0.,0.,0.]
 
 
 func bind(sk: Skeleton3D, model: Node3D, key: String, dialogue := false) -> void:
 	preload("res://scripts/characters/wardrobe.gd").bind(sk, model, key)
 	id = key
+	style = ACTING.get(id,style)
 	if not PROFILE.has(id):
 		return
 	var head := sk.find_bone("Head")
@@ -133,6 +148,9 @@ func _make_shapes(base: ArrayMesh, bind_pose: Transform3D, p: Array, names: Arra
 				var brow := exp(-pow((dist-.94)/.83,2.)-pow((y-p[3])/(half*.41),2.))
 				var jaw := exp(-pow(x/(p[5]*1.44),2.)-pow(my/.029,2.))
 				var end := smoothstep(.08,1.2,dist)
+				var corner := smoothstep(.08,1.,absf(x)/p[5])
+				var bias := clampf(x/half,-1.,1.)*style.z
+				var cheek := exp(-pow((dist-1.2)/.68,2.)-pow((my-.018)/.022,2.))
 				var delta := Vector3.ZERO
 				match expression:
 					"Habla":
@@ -140,18 +158,33 @@ func _make_shapes(base: ArrayMesh, bind_pose: Transform3D, p: Array, names: Arra
 						delta = Vector3(-.07*x,-.007,.0007)*jaw*(1.-smoothstep(-.006,.004,my))
 						delta.y += .002*brow
 					"Susto":
-						delta.y = .014*brow+ey*.47*eye-.014*jaw
-						delta.x = -.16*x*jaw
-					"Burla":
-						delta.y = brow*(.014 if x<0 else -.009)-ey*.42*eye+(.013*end-.007)*jaw
-						delta.x = x*.24*jaw
+						delta.y = style.x*(.01-.003*end+.002*bias)*brow+ey*.24*style.y*eye
+						delta.y -= (.009+.003*corner)*jaw
+						delta.x = -.13*x*jaw
+					"Burla","Sonrisa":
+						# Sonrisa suave para la familia y media sonrisa desafiante al provocar.
+						var tease: bool = expression=="Burla"
+						delta.y = brow*(.002-.009*bias if tease else .0015)
+						delta.y -= ey*(.24+.16*bias if tease else .16)*eye
+						delta.y += (.011*corner-.002+.005*bias)*jaw+.004*cheek
+						delta.x = x*(.17 if tease else .12)*jaw
+						delta.z = .002*cheek
 					"Enojo":
-						delta.y = brow*lerpf(-.016,.009,end)-ey*.32*eye+(.003-.02*end)*jaw
+						delta.y = brow*style.x*lerpf(-.012,.004,end)-ey*.23*eye
+						delta.y += (.002-.012*corner)*jaw
+						delta.x = -.05*x*brow
 					"Impacto":
-						delta.y = -.009*brow-ey*.69*eye-.014*jaw
-						delta.x = .007*jaw
+						delta.y = -.004*brow-ey*(.72-.15*bias)*eye-(.006+.003*bias)*jaw
+						delta.x = .004*style.z*jaw
 					"Parpadeo":
-						delta.y = -ey*.94*eye
+						if id in ["maximo","constantino"]:
+							# El párpado cubre el iris completo. Un gaussiano deja la
+							# esclerótica a la vista cuando se cierran los ojos al reír.
+							var span := .017 if id=="maximo" else .022
+							var lid := (1.-smoothstep(.55,.89,absf(dist-1.)))*(1.-smoothstep(span,.039,absf(ey)))
+							delta.y = -ey*.94*lid
+						else:
+							delta.y = -ey*.96*eye
 						if id == "papa":
 							delta.y *= 1.-smoothstep(.007,.012,absf(ey))
 				vertices[i] += inv * (delta*mask)
@@ -174,14 +207,15 @@ func _blink(dt: float) -> float:
 	return sin(-blink_time/.16*PI) if blink_time < 0. else 0.
 
 
-func speak(dt: float, strength: float, mood := Vector3.ZERO) -> void:
+func speak(dt: float, strength: float, mood := Vector3.ZERO, smile := 0., squint := 0.) -> void:
 	if not skin:
 		return
 	skin.set_blend_shape_value(0,strength)
-	skin.set_blend_shape_value(1,_blink(dt))
+	skin.set_blend_shape_value(1,maxf(_blink(dt),squint)*(1.-.09*smile-.1*mood.y))
 	if skin.get_blend_shape_count() == TWINS_DIALOGUE.size():
 		for i in 3:
 			skin.set_blend_shape_value(i+2,mood[i])
+		skin.set_blend_shape_value(5,smile)
 
 
 func update(dt: float, pose: int, strength:=1.) -> void:
@@ -192,23 +226,22 @@ func update(dt: float, pose: int, strength:=1.) -> void:
 		blink = 0.
 	for i in NAMES.size():
 		var value := blink if i==4 else (strength if i==pose else 0.)
-		weights[i] = lerpf(weights[i],value,1.-exp(-dt*(32. if i==4 else 16.)))
+		weights[i] = lerpf(weights[i],value,1.-exp(-dt*(32. if i==4 else style.w)))
 		skin.set_blend_shape_value(i,weights[i])
 	if not lips:
 		return
 	var scared: float = weights[0]
 	var tease: float = weights[1]
-	var angry: float = weights[2]
-	var hit: float = weights[3]
-	var open := scared+tease+angry+hit
-	lips.visible = open > .09
+	# Al enojarse o recibir un golpe, los labios se aprietan sobre la textura.
+	var open := scared+tease
+	lips.visible = open>.09
 	if not lips.visible:
 		return
-	lips.position.y = -.008*scared-.003*tease-.005*angry-.009*hit
-	lips.position.x = hit*.004
-	lips.rotation.z = -.055*tease+.09*hit
-	lips.scale = Vector3((scared*.6+tease*.88+angry*.84+hit*.66)*PROFILE[id][5],
-		.017*scared+(.014+.003*sin(clock*22.))*tease+.008*angry+.014*hit,.022*open)
-	teeth.visible = tease+angry > .3
-	tongue.visible = tease+scared+hit > .29
-	tongue.position.y = -.57-.36*tease
+	lips.position.y = -.007*scared-.002*tease
+	lips.position.x = style.z*.002*tease
+	lips.rotation.z = style.z*.14*tease
+	var height := (.009+.004*style.y)*scared+(.011+.002*sin(clock*22.))*tease
+	lips.scale = Vector3((scared*.52+tease*.81)*PROFILE[id][5],height,.017*open)
+	teeth.visible = tease > .3
+	tongue.visible = tease > .26 or (scared > .33 and id!="ladron_fuerte_1")
+	tongue.position.y = -.51-(.62+.14*sin(clock*17.))*tease

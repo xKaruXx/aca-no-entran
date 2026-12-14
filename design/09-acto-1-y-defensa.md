@@ -123,11 +123,32 @@ Cada tarjeta muestra el porcentaje de miedo. A 3,2 m o menos con contacto visual
 - Las bolitas y los bloques que se liberan son cuerpos rígidos temporales. Chocan entre sí y con la capa del escenario. El rebote no duplica daño. Los bloques restantes se reservan para la carga siguiente.
 - El charco combina una onda en el punto de contacto y gotas balísticas. La alfombra usa 33 puntos acoplados con amortiguación. La última pisada libera la tensión.
 
+## Mover el baúl y hacer ruido
+
+Hay cuatro baúles con tirador de latón, repartidos entre el garaje, el depósito y el altillo. Acercate por el lado del tirador con las manos libres. En cooperativo, uno pulsa el botón de interacción y el otro confirma junto al baúl dentro de los cuatro segundos. En solitario, si el compañero está en modo «Seguir», se acerca al tirador cuando lo llamás. En modo «Esperar» hace falta reunirlos antes.
+
+Los chicos sueltan las linternas durante el esfuerzo. Si los separan, el mueble queda donde lo soltaron y se actualiza el paso disponible. El primer desplazamiento completo de cada baúl da bolitas a Máximo y detergente a Constantino si tienen lugar en los bolsillos. Devolverlo y repetir el recorrido no duplica las provisiones.
+
+El arrastre puede atraer a un ladrón. Correr rozando las llaves, la vajilla o la pava también delata la posición. En sigilo los adornos no hacen sonar la alerta. Los intrusos recuerdan hasta cuatro lugares donde sufrieron o vieron activarse una trampa. Cada perfil tiene su propio oído y tarda un tiempo distinto en olvidar.
+
+Una bolita o un bloque en movimiento puede activar una alarma o la harina si va hacia ella y hay paso libre. Cada pieza activa como máximo una trampa adicional. Tiimo puede avisar en qué ambiente oyó al ladrón y, al mejorar su vínculo, vigilar el último acceso y evitar delatar un escondite con su ladrido automático.
+
 ## Verificación del plano
 
 La fuente es [house_plan.json](../game/config/house_plan.json). Cada rectángulo se ubica por su esquina de menor X y Z. La línea de calle corresponde a Z = −6. La escalera atraviesa los cuatro niveles en X = −1, Z = 8. El generador comprueba las paredes comunes, los ingresos, los solapamientos, las conexiones verticales y el recorrido desde el living sin depender del conducto. Ejecutar `node design/plano-casa.cjs` vuelve a validar y generar el HTML sin dependencias externas.
 
 ## Prueba automatizada
+
+Para recorrer los seis actos con un jugador, definí `ANE_ROUTE_PLAYERS=1` antes de iniciar `house_check.tscn`. Usá `2` para ambos mandos simulados. La secuencia fuerza la aparición y retirada de los ladrones y el fin de la limpieza. Sirve para detectar bloqueos y verificar el progreso guardado. Para calibrar la dificultad hace falta jugar los asedios completos.
+
+Estas escenas se ejecutan con `godot --headless --fixed-fps 60 --path game res://scenes/tests/team_check.tscn`, cambiando el nombre del archivo según el caso.
+
+| Escena | Qué comprueba |
+| --- | --- |
+| `team_check.tscn` | Invitación, orientación y contacto de las cuatro manos, interrupción, cambio de ruta, recompensa única, impacto y epílogo. |
+| `ambience_check.tscn` | Apoyo de ambos gemelos en la escalera, recuperación del sofá y las llaves, y ayuda automática en los cuatro baúles. |
+| `instinct_check.tscn` | Memoria individual, ruidos, avisos de Tiimo y recuperación de la animación al cambiar de cámara. |
+| `campaign_check.tscn` | Progreso, compras, migración de partidas, errores de lectura y confirmación de partida nueva. |
 
 Para probar de punta a punta los dos mandos simulados ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/pads_check.tscn`. La prueba recorre el menú, el cómic y los 19 pasos hasta la entrada del primer ladrón. Comprueba los dibujos de P1 y P2 y usa los controles del juego para caminar y actuar. Al definir `ANE_SWAP=1` se invierten los roles compartidos. Con `ANE_CHECK_SHOP=1` se prueba por separado la compra de mejoras, el foco tras gastar puntos y el teclado. Para guardar una captura de cada paso, ejecutá sin `--headless` y definí `ANE_PAD_SHOTS` con la ruta de una carpeta existente.
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://efd457rk4bgj"
-path="res://.godot/imported/barrio_minivan_tripo_image_0abcae9a-1a44-4e21-8d4a-ad7e630607c3_0_0.jpg-1bc1aa9ababa828264c242125eddcefe.ctex"
+path.s3tc="res://.godot/imported/barrio_minivan_tripo_image_0abcae9a-1a44-4e21-8d4a-ad7e630607c3_0_0.jpg-1bc1aa9ababa828264c242125eddcefe.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "92c9755c893659ea99f7a56b0d40d59f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/barrio_minivan_tripo_image_0abcae9a-1a44-4e21-8d4a-ad7e630607c3_0_0.jpg"
-dest_files=["res://.godot/imported/barrio_minivan_tripo_image_0abcae9a-1a44-4e21-8d4a-ad7e630607c3_0_0.jpg-1bc1aa9ababa828264c242125eddcefe.ctex"]
+dest_files=["res://.godot/imported/barrio_minivan_tripo_image_0abcae9a-1a44-4e21-8d4a-ad7e630607c3_0_0.jpg-1bc1aa9ababa828264c242125eddcefe.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

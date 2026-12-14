@@ -18,10 +18,14 @@ var outlines := {}
 var solids: Array[Rect2] = []
 var plan: Dictionary
 var _labels: Array[Label3D] = []
+var _show_names: Variant = null
+var response := preload("res://scripts/world/home_response.gd").new()
 
 
 func build(level: Node, act: int) -> void:
 	art = level
+	add_child(response)
+	response.collect.call_deferred(art,self)
 	details.setup(self)
 	plan = GameState.plan
 	for id in ["WallSouthCutaway", "WallEastCutaway"]:
@@ -136,6 +140,9 @@ func _label(root: Node3D, at: Vector3, caption: String, fixed := false) -> void:
 func _process(delta: float) -> void:
 	details.animate(delta)
 	var show_names := GameState.phase == GameState.PHASE_PREP
+	if _show_names == show_names:
+		return
+	_show_names = show_names
 	for sign in _labels:
 		sign.visible = show_names
 
@@ -461,6 +468,7 @@ func _furnish(root: Node3D, id: String, w: float, d: float) -> void:
 			HOME_ART.spawn(root,"Espejo",Vector3(w-1,0,.65))
 			_solid(root,Vector3(w-1,.45,.65),Vector3(.86,.9,.68))
 		"garage":
+			_team_chest(root,Vector3(5.45,0,4.95))
 			var car := _group(root,"Familiar",Vector3(1.83,0,3.8))
 			_solid(car,Vector3(0,.58,0),Vector3(2.15,1.16,4.5))
 			preload("res://scripts/world/neighborhood_car.gd").park(car,Vector3.ZERO,0.,false,Color("#b8793d"))
@@ -474,8 +482,41 @@ func _furnish(root: Node3D, id: String, w: float, d: float) -> void:
 		"deposito","altillo","baules":
 			for i in 3:
 				var p := Vector3(.86+i*.9,0,d-1.4)
+				if i==1:
+					_team_chest(root,p)
+					continue
 				HOME_ART.spawn(root,"Valija" if i == 2 else "Baul",p).rotation.y = .085*sin(i*2.7)
 				_solid(root,p+Vector3.UP*.4,Vector3(.85,.8,1))
+
+
+func _team_chest(root: Node3D, p: Vector3) -> void:
+	var body := _solid(root,p+Vector3.UP*.425,Vector3(.8,.85,.91))
+	HOME_ART.spawn(body,"Baul",Vector3.DOWN*.425)
+	var item := preload("res://scripts/world/team_chest.gd").new()
+	item.slot = solids.size()-1
+	item.house = self
+	item.position.y = -.425
+	body.add_child(item)
+
+
+func move_obstacle(slot: int, pos: Vector3) -> void:
+	var old := solids[slot]
+	solids[slot] = Rect2(Vector2(pos.x,pos.z)-old.size*.5,old.size)
+	var region := old.merge(solids[slot]).grow(.4)
+	var f := floor_number(pos)
+	var grid: AStarGrid2D = grids[f]
+	# Sólo vuelven a evaluarse las celdas del trayecto del baúl.
+	for x in range(floori((region.position.x-f*STRIDE)*2),ceili((region.end.x-f*STRIDE)*2)+1):
+		for z in range(floori(region.position.y*2),ceili(region.end.y*2)+1):
+			if not grid.is_in_bounds(x,z):
+				continue
+			var p := Vector2(f*STRIDE+x*.5,z*.5)
+			var blocked := room_at(Vector3(p.x,0,p.y)).is_empty()
+			for rect in solids:
+				if rect.grow(.39).has_point(p):
+					blocked = true
+					break
+			grid.set_point_solid(Vector2i(x,z),blocked)
 
 
 func floor_number(p: Vector3) -> int:

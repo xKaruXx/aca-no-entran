@@ -61,6 +61,37 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 	actor.global_position = foot+Vector3(0,direction*RISE*level,.39+RUN*(step-.5))
 	if t < .105:
 		actor.global_position = foot+Vector3.BACK*lerpf(0. if in_origin else -.55,.26,t/.105)
+	# El origen de la malla está a 13 cm del centro de la primera huella.
+	# Una suela queda plantada mientras la otra pasa sobre la contrahuella.
+	var k := floori(step)
+	var f := step-k
+	var force := smoothstep(.07,.16,t)
+	var gait := {"weight":force,"step":step}
+	var tread := Vector3(0,direction*RISE,RUN)
+	var base := foot+Vector3(0,.012,.26)
+	for side in ["Left","Right"]:
+		var planted: bool = (side=="Left")==bool(k%2)
+		var pad := base+tread*k
+		if not planted:
+			var takeoff := base+tread*maxi(0,k-1)
+			var landing := base+tread*mini(7,k+1)
+			pad = takeoff.lerp(landing,smoothstep(.08,.92,f))
+			var peak := maxf(takeoff.y,landing.y)+.068
+			pad.y = lerpf(takeoff.y,peak,smoothstep(0.,.42,f))
+			pad.y = lerpf(pad.y,landing.y,smoothstep(.58,1.,f))
+		gait[side] = pad+actor.visual_root.global_basis.x*(.102 if side=="Right" else -.102)
+	trip.gait = gait
+
+
+func foot_targets(actor: BaseCharacter) -> Dictionary:
+	return _trips.get(actor,{}).get("gait",{})
+
+
+func _release_trip(actor: BaseCharacter) -> void:
+	# El modificador usa la misma referencia hasta el final del cuadro.
+	# No dejar un pie apuntando a la planta que acaba de abandonar.
+	foot_targets(actor).clear()
+	_trips.erase(actor)
 
 
 func cancel_use(actor: BaseCharacter) -> void:
@@ -68,7 +99,7 @@ func cancel_use(actor: BaseCharacter) -> void:
 		var trip: Dictionary = _trips[actor]
 		actor.global_position = trip.end if trip.crossed else trip.start
 		actor.velocity = Vector3.ZERO
-		_trips.erase(actor)
+		_release_trip(actor)
 	if lid:
 		_close = create_tween()
 		_close.tween_property(lid,"rotation:x",0.,.32).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
@@ -102,7 +133,7 @@ func interact(actor: BaseCharacter) -> bool:
 	var trip: Dictionary = _trips.get(actor,{})
 	var start: Vector3 = trip.get("start",actor.global_position)
 	var arrival: Vector3 = trip.get("end",destination)
-	_trips.erase(actor)
+	_release_trip(actor)
 	actor.global_position = arrival
 	actor.velocity = Vector3.ZERO
 	if InputRouter.coop_mode == InputRouter.MODE_1P and InputRouter.partner_mode == InputRouter.PARTNER_FOLLOW:

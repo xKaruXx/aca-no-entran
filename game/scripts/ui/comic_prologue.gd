@@ -27,6 +27,10 @@ var pad := false
 var _street: Node
 var stage: Stage
 var shade := GradientTexture2D.new()
+var ending := false
+var hours := HOURS
+var durations := SECONDS
+var speakers := CAST
 
 
 func _ready() -> void:
@@ -42,33 +46,44 @@ func _ready() -> void:
 	shade.gradient.offsets = PackedFloat32Array([0.,.42,1.])
 	pad = InputRouter.uses_pad(InputRouter.hint_player())
 	_street = get_parent().get_parent().find_child("Neighborhood",true,false)
+	if ending:
+		hours = ["00:00","00:01","00:02"]
+		durations = [4.2,5.8,6.8]
+		speakers = [[],["PRO_MOM","PRO_DAD"],["CHAR_MAXIMO","CHAR_CONSTANTINO"]]
 	_show_panel()
 
 
 func _show_panel() -> void:
 	if stage:
 		stage.queue_free()
-	stage = Family.new() if panel==0 else Story.new()
+	if ending:
+		stage = preload("res://scripts/ui/family_reunion.gd").new()
+	else:
+		stage = Family.new() if panel==0 else Story.new()
 	stage.panel = panel
 	add_child(stage)
-	if panel > 0 and is_instance_valid(_street):
+	if ending and is_instance_valid(_street):
+		_street.comic_sound(1 if panel==0 else -1)
+	elif panel > 0 and is_instance_valid(_street):
 		_street.comic_sound(-1 if panel in [1,2] else panel)
 
 
 func _process(delta: float) -> void:
-	if panel==1 and elapsed<Story.Passenger.DEPART and elapsed+delta>=Story.Passenger.DEPART and is_instance_valid(_street):
+	if not ending and panel==1 and elapsed<Story.Passenger.DEPART and elapsed+delta>=Story.Passenger.DEPART and is_instance_valid(_street):
 		_street.comic_sound(panel)
-	if panel==2 and elapsed<Story.Room.CUT and elapsed+delta>=Story.Room.CUT and is_instance_valid(_street):
+	if not ending and panel==2 and elapsed<Story.Room.CUT and elapsed+delta>=Story.Room.CUT and is_instance_valid(_street):
 		_street.comic_sound(panel)
 	elapsed += delta
-	if elapsed >= SECONDS[panel]:
+	if elapsed >= durations[panel]:
 		_advance()
+		if closed:
+			return
 	stage.present(elapsed)
 	queue_redraw()
 
 
 func _advance() -> void:
-	if panel == HOURS.size()-1:
+	if panel == hours.size()-1:
 		_finish()
 		return
 	elapsed = 0
@@ -80,6 +95,8 @@ func _finish() -> void:
 	if closed:
 		return
 	closed = true
+	if ending and is_instance_valid(_street):
+		_street.comic_sound(-1)
 	set_process(false)
 	# Dejar que el botón de avanzar se suelte antes de habilitar las interacciones.
 	await get_tree().physics_frame
@@ -135,10 +152,14 @@ func _speech(index: int) -> void:
 	var cue: float = Family.DAD_CUE if panel==0 else Story.ANSWER[panel]
 	var first := .74 if panel==2 else .12
 	var start := Story.Passenger.DEPART if panel==1 else 0.
+	if ending:
+		cue = 2.72 if panel==1 else 3.26
+		first = .18
+		start = 0.
 	var t := clampf((elapsed-start-(first if index == 0 else cue))/.24,0,1)
 	if t <= 0:
 		return
-	var who: String = CAST[panel][index]
+	var who: String = speakers[panel][index]
 	var y := 137.0 + index * 265.0 + 36.0 * pow(1.0-t,3)
 	var color: Color = COLORS.get(who,GOLD)
 	_box(Rect2(842,y,393,202),PAPER,37)
@@ -150,6 +171,8 @@ func _speech(index: int) -> void:
 	_box(Rect2(867,y-24,width,46),color,10,3)
 	_text(Vector2(887,y+6),speaker,21,INK)
 	var line := tr("PRO_LINE_%02d" % (panel*2+index))
+	if ending:
+		line = tr(stage.line_key(index))
 	var px := 31 if panel == 5 and index == 1 else 26
 	while font.get_multiline_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,336,px).y > 142 and px > 16:
 		px -= 1
@@ -167,13 +190,15 @@ func _draw() -> void:
 			if y < 105 or y > 613 or x < 50 or x > 802:
 				draw_circle(Vector2(x,y),2.0,Color("#303958"))
 	_box(Rect2(39,26,311,57),GOLD,6)
-	_text(Vector2(64,64),tr("PRO_FRIDAY").to_upper()+"    /    "+HOURS[panel],27,INK)
+	_text(Vector2(64,64),tr("EPI_DAY" if ending else "PRO_FRIDAY").to_upper()+"    /    "+hours[panel],27,INK)
 	_text(Vector2(860,67),tr("GAME_TITLE").to_upper(),33,PAPER)
 	var wide := stage is Story and (stage as Story).panoramic(elapsed)
+	if ending:
+		wide = panel==0
 	var frame := Rect2(50,109,1180 if wide else 747,499)
 	_box(frame.grow(13),PAPER,8)
 	var night := 1. if panel in [3,4] else 0.
-	if panel == 2:
+	if panel == 2 and not ending:
 		night = smoothstep(Story.Room.CUT-.02,Story.Room.CUT+.05,elapsed)
 	var tint := Color("#aacbff") if panel==2 else Color("#d4e6ff")
 	draw_texture_rect(stage.get_texture(),frame,false,Color.WHITE.lerp(tint,night))
@@ -181,12 +206,13 @@ func _draw() -> void:
 	if not wide:
 		_speech(0)
 		_speech(1)
-	for i in HOURS.size():
-		var rect := Rect2(45+i*80,666,70,9)
+	var span := 480./hours.size()
+	for i in hours.size():
+		var rect := Rect2(45+i*span,666,span-10.,9)
 		draw_rect(rect,Color("#515e7f"))
-		rect.size.x *= 1.0 if i < panel else (minf(1.0,elapsed/SECONDS[panel]) if i == panel else 0.0)
+		rect.size.x *= 1.0 if i < panel else (minf(1.0,elapsed/durations[panel]) if i == panel else 0.0)
 		draw_rect(rect,GOLD)
-	_text(Vector2(549,679),"%02d / 06" % (panel+1),23,PAPER)
+	_text(Vector2(549,679),"%02d / %02d" % [panel+1,hours.size()],23,PAPER)
 	_box(Rect2(747,643,254,52),GOLD,12,3)
 	_box(Rect2(1024,643,209,52),PAPER,12,3)
 	Glyph.paint(self,Vector2(796,669),"A" if pad else "Enter",32.)

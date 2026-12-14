@@ -25,6 +25,7 @@ var _scatter: Node3D
 var _chair: MeshInstance3D
 var _noticed := {}
 var recycled := false
+var _chain_cooldown := .0
 
 
 func _ready() -> void:
@@ -36,6 +37,8 @@ func _ready() -> void:
 
 func setup(p_trap_id: String) -> void:
 	trap_id = p_trap_id
+	_chain_cooldown = 0.
+	set_collision_mask_value(15,trap_id in ["alarma","harina"])
 	if not ConfigLoader.is_valid:
 		push_error("[TrapBase] FAIL FAST: ConfigLoader no es valido.")
 		return
@@ -87,7 +90,7 @@ func _spots_trap(thief: ThiefNovato, id: int) -> bool:
 	var toward := (global_position - thief.global_position).normalized()
 	var looking := -thief.visual_root.global_basis.z.dot(toward) > 0.55
 	var chance := notice_chance if GameState.power_on or thief.torch_lit() else notice_chance * 0.12
-	_noticed[id] = looking and randf() < chance * thief.trap_awareness
+	_noticed[id] = looking and randf() < thief.notice_chance(trap_id,global_position,chance)
 	if _noticed[id]:
 		EventBus.onomatopoeia_requested.emit("ONOM_SPOTTED_TRAP", thief.global_position + Vector3.UP * 1.7, Color("#ffc84a"))
 	return _noticed[id]
@@ -108,7 +111,11 @@ func _physics_process(delta: float) -> void:
 	for eid: int in expired_ids:
 		_cooldown_by_thief_id.erase(eid)
 
+	_chain_cooldown = maxf(0.,_chain_cooldown-delta)
 	for body: Node3D in get_overlapping_bodies():
+		if body is RigidBody3D and _chain_cooldown<=0. and _piece_hits(body):
+			_trigger_on_thief(null)
+			return
 		if not (body is ThiefNovato):
 			continue
 		var thief: ThiefNovato = body as ThiefNovato
@@ -129,7 +136,27 @@ func _physics_process(delta: float) -> void:
 			break
 
 
+func _piece_hits(body: RigidBody3D) -> bool:
+	# El cascabel y el paquete sólo reaccionan al impacto de una pieza
+	# despedida por otra trampa, no a objetos quietos en su área de aviso.
+	if trap_id not in ["alarma","harina"] or not body.get_parent().is_in_group("loose_toys"):
+		return false
+	if body.get_meta("chain_used",false) or body.linear_velocity.length_squared()<.49:
+		return false
+	var to_toy := global_position+Vector3.UP*.09-body.global_position
+	if to_toy.length_squared()>.27*.27 or to_toy.dot(body.linear_velocity)<=0.:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(body.global_position,body.global_position+to_toy,1)
+	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		return false
+	body.set_meta("chain_used",true)
+	return true
+
+
 func _trigger_on_thief(thief: ThiefNovato) -> void:
+	if _charges_left<=0 or (not thief and trap_id not in ["alarma","harina"]):
+		return
+	_chain_cooldown = _retrigger_cooldown
 	var bonus_mult: float = 1.0
 	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
 	if placer_id == "maximo" and prog != null and prog.has_method("get_attribute_bonus"):
@@ -158,10 +185,14 @@ func _trigger_on_thief(thief: ThiefNovato) -> void:
 		if _charges_left==1:
 			_scatter.reparent(level)
 			_scatter.drying = true
-	var victims: Array[ThiefNovato] = [thief]
+	var victims: Array[ThiefNovato] = []
+	if thief:
+		victims.append(thief)
+	else:
+		EventBus.onomatopoeia_requested.emit("ONOM_CHAIN",global_position+Vector3.UP*1.85,Color("#90e5bd"))
 	if trap_id == "harina":
 		for other: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
-			if other == thief or not other.can_trigger_trap() or global_position.distance_to(other.global_position) > float(_trap_cfg.cloud_radius):
+			if other == thief or _cooldown_by_thief_id.has(other.get_instance_id()) or not other.can_trigger_trap() or global_position.distance_to(other.global_position) > float(_trap_cfg.cloud_radius):
 				continue
 			var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP, other.global_position+Vector3.UP, 1)
 			if get_world_3d().direct_space_state.intersect_ray(query).is_empty():
@@ -172,6 +203,7 @@ func _trigger_on_thief(thief: ThiefNovato) -> void:
 		if victim.consume_ambush(placer_id):
 			ambush = true
 		victim.apply_trap_hit(trap_id, _trap_cfg, global_position, bonus_mult)
+		_noticed.erase(victim.get_instance_id())
 	# Un solo premio por activación, aunque la nube de harina alcance a varios.
 	if ambush:
 		GameState.reward_twin("maximo", "twin_ambush")
@@ -189,10 +221,10 @@ func _trigger_on_thief(thief: ThiefNovato) -> void:
 
 	var moral_damage: float = float(_trap_cfg.get("moral_damage", 30.0)) * bonus_mult
 	if EventBus != null:
-		EventBus.trap_triggered.emit(trap_id, moral_damage, _onomatopoeia_key, global_position)
+		EventBus.trap_triggered.emit(trap_id, moral_damage if not victims.is_empty() else 0., _onomatopoeia_key, global_position)
 		EventBus.onomatopoeia_requested.emit(_onomatopoeia_key, global_position + Vector3(0.0, 1.4, 0.0), _accent_color)
 
-	if placer_id == InputRouter.CHAR_MAXIMO:
+	if placer_id == InputRouter.CHAR_MAXIMO and not victims.is_empty():
 		GameState.reward_twin(placer_id, "trap_tier_1")
 	_charges_left -= 1
 	if _charges_left <= 0:
