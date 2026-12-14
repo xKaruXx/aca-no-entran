@@ -117,8 +117,9 @@ func _solid(root: Node3D, at: Vector3, size: Vector3, floor_piece := false) -> S
 	shape.shape = box
 	body.add_child(shape)
 	if not floor_piece:
-		var p := body.global_position
-		solids.append(Rect2(p.x-size.x/2,p.z-size.z/2,size.x,size.z))
+		# Las entradas laterales giran un cuarto de vuelta con su marco.
+		var bounds := body.global_transform * AABB(-size*.5,size)
+		solids.append(Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z))
 	return body
 
 
@@ -337,7 +338,9 @@ func _entry(r: Dictionary, e: Dictionary, i: int) -> void:
 	body.name = "Frame"
 	entry.collision_shape_path = "../Frame/Collision"
 	# Un umbral de paso animado mantiene al jugador dentro del mapa aunque la hoja esté abierta.
-	_solid(root,Vector3(0,.55,-.12),Vector3(1.61,1.1,.14),true)
+	# El camino a pie entre la cocina y el patio pasa por la puerta interior.
+	# El umbral de la ventana permanece sólido también cuando se abre.
+	_solid(root,Vector3(0,.55,-.12),Vector3(1.61,1.1,.14))
 	_solid(root,Vector3(0,-.12,-1.65),Vector3(2.25,.2,3.45),true)
 	_box(root,Vector3(0,-.12,-1.65),Vector3(2.25,.19,3.45),"#656976")
 	for side in [-1,1]:
@@ -517,6 +520,24 @@ func move_obstacle(slot: int, pos: Vector3) -> void:
 					blocked = true
 					break
 			grid.set_point_solid(Vector2i(x,z),blocked)
+
+
+func capture_origin(anchor: Vector3, twin: BaseCharacter) -> Vector3:
+	# Reservar sitio para la silla y el cuerpo sin perder el lado de cada gemelo.
+	var seat := twin.seat_position(anchor)
+	var room := room_at(anchor)
+	for dz: float in [0.,-.5,.5,-1.,1.,-1.5,1.5,-2.,2.]:
+		var at := seat+Vector3.BACK*dz
+		if room_at(at)!=room:
+			continue
+		var free := true
+		for solid in solids:
+			if solid.grow(.41).has_point(Vector2(at.x,at.z)):
+				free = false
+				break
+		if free:
+			return anchor+Vector3.BACK*dz
+	return anchor
 
 
 func floor_number(p: Vector3) -> int:

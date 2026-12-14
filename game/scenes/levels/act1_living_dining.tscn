@@ -261,6 +261,9 @@ size = Vector3(1.4, 0.9, 0.25)
 [sub_resource type="BoxShape3D" id="BoxShape_door"]
 size = Vector3(1.4, 3.2, 0.25)
 
+[sub_resource type="BoxShape3D" id="BoxShape_door_threshold"]
+size = Vector3(1.4, 0.9, 0.25)
+
 [sub_resource type="BoxMesh" id="BoxMesh_wall_n_center"]
 size = Vector3(4.6, 3.2, 0.25)
 
@@ -456,6 +459,10 @@ mesh = SubResource("BoxMesh_door_lintel")
 [node name="Collision" type="CollisionShape3D" parent="Structure/FrontDoor"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("BoxShape_door")
+
+[node name="ThresholdCollision" type="CollisionShape3D" parent="Structure/FrontDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+shape = SubResource("BoxShape_door_threshold")
 
 [node name="BarricadeChairVisual" type="Node3D" parent="Structure/FrontDoor"]
 transform = Transform3D(1, 0, 0, 0, 0.94, 0.34, 0, -0.34, 0.94, 0, 0.48, 0.42)

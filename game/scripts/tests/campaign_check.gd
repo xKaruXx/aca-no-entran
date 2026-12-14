@@ -27,6 +27,7 @@ func _ready() -> void:
 		return
 	var path := temporary.get_path_absolute()
 	temporary.close()
+	DirAccess.remove_absolute(path)
 	GameState.progress_file = path
 	var p := ProgressionManager
 	check(not GameState.has_campaign and GameState.unlocked_act == 1,"menú inicial")
@@ -104,6 +105,8 @@ func _ready() -> void:
 	await _check_menu()
 	GameState.progress_file = ""
 	DirAccess.remove_absolute(path)
+	if FileAccess.file_exists(path+".selected"):
+		DirAccess.remove_absolute(path+".selected")
 	print("CHECKS ",checks," ERRORS ",errors)
 	get_tree().quit(1 if errors else 0)
 
@@ -134,14 +137,21 @@ func _check_menu() -> void:
 	EventBus.return_to_menu_requested.emit()
 	for i in 5:
 		await _tap(9,JOY_BUTTON_DPAD_DOWN)
-	check(get_viewport().gui_get_focus_owner()==hud._menu_new_btn,"llegar a nueva partida con la cruceta")
+	check(get_viewport().gui_get_focus_owner()==hud._menu_new_btn,"llegar a mis partidas con la cruceta")
 	await _tap(9,JOY_BUTTON_A)
+	check(hud._slots.visible and hud._slots.cursor==0,"abrir en el archivo actual")
+	await _tap(13,JOY_BUTTON_DPAD_DOWN)
+	check(hud._slots.cursor==1 and not hud._slots.reset.visible,"el segundo mando puede elegir un espacio vacío")
+	await _tap(9,JOY_BUTTON_B)
+	check(not hud._slots.visible and GameState.active_slot==1,"volver sin cambiar la partida")
+	await _tap(13,JOY_BUTTON_Y)
+	await _tap(9,JOY_BUTTON_X)
 	check(hud._new_prompt.visible and get_viewport().gui_get_focus_owner()==hud._keep_save,"conservar por defecto")
 	await _tap(13,JOY_BUTTON_DPAD_RIGHT)
 	check(get_viewport().gui_get_focus_owner()==hud._replace_save,"elegir reemplazar")
 	await _tap(13,JOY_BUTTON_B)
-	check(not hud._new_prompt.visible and GameState.unlocked_act==5,"B conserva el avance")
-	await _tap(9,JOY_BUTTON_A)
+	check(not hud._new_prompt.visible and hud._slots.visible and GameState.unlocked_act==5,"B conserva el avance")
+	await _tap(9,JOY_BUTTON_X)
 	await _tap(13,JOY_BUTTON_DPAD_RIGHT)
 	await _tap(13,JOY_BUTTON_A)
 	check(GameState.in_prologue and GameState.unlocked_act==1,"reiniciar sólo tras confirmar")
@@ -151,3 +161,140 @@ func _check_menu() -> void:
 				await get_tree().physics_frame
 			await _tap(9,JOY_BUTTON_A)
 	check(GameState.phase==GameState.PHASE_PREP and GameState.act==1,"nueva campaña desde el living")
+	await _check_balance(main)
+
+
+func _check_balance(main: Node) -> void:
+	var m: BaseCharacter = main.get_node("Characters/Maximo")
+	var c: BaseCharacter = main.get_node("Characters/Constantino")
+	var director := main.get_node("WaveDirector")
+	GameState.set_difficulty("banda_del_barrio")
+	ConfigLoader.game_config.tutorial.enabled = false
+	EventBus.start_game_requested.emit()
+	GameState.set_tutorial_state(true,false,11,19,"comic")
+	m._set_flashlight_enabled(true)
+	var start := m.battery_level
+	for i in 6:
+		await get_tree().physics_frame
+	check(m.is_flashlight_on and m.battery_level==start,"el tutorial sin reloj tampoco consume pilas")
+	check(is_equal_approx(m._prep_drain_rate*GameState.preparation_seconds(1),20.),"presupuesto de preparación")
+	var xp := GameState.session_exp
+	GameState.practice_comedy("maximo")
+	check(GameState.session_exp==xp+90 and GameState.twin_exp.maximo==90,"pagar la práctica guiada")
+	reopen()
+	GameState.practice_comedy("constantino")
+	GameState.set_tutorial_state(false,true,0,0,"")
+	c._trigger_ability_2()
+	check(GameState.session_exp==xp+90 and GameState.twin_exp.constantino==0,"ni repetir la práctica ni errar da EXP")
+	GameState.add_tiimo_bond(100)
+	xp = GameState.session_exp
+	GameState.add_tiimo_bond(20)
+	check(GameState.session_exp==xp,"no cobrar la pantufla con vínculo completo")
+	var normal_place := c.trap_place_seconds("bolitas")
+	var normal_radius := c._base_chamuyo_radius
+	# Perfiles incompatibles de maestría. Se restauran con el mismo lector del cuaderno.
+	ProgressionManager.restore_notebook({"maximo":{"branches":{"a":3,"b":2}},
+		"constantino":{"branches":{"a":2,"b":3}}},6000,6)
+	check(is_equal_approx(c._base_chamuyo_radius,normal_radius*1.2),"chamuyo de mayor alcance")
+	c._set_flashlight_enabled(true)
+	var ref := c.battery_level
+	start = m.battery_level
+	for i in 30:
+		await get_tree().physics_frame
+	check(c.battery_level<ref and absf((start-m.battery_level)/(ref-c.battery_level)-.8)<.01,"eficiencia de la linterna")
+	# Dejar disipar la nube de la práctica antes de presentar un blanco.
+	for i in 300:
+		await get_tree().physics_frame
+	check(get_tree().get_nodes_in_group("gas_clouds").is_empty(),"la nube sin blanco expira")
+	# Escena de prueba con un novato inmóvil y sin oleadas.
+	director.set_process(false)
+	GameState.set_phase(GameState.PHASE_SIEGE)
+	var enemy: ThiefNovato = preload("res://scenes/enemies/thief_novato.tscn").instantiate()
+	main.get_node("EnemiesContainer").add_child(enemy)
+	enemy.set_physics_process(false)
+	enemy.state = ThiefNovato.State.PATROL
+	enemy.global_position = Vector3(-2.,0.,0.)
+	c.global_position = Vector3(-2.,0.,1.5)
+	m.global_position = Vector3(-3.,0.,1.5)
+	check(is_equal_approx(c.trap_place_seconds("bolitas"),normal_place*.8) and c._movement_speed()>c._walk_speed,"agilidad cerca del chorro")
+	c.is_sneaking = true
+	check(c._movement_speed()>c._walk_speed*c._sneak_speed_multiplier,"agachado más rápido")
+	c.is_sneaking = false
+	director.place_pocket_trap("bolitas",enemy.global_position,"maximo")
+	var trap: TrapBase = director._traps_container.get_child(-1)
+	check(trap._charges_left==2 and is_equal_approx(trap.notice_chance,.03),"doble carga y camuflaje")
+	director.place_pocket_trap("alarma",enemy.global_position+Vector3.RIGHT*1.4,"constantino")
+	var alarm: TrapBase = director._traps_container.get_child(-1)
+	trap._trigger_on_thief(enemy)
+	check(trap._charges_left==1 and alarm._charges_left==0,"activar una vecina sin repetir")
+	var moral := enemy.current_moral
+	c._trigger_ability_1()
+	check(is_equal_approx(moral-enemy.current_moral,25.*1.25),"burla potenciada")
+	ProgressionManager.reset_session_streak()
+	xp = GameState.session_exp
+	var contribution := int(GameState.twin_exp.maximo)
+	m._trigger_ability_2()
+	for i in 4:
+		await get_tree().physics_frame
+	check(GameState.session_exp==xp+90,"una sola recompensa por nube efectiva")
+	check(GameState.twin_exp.maximo==contribution+90,"atribuir la nube a su autor")
+	await _check_rescue(m,c)
+	ProgressionManager.restore_notebook({"maximo":{"branches":{"b":3}},
+		"constantino":{"branches":{"a":3}}},6000,6)
+	c.visual_root.rotation.y = 0.
+	check(c._walkie_target().distance_to(c.global_position)>1.,"señuelo proyectado")
+	var heard: Array[String] = []
+	EventBus.approach_heard.connect(func(room: String): heard.append(room))
+	m._start_hyperfocus("notebook",m._base_notebook_duration,null)
+	for i in 75:
+		await get_tree().physics_frame
+	check(heard.size()==1,"un aviso de aproximación por consulta")
+	check(director._route_reveal_remaining>10.,"rutas prolongadas")
+	_check_recovery(main,c)
+	main.queue_free()
+	for i in 6:
+		await get_tree().process_frame
+
+
+func _check_recovery(main: Node, c: BaseCharacter) -> void:
+	var carrier: ThiefNovato = preload("res://scenes/enemies/thief_novato.tscn").instantiate()
+	main.get_node("EnemiesContainer").add_child(carrier)
+	carrier.set_physics_process(false)
+	carrier.global_position = c.global_position+Vector3.RIGHT
+	carrier.state = ThiefNovato.State.PATROL
+	carrier.loot = Node3D.new()
+	main.add_child(carrier.loot)
+	carrier._stealing = 2.
+	check(carrier.apply_gas_hit(5.,1.) and carrier._stealing==0. and not carrier.can_be_taunted(),"interrumpir mientras guarda el botín")
+	carrier._bag = MeshInstance3D.new()
+	carrier.add_child(carrier._bag)
+	carrier.loot.hide()
+	carrier._has_loot = true
+	var stolen := GameState.stolen
+	c._ability1_cd = 0.
+	check(carrier.apply_gas_hit(5.,1.) and carrier._has_loot and c.can_recover_with_taunt(),"alcanza con la burla sólo cuando lleva la bolsa")
+	carrier._crossing = true
+	check(not carrier.can_be_taunted() and not c.can_recover_with_taunt(),"no recuperar un botín en pleno cruce")
+	carrier._crossing = false
+	c._trigger_ability_1()
+	check(carrier.is_fleeing() and not carrier._has_loot and carrier.loot.visible,"la burla recupera el objeto")
+	check(GameState.stolen==stolen and not carrier.can_be_taunted(),"recuperar una sola vez antes de salir")
+
+
+func _check_rescue(m: BaseCharacter, c: BaseCharacter) -> void:
+	var seat := Vector3(-2.,0.,1.5)
+	var xp := GameState.session_exp
+	var contribution := int(GameState.twin_exp.constantino)
+	m.set_captured(seat,28.)
+	c.global_position = seat+Vector3.RIGHT*.55
+	c._handle_interact_action()
+	check(c.is_busy and is_equal_approx(c._busy_total,1.),"rescate relámpago")
+	for i in 65:
+		await get_tree().physics_frame
+	check(not m.is_captured and m._grab_immunity_timer>1.,"salir de la silla con margen")
+	check(GameState.session_exp==xp+440,"bonus al rescatar con Constantino")
+	check(GameState.twin_exp.constantino==contribution+440,"aporte del rescatista")
+	xp = GameState.session_exp
+	c.set_captured(seat,28.)
+	c.rescue("maximo")
+	check(GameState.session_exp==xp+220,"sin bonus al ser rescatado Constantino")

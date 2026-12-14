@@ -51,13 +51,19 @@ Elegí **Coop Local 2P** en el menú. Con dos mandos, el primero controla a Máx
 | Habilidad cómica | RB | R | O |
 | Linterna | RT | F | Enter |
 | Mirar por el ventanal | Mantener LT | Mantener H | Mantener J |
-| Cuaderno | View | N | N |
+| Cuaderno de habilidades | View o Start en 2P, View en 1P | N | P |
 | Llamar a Tiimo con vínculo | Cruceta arriba | V | — |
 | Iniciar la oleada | Cruceta derecha | G | G |
 | Cambiar de personaje en 1P | LB | Tab | — |
 | Ver mapa y controles en 2P | Mantener LB | Mantener Tab | Mantener Tab |
 | Pausa táctica en 1P | Start | Espacio | — |
 | Seguir o quedarse en 1P | Cruceta abajo | C | — |
+
+**Cuatro partidas.** Abrí *Mis partidas* con **Y** o **F2** en la portada. Elegí un espacio libre con **A** o **Enter** para empezar, o uno ocupado para volver a esa campaña. El juego recuerda la última partida que elegiste. Para reiniciar sólo la seleccionada, usá **X** o **R** y confirmá. Tu partida anterior sigue en el espacio 1.
+
+En cooperativo, el cuaderno pausa la partida y abre la ficha de quien lo pidió. Usá ese mismo mando para invertir los puntos de tu personaje o de Tiimo. **A** confirma y **B** vuelve al juego. Con teclado, **N** abre la ficha de Máximo y **P** la de Constantino. Usá las flechas y **Enter** para elegir, y **Esc** para volver. Cerrá el cuaderno antes de pasarle el turno al otro jugador.
+
+**Recuperar la bolsa.** Desde el segundo acto, si el ladrón está volviendo a la salida, acercate y usá la nube con **RB**. Cuando aparezca la indicación de burla, Constantino puede recuperar el objeto con **Y**. En solitario, **LB** cambia de gemelo. Con teclado usá **R** y **Q** en 1P, o **I** para la burla de P2 en cooperativo.
 
 En los actos siguientes se agregan **bloques y alarma** (2), **harina con ventilador** (3) y **red** (5). Buscá las cajas con destello para reponer trampas. En el [detalle de inventario](design/09-acto-1-y-defensa.md) figuran los objetos iniciales de cada hermano y dónde conseguir más.
 

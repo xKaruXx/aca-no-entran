@@ -8,6 +8,7 @@ const IDS := ProgressionManager.CHAR_IDS
 var tabs := {}
 var selected := "maximo"
 var _title: Label
+var _shortcut: Label
 var _points: Label
 var _xp: Label
 var _call: Label
@@ -59,6 +60,9 @@ func build(hud) -> void:
 	offset_bottom = 360
 	_title = hud._menu_label(self,Rect2(163,56,740,47),26,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	_title.rotation_degrees = -.45
+	_shortcut = _body(self,Rect2(730,61,176,36),18)
+	_shortcut.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	Glyph.attach(_shortcut,25)
 	_close = hud._menu_button(self,"CloseNotebookButton",Rect2(933,65,178,31),0,17)
 	_close.text = "NB_EXIT"
 	_close.pressed.connect(hud._on_notebook_toggle_requested)
@@ -113,11 +117,21 @@ func build(hud) -> void:
 func refresh(cid: String) -> void:
 	selected = cid
 	var prog := ProgressionManager
+	var owner := InputRouter.notebook_owner
+	_shortcut.visible = not owner.is_empty()
+	if _shortcut.visible:
+		var p := 1 if owner == InputRouter.CHAR_MAXIMO else 2
+		_title.text = "%s   ·   P%d   %s" % [tr("NB_SKILLS"),p,tr("CHAR_"+owner.to_upper())]
+		_shortcut.text = "[Start] / [View]" if InputRouter.notebook_device >= 0 else ("[N]" if p == 1 else "[P]")
+	else:
+		_title.text = tr("MENU_NOTEBOOK").trim_suffix(" [N]")
 	for id in IDS:
 		var tab: Button = tabs[id]
 		tab.text = ("★ " if id == cid else "") + tr("CHAR_"+id.to_upper())
+		tab.disabled = not InputRouter.can_edit_notebook(id)
+		tab.focus_mode = FOCUS_NONE if tab.disabled else FOCUS_ALL
+		tab.modulate.a = .45 if tab.disabled else 1.
 		_wash(tab,Color(TABS[IDS.find(id)],.59) if id==cid else Color("#fff8e1bd"))
-	_title.text = tr("MENU_NOTEBOOK").trim_suffix(" [N]")
 	var spent := prog.get_spent_points(cid)
 	var avail := prog.get_available_points(cid)
 	_points.text = tr("NB_BALANCE") % [avail,spent,prog.max_points_per_character]
@@ -191,10 +205,14 @@ func _update_navigation() -> void:
 	var jumpable := _jump.visible and not _jump.disabled
 	var first: Button = tiers[0] if tiers else _close
 	var below: Button = _jump if jumpable else first
-	for i in IDS.size():
-		var tab: Button = tabs[IDS[i]]
-		tab.focus_neighbor_left = tab.get_path_to(tabs[IDS[maxi(0,i-1)]])
-		tab.focus_neighbor_right = tab.get_path_to(tabs[IDS[i+1]] if i<2 else _close)
+	var enabled: Array[Button] = []
+	for cid in IDS:
+		if not tabs[cid].disabled:
+			enabled.append(tabs[cid])
+	for i in enabled.size():
+		var tab := enabled[i]
+		tab.focus_neighbor_left = tab.get_path_to(enabled[maxi(0,i-1)])
+		tab.focus_neighbor_right = tab.get_path_to(enabled[i+1] if i+1 < enabled.size() else _close)
 		tab.focus_neighbor_bottom = tab.get_path_to(attrs[mini(i,attrs.size()-1)] if attrs else below)
 	_close.focus_neighbor_left = _close.get_path_to(tabs[selected])
 	_close.focus_neighbor_bottom = _close.get_path_to(tabs[IDS.back()])
@@ -215,15 +233,21 @@ func _update_navigation() -> void:
 
 
 func _upgrade(index: int) -> void:
+	if not InputRouter.can_edit_notebook(selected):
+		return
 	var id: String = ProgressionManager.get_attribute_defs(selected)[index].id
 	ProgressionManager.upgrade_attribute(selected,id)
 
 
 func _unlock(branch: int, tier: int) -> void:
+	if not InputRouter.can_edit_notebook(selected):
+		return
 	ProgressionManager.unlock_branch_tier(selected,ProgressionManager.BRANCH_KEYS[branch],tier)
 
 
 func _learn_jump() -> void:
+	if not InputRouter.can_edit_notebook(selected):
+		return
 	ProgressionManager.learn_jump(selected)
 
 

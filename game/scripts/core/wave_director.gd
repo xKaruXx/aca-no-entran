@@ -19,6 +19,8 @@ var _thieves_to_spawn: int = 2
 var _spawned_count: int = 0
 var _spawn_interval: float = 3.5
 var _spawn_timer: float = 0.0
+var _approach_warning := 0.
+var _announced := false
 var _rescue_seconds: float = 28.0
 var _street_spawn_z: float = -12.2
 var _bounds_min: Vector2 = Vector2(-7.2, -5.2)
@@ -93,16 +95,18 @@ func _process(delta: float) -> void:
 		if _prep_remaining <= 0.0:
 			_begin_siege()
 	elif GameState.phase == GameState.PHASE_SIEGE:
-		if GameState.act > 1:
-			GameState.siege_remaining = maxf(0, GameState.siege_remaining - delta)
-			if GameState.siege_remaining <= 0:
-				GameState.set_phase(GameState.PHASE_CLEANUP)
-				return
+		GameState.siege_remaining = maxf(0, GameState.siege_remaining - delta)
+		if GameState.siege_remaining <= 0:
+			GameState.set_phase(GameState.PHASE_CLEANUP)
+			return
 		if _spawned_count < _thieves_to_spawn:
 			_spawn_timer -= delta
+			if GameState.act>1 and not _announced and _spawn_timer<=_approach_warning:
+				_announced = true
+				EventBus.approach_heard.emit(str(GameState.plan.entries[_approaches[_spawned_count]].name))
 			if _spawn_timer <= 0.0:
 				_spawn_next_thief()
-				_spawn_timer = _spawn_interval
+				_schedule_next()
 	elif GameState.phase == GameState.PHASE_CLEANUP:
 		GameState.cleanup_remaining = maxf(0.0, GameState.cleanup_remaining - delta)
 		EventBus.cleanup_progress_changed.emit(GameState.cleanup_cleaned_mess, GameState.cleanup_total_mess, GameState.cleanup_remaining)
@@ -169,12 +173,39 @@ func _begin_siege() -> void:
 	_spawned_count = 0
 	_type_spawn_counts.clear()
 	_approaches = GameState.plan.waves[GameState.act-1].duplicate()
+	# JSON entrega reales, las puertas de la casa se indexan por entero.
+	for i in _approaches.size():
+		_approaches[i] = int(_approaches[i])
 	# En cada nueva ala se alternan los dos posibles puntos de ingreso.
 	for i in range(2,mini(6,_approaches.size())):
 		_approaches[i] = 2*(i-1) + randi_range(0,1)
-	_spawn_timer = _spawn_interval
 	EventBus.wave_progress_changed.emit(GameState.routed_thieves, _thieves_to_spawn, 0.0)
 	_spawn_next_thief()
+	_schedule_next()
+
+
+func _schedule_next() -> void:
+	if _spawned_count>=_thieves_to_spawn:
+		return
+	_announced = false
+	var diff := ConfigLoader.get_difficulty(GameState.selected_difficulty)
+	var gap := float(diff.get("entry_gap_seconds",15.))
+	var solo := InputRouter.coop_mode==InputRouter.MODE_1P
+	_approach_warning = float(diff.get("approach_warning_seconds",4.))
+	# El par del frente sigue siendo una amenaza conjunta. Las demás
+	# llegadas dejan tiempo de reacción y, en 1P, de cruzar la casa.
+	if _spawned_count==1:
+		_spawn_timer = maxf(_spawn_interval,gap*(.49 if solo else .39))
+		return
+	var from: Node3D = house.gateways[_approaches[_spawned_count-1]]
+	var to: Node3D = house.gateways[_approaches[_spawned_count]]
+	var floors := absi(house.floor_number(from.global_position)-house.floor_number(to.global_position))
+	var travel := minf(5.,floors*2.5) if solo else minf(3.,floors*1.5)
+	_approach_warning += travel
+	_spawn_timer = gap*(1. if solo else .86)+travel
+	# Mantener una ventana para que el último ladrón pueda llegar al botín.
+	var pending := _thieves_to_spawn-_spawned_count
+	_spawn_timer = clampf(_spawn_timer,_spawn_interval,maxf(_spawn_interval,(GameState.siege_remaining-24.)/pending))
 
 
 func _spawn_next_thief() -> void:
@@ -349,7 +380,14 @@ func _start_express_cleanup() -> void:
 			mess_positions.append(spot)
 
 	var target_count: int = clampi(mess_positions.size(), min_mess, max_mess)
+	# En el living siguen siendo 15 s. Contar el traslado al piso de la
+	# limpieza y los tramos adicionales entre los extremos del recorrido.
+	var bottom: int = house.floor_number(mess_positions[0])
+	var top := bottom
 	for i: int in range(target_count):
+		var level: int = house.floor_number(mess_positions[i])
+		bottom = mini(bottom,level)
+		top = maxi(top,level)
 		var mess: InteractiveCleanupMess = CLEANUP_MESS_SCRIPT.new()
 		mess.name = "CleanupMess_%d" % (i + 1)
 		_traps_container.add_child(mess)
@@ -360,6 +398,14 @@ func _start_express_cleanup() -> void:
 		var active_twin: Node3D = _get_active_twin_node()
 		if active_twin != null:
 			EventBus.onomatopoeia_requested.emit("ONOM_POWER_BACK", active_twin.global_position + Vector3(0.0, 1.8, 0.0), Color("#facc15"))
+	var approach := 4
+	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+		if twin.is_captured:
+			duration_sec += 5.
+			continue
+		var floor_id: int = house.floor_number(twin.global_position)
+		approach = mini(approach,mini(absi(floor_id-bottom),absi(floor_id-top)))
+	duration_sec += 5.*(top-bottom+approach)
 	GameState.begin_express_cleanup(target_count, duration_sec)
 
 

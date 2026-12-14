@@ -96,6 +96,11 @@ var _channel_target: ThiefNovato = null
 var _base_flashlight_energy: float = 5.5
 var _max_battery: float = 100.0
 var _battery_drain_rate: float = 1.6
+var _prep_drain_rate := 0.
+var _efficient_light := false
+var _focus_warned := false
+var _branch_a := 0
+var _branch_b := 0
 var _battery_low_threshold: float = 20.0
 var _dark_adaptation_seconds: float = 6.5
 var _dark_adaptation_reset_rate: float = 4.5
@@ -290,8 +295,10 @@ func _physics_process(delta: float) -> void:
 	_sync_hand_flashlight()
 	_process_survival(delta)
 
+	var finishing := GameState.phase==GameState.PHASE_CLEANUP and (
+		is_instance_valid(_rescue_target) or (is_instance_valid(_busy_item) and _busy_item.has_method("start_trip")))
 	if is_busy and (is_being_carried or is_captured or is_paralyzed or is_hidden
-			or not (GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE])):
+			or (not finishing and GameState.phase not in [GameState.PHASE_PREP, GameState.PHASE_SIEGE])):
 		cancel_timed_action()
 
 	if is_being_carried:
@@ -478,7 +485,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _movement_speed() -> float:
-	return _walk_speed * (_sneak_speed_multiplier if is_sneaking else 1.) * (LOAD_SPEED if is_carrying_chair else 1.)
+	var speed := _walk_speed * (_sneak_speed_multiplier if is_sneaking else 1.) * (LOAD_SPEED if is_carrying_chair else 1.)
+	if character_id==InputRouter.CHAR_CONSTANTINO and not is_carrying_chair:
+		if is_sneaking and _branch_b>=2:
+			speed *= 1.45
+		elif not is_sneaking and _branch_b>=1 and _is_enemy_nearby(3.5):
+			speed *= 1.08
+	return speed
 
 
 func chair_hold() -> Transform3D:
@@ -738,10 +751,10 @@ func rescue(rescuer_id: String) -> void:
 		body_pivot.scale.y = 1.0
 	if GameState != null:
 		GameState.set_twin_captured(character_id, false)
-		GameState.add_exp("twin_rescued")
-		var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
-		if prog != null and prog.has_method("has_skill") and bool(prog.call("has_skill", InputRouter.CHAR_CONSTANTINO, "b", 3)):
-			GameState.add_exp("twin_rescued")
+		var expert := rescuer_id==InputRouter.CHAR_CONSTANTINO and ProgressionManager.has_skill(rescuer_id,"b",3)
+		if expert:
+			_grab_immunity_timer = maxf(_grab_immunity_timer,1.5)
+		GameState.reward_twin(rescuer_id,"twin_rescued",2 if expert else 1)
 	if EventBus != null:
 		EventBus.twin_rescued.emit(character_id, rescuer_id)
 		EventBus.onomatopoeia_requested.emit("ONOM_RESCUED", global_position + Vector3(0.0, 1.5, 0.0), Color("#22c55e"))
@@ -930,6 +943,8 @@ func _handle_interact_action(secondary := false) -> void:
 	var captured_sibling: BaseCharacter = null if is_carrying_chair else _find_captured_sibling_in_range()
 	if captured_sibling != null and not is_carrying_chair:
 		var seconds := float(ConfigLoader.get_gameplay_timings_config().get("rescue_action_seconds", 2.0))
+		if character_id==InputRouter.CHAR_CONSTANTINO and _branch_b>=3:
+			seconds *= .5
 		if begin_timed_action(seconds, "Fixing_Kneeling", "PROMPT_BUSY_RESCUE", func() -> void:
 			if is_instance_valid(captured_sibling) and captured_sibling.is_captured:
 				captured_sibling.rescue(character_id)):
@@ -1001,6 +1016,8 @@ func _handle_interact_action(secondary := false) -> void:
 
 func trap_place_seconds(trap_id: String) -> float:
 	var base := float(ConfigLoader.get_trap_config(trap_id).get("place_seconds", 1.0))
+	if character_id==InputRouter.CHAR_CONSTANTINO and _branch_b>=1 and _is_enemy_nearby(3.5):
+		base *= .8
 	return base * float(ConfigLoader.get_character_config(character_id).get("trap_time_multiplier", 1.0))
 
 
@@ -1177,6 +1194,8 @@ func _find_nearest_interactable() -> InteractableBase:
 		if not (node is InteractableBase):
 			continue
 		var item: InteractableBase = node as InteractableBase
+		if GameState.phase==GameState.PHASE_CLEANUP and not (item is InteractiveCleanupMess or item.has_method("start_trip")):
+			continue
 		if is_carrying_chair and not (item is InteractiveEntry and item.is_door and not item.is_open):
 			continue
 		if not item.can_interact(self):
@@ -1184,6 +1203,8 @@ func _find_nearest_interactable() -> InteractableBase:
 		var dist_xz: float = Vector2(item.global_position.x - global_position.x, item.global_position.z - global_position.z).length()
 		if item is InteractiveHideSpot or item is InteractiveSnack:
 			dist_xz = item.approach_distance(self)
+		if GameState.phase==GameState.PHASE_CLEANUP and item is InteractiveCleanupMess and dist_xz<=item.interact_radius:
+			return item
 		if dist_xz <= item.interact_radius and dist_xz < best_dist:
 			best_dist = dist_xz
 			best = item
@@ -2089,6 +2110,8 @@ func _trigger_ability_1() -> void:
 		var taunt_thief: ThiefNovato = _find_nearest_tauntable_thief(taunt_range)
 		if taunt_thief != null:
 			var dmg: float = float(_abilities_cfg.get("constantino_taunt_moral_damage", 25.0))
+			if _branch_a>=2:
+				dmg *= 1.25
 			var enrage_mult: float = float(_abilities_cfg.get("constantino_taunt_enrage_speed_mult", 1.2))
 			var enrage_sec: float = float(_abilities_cfg.get("constantino_taunt_enrage_seconds", 4.0))
 			if taunt_thief.apply_taunt_hit(dmg, enrage_mult, enrage_sec, self):
@@ -2105,10 +2128,35 @@ func _trigger_ability_1() -> void:
 		_ability1_cd = float(_abilities_cfg.get("constantino_chamuyo_cooldown", 6.0)) * _cooldown_mult
 		_play_action_anim("taunt", 0.65)
 		if EventBus != null:
-			EventBus.decoy_noise_emitted.emit(global_position, _base_chamuyo_radius, character_id)
-			EventBus.onomatopoeia_requested.emit("ONOM_CHAMUYO", global_position + Vector3(0.0, 1.5, 0.0), Color("#f97316"))
+			var source := _walkie_target() if _branch_a>=3 else global_position
+			EventBus.decoy_noise_emitted.emit(source, _base_chamuyo_radius, character_id)
+			EventBus.onomatopoeia_requested.emit("ONOM_CHAMUYO", source + Vector3(0.0, 1.5, 0.0), Color("#f97316"))
 			EventBus.practiced.emit("lure")
 			EventBus.ability_state_changed.emit(character_id)
+
+
+func _walkie_target() -> Vector3:
+	# Proyectar el chamuyo hacia donde mira Constantino, hasta un punto
+	# transitable. Si hay una trampa en esa dirección, usarla como señuelo.
+	var director := get_tree().get_first_node_in_group("wave_director")
+	if not director or not is_instance_valid(director.house):
+		return global_position
+	var forward := -visual_root.global_basis.z.slide(Vector3.UP).normalized()
+	var aim := global_position+forward*4.
+	var goal := aim
+	var score := INF
+	for trap: TrapBase in get_tree().get_nodes_in_group("floor_traps"):
+		var delta_pos := trap.global_position-global_position
+		if trap.is_queued_for_deletion() or delta_pos.length()>5.5 or delta_pos.dot(forward)<1.5:
+			continue
+		var error := trap.global_position.distance_to(aim)
+		if error<2.4 and error<score:
+			score = error
+			goal = trap.global_position
+	var route: PackedVector3Array = director.house.path(global_position,goal)
+	if route.size()<3 or route.size()>15:
+		return global_position
+	return route[-1]
 
 
 func _trigger_ability_2() -> void:
@@ -2120,6 +2168,7 @@ func _trigger_ability_2() -> void:
 			return
 		_cancel_hyperfocus()
 		_play_action_anim("fart", 0.48)
+		GameState.practice_comedy(character_id)
 		EventBus.practiced.emit("comic")
 		_ability2_cd = float(_abilities_cfg.get("maximo_nervous_fart_cooldown", 14.0))
 		_spawn_gas_cloud(
@@ -2128,8 +2177,6 @@ func _trigger_ability_2() -> void:
 			float(_abilities_cfg.get("maximo_nervous_fart_moral_damage", 20.0)),
 			float(_abilities_cfg.get("maximo_nervous_fart_stun_seconds", 2.0))
 		)
-		if GameState != null:
-			GameState.add_exp("comedic_skill")
 		if EventBus != null:
 			EventBus.onomatopoeia_requested.emit("ONOM_FART_NERVOUS", global_position + Vector3(0.0, 1.5, 0.0), Color("#4ade80"))
 			EventBus.ability_state_changed.emit(character_id)
@@ -2140,6 +2187,7 @@ func _trigger_ability_2() -> void:
 			return
 		if not GameState.tutorial_active:
 			fart_charges -= 1
+		GameState.practice_comedy(character_id)
 		EventBus.practiced.emit("comic")
 		_play_action_anim("fart", 0.48)
 		_ability2_cd = float(_abilities_cfg.get("constantino_fart_cooldown", 10.0))
@@ -2147,13 +2195,15 @@ func _trigger_ability_2() -> void:
 			var sound_r: float = float(_abilities_cfg.get("constantino_fart_sound_radius", 5.5))
 			var sound_dmg: float = float(_abilities_cfg.get("constantino_fart_sound_moral_damage", 15.0))
 			var sound_stun: float = float(_abilities_cfg.get("constantino_fart_sound_stun_seconds", 3.0))
+			var hit := false
 			for node: Node in get_tree().get_nodes_in_group("enemies"):
 				if node is ThiefNovato:
 					var thief: ThiefNovato = node as ThiefNovato
 					if Vector2(thief.global_position.x - global_position.x, thief.global_position.z - global_position.z).length() <= sound_r:
-						thief.apply_sound_confusion(sound_dmg, sound_stun)
-			if GameState != null:
-				GameState.add_exp("comedic_skill")
+						if thief.apply_sound_confusion(sound_dmg, sound_stun):
+							hit = true
+			if hit and GameState.phase==GameState.PHASE_SIEGE:
+				GameState.reward_twin(character_id,"comedic_skill")
 			if EventBus != null:
 				EventBus.onomatopoeia_requested.emit("ONOM_FART_SOUND", global_position + Vector3(0.0, 1.5, 0.0), Color("#4ade80"))
 				EventBus.ability_state_changed.emit(character_id)
@@ -2164,8 +2214,6 @@ func _trigger_ability_2() -> void:
 				float(_abilities_cfg.get("constantino_fart_moral_damage", 25.0)),
 				float(_abilities_cfg.get("constantino_fart_stun_seconds", 1.8))
 			)
-			if GameState != null:
-				GameState.add_exp("comedic_skill")
 			if EventBus != null:
 				EventBus.onomatopoeia_requested.emit("ONOM_FART_CLOUD", global_position + Vector3(0.0, 1.5, 0.0), Color("#4ade80"))
 				EventBus.ability_state_changed.emit(character_id)
@@ -2173,6 +2221,7 @@ func _trigger_ability_2() -> void:
 
 func _start_hyperfocus(channel_type: String, duration: float, target: ThiefNovato) -> void:
 	is_hyperfocused = true
+	_focus_warned = false
 	_channel_type = channel_type
 	_channel_timer = maxf(0.2, duration)
 	_channel_target = target
@@ -2215,6 +2264,28 @@ func _can_sketch(thief: ThiefNovato) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
+func _listen_in_focus() -> void:
+	if _branch_b<3 or _focus_warned or GameState.phase!=GameState.PHASE_SIEGE:
+		return
+	var near := 5.5
+	var source: ThiefNovato
+	for enemy: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
+		if enemy==_channel_target or enemy.is_fleeing() or enemy.is_queued_for_deletion():
+			continue
+		var dist := enemy.global_position.distance_to(global_position)
+		if dist<near:
+			near = dist
+			source = enemy
+	if not source:
+		return
+	var director := get_tree().get_first_node_in_group("wave_director")
+	if director and is_instance_valid(director.house):
+		var room: Dictionary = director.house.room_at(source.global_position)
+		if not room.is_empty():
+			EventBus.approach_heard.emit(room.name)
+			_focus_warned = true
+
+
 func _process_hyperfocus(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0.0, _friction * delta)
 	velocity.z = move_toward(velocity.z, 0.0, _friction * delta)
@@ -2227,6 +2298,7 @@ func _process_hyperfocus(delta: float) -> void:
 	if _channel_type == "sketch" and not _can_sketch(_channel_target):
 		_cancel_hyperfocus()
 		return
+	_listen_in_focus()
 	_channel_timer -= delta
 	if _channel_timer > 0.0:
 		return
@@ -2236,11 +2308,13 @@ func _process_hyperfocus(delta: float) -> void:
 	_cancel_hyperfocus()
 
 	var reveal_sec: float = float(_abilities_cfg.get("maximo_route_reveal_seconds", 9.0))
+	if _branch_b>=1:
+		reveal_sec *= 1.5
 	if done_type == "sketch" and is_instance_valid(target) and not target.is_fleeing():
 		var mult: float = float(_abilities_cfg.get("maximo_sketch_damage_bonus_mult", 1.25))
 		if target.apply_sketch_mark(mult):
 			if GameState != null:
-				GameState.add_exp("retrato_del_chorro")
+				GameState.reward_twin(character_id,"retrato_del_chorro")
 			if EventBus != null:
 				EventBus.route_reveal_requested.emit(reveal_sec)
 				EventBus.onomatopoeia_requested.emit("ONOM_SKETCH_DONE", target.global_position + Vector3(0.0, 1.8, 0.0), Color("#38bdf8"))
@@ -2254,8 +2328,8 @@ func _process_hyperfocus(delta: float) -> void:
 
 
 func _spawn_gas_cloud(p_radius: float, p_duration: float, p_dmg: float, p_stun: float) -> void:
-	var cloud_node: Node3D = GAS_CLOUD_SCRIPT.new()
-	cloud_node.call("setup", p_radius, p_duration, p_dmg, p_stun)
+	var cloud_node: GasCloud = GAS_CLOUD_SCRIPT.new()
+	cloud_node.setup(p_radius,p_duration,p_dmg,p_stun,character_id)
 	var parent_root: Node = get_parent().get_parent() if get_parent() != null else get_tree().current_scene
 	if parent_root != null:
 		parent_root.add_child(cloud_node)
@@ -2276,6 +2350,13 @@ func _find_nearest_sketchable_thief(max_range: float) -> ThiefNovato:
 			best_dist = dist
 			best = thief
 	return best
+
+
+func can_recover_with_taunt() -> bool:
+	if character_id!=InputRouter.CHAR_CONSTANTINO or is_hidden or is_captured or is_being_carried or is_paralyzed or is_busy or _ability1_cd>0.:
+		return false
+	var thief := _find_nearest_tauntable_thief(float(_abilities_cfg.get("constantino_taunt_range",6.8)))
+	return thief!=null and thief._has_loot
 
 
 func _find_nearest_tauntable_thief(max_range: float) -> ThiefNovato:
@@ -2437,6 +2518,8 @@ func _reset_survival_and_inventory() -> void:
 
 
 func _process_survival(delta: float) -> void:
+	if GameState.phase in [GameState.PHASE_VICTORY,GameState.PHASE_DEFEAT]:
+		return
 	if GameState != null and GameState.phase == GameState.PHASE_CLEANUP:
 		fear_level = maxf(0.0, fear_level - _fear_decay_lit * 2.0 * delta)
 		dark_adaptation = maxf(0.0, dark_adaptation - _dark_adaptation_reset_rate * delta)
@@ -2450,10 +2533,11 @@ func _process_survival(delta: float) -> void:
 		return
 
 	if is_flashlight_on and not is_captured:
-		var drain: float = _battery_drain_rate * delta
+		var rate := _battery_drain_rate
+		if GameState.phase==GameState.PHASE_PREP:
+			rate = 0. if GameState.preparation_locked() else _prep_drain_rate
+		var drain := rate*delta*(.8 if _efficient_light else 1.)
 		battery_level = maxf(0.0, battery_level - drain)
-		if GameState != null and GameState.tutorial_active:
-			battery_level = maxf(25.0, battery_level)
 		if flashlight_spot != null:
 			if battery_level <= 0.0:
 				flashlight_spot.light_energy = _base_flashlight_energy
@@ -2461,6 +2545,8 @@ func _process_survival(delta: float) -> void:
 					_beam_mat.set_shader_parameter("intensity_mult", 1.0)
 			elif battery_level <= _battery_low_threshold:
 				var flicker: float = 0.68 + 0.32 * sin(Time.get_ticks_msec() * 0.032)
+				if _efficient_light:
+					flicker = lerpf(flicker,1.,.7)
 				flashlight_spot.light_energy = _base_flashlight_energy * flicker
 				if _beam_mat != null:
 					_beam_mat.set_shader_parameter("intensity_mult", flicker)
@@ -2547,7 +2633,14 @@ func _on_progression_changed(_char_id: String) -> void:
 	_apply_progression_bonuses()
 
 
-func _on_phase_changed(_phase: String) -> void:
+func _on_phase_changed(phase: String) -> void:
+	if phase==GameState.PHASE_CLEANUP and is_carrying_chair:
+		cancel_timed_action()
+		_drop_chair()
+	if phase==GameState.PHASE_PREP:
+		# Los segundos extra de las dificultades accesibles no cuestan más pilas.
+		var budget := float(_survival_cfg.get("prep_battery_budget",20.))
+		_prep_drain_rate = minf(_battery_drain_rate,budget/maxf(1.,GameState.preparation_seconds(GameState.act)))
 	_refresh_control_indicator()
 
 
@@ -2555,6 +2648,9 @@ func _apply_progression_bonuses() -> void:
 	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
 	if prog == null or not prog.has_method("get_attribute_bonus"):
 		return
+	_branch_a = ProgressionManager.get_branch_tier(character_id,"a")
+	_branch_b = ProgressionManager.get_branch_tier(character_id,"b")
+	_efficient_light = character_id==InputRouter.CHAR_MAXIMO and _branch_b>=2
 	if character_id == InputRouter.CHAR_MAXIMO:
 		var courage_bonus: float = clampf(float(prog.call("get_attribute_bonus", character_id, "coraje")), 0.0, 0.75)
 		_fear_gain_rate = _base_fear_gain_rate * (1.0 - courage_bonus)
@@ -2567,5 +2663,7 @@ func _apply_progression_bonuses() -> void:
 		_walk_speed = _base_walk_speed * (1.0 + agil_bonus)
 		var labia_bonus: float = float(prog.call("get_attribute_bonus", character_id, "labia"))
 		_base_chamuyo_radius = float(_abilities_cfg.get("constantino_chamuyo_radius", 10.5)) * (1.0 + labia_bonus)
+		if _branch_a>=1:
+			_base_chamuyo_radius *= 1.2
 		var aim_bonus: float = clampf(float(prog.call("get_attribute_bonus", character_id, "punteria")), 0.0, 0.6)
 		_cooldown_mult = 1.0 - aim_bonus

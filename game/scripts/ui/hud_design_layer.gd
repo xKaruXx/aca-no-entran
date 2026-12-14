@@ -916,6 +916,11 @@ func _refresh_cards(active_id: String) -> void:
 			status = "%s %ds" % [status, int(ceil(float(timers.get(cid, 0.0))))]
 		if GameState.tutorial_action != "call" and twin != null and not twin.is_busy and not twin.coop_prompt.is_empty():
 			status = twin.coop_prompt.replace("[E]", "[" + InputRouter.key_hint(cid, "E", "L", "A") + "]").replace("[Z]", "[" + InputRouter.key_hint(cid,"Z","K","X") + "]")
+		if GameState.phase==GameState.PHASE_SIEGE and twin and twin.can_recover_with_taunt():
+			var switch := ""
+			if InputRouter.coop_mode==InputRouter.MODE_1P and active_id!=cid:
+				switch = "[%s] "%InputRouter.key_hint(cid,"Tab","Tab","LB")
+			status = switch+"[%s] "%InputRouter.key_hint(cid,"Q","I","Y")+tr("HUD_RECOVER_BAG")
 		(c["status"] as Label).text = status
 		var fl_on: bool = twin.is_flashlight_on if twin != null else true
 		var icon: TextureRect = c["icon"]
@@ -973,7 +978,9 @@ func _refresh_banner() -> void:
 			_banner_sub.text = tr("HUD_PHASE_DEFEAT")
 		_:
 			_banner_sub.text = ""
-	if GameState.act > 1 and phase == GameState.PHASE_SIEGE:
+	if GameState.act==1 and phase==GameState.PHASE_SIEGE:
+		pill_text = _fmt_time(GameState.siege_remaining)
+	elif GameState.act > 1 and phase == GameState.PHASE_SIEGE:
 		pill_text = _fmt_time(GameState.siege_remaining) + "   ·   " + tr("HOUSE_LOOT") % [GameState.stolen,GameState.theft_limit()]
 		objective = _noise if _noise_time > 0 else tr("HOUSE_SAVE")
 	_banner_pill.text = pill_text
@@ -1099,7 +1106,7 @@ func _refresh_skills(active_id: String) -> void:
 		[InputRouter.key_hint(active_id, "Q", "I", "Y"), tr("HUD_SKILL_Q_CON") if is_con else tr("HUD_SKILL_Q_MAX")],
 		[InputRouter.key_hint(active_id, "R", "O", "RB"), tr("HUD_SKILL_R_CON") % charges if is_con else tr("HUD_SKILL_R_MAX")],
 		[InputRouter.key_hint(active_id, "F", "Enter", "RT"), tr("HUD_SKILL_F")],
-		[InputRouter.key_hint(active_id, "N", "N", "View"), tr("HUD_SKILL_N")],
+		[InputRouter.key_hint(active_id, "N", "P", "View"), tr("HUD_SKILL_N")],
 	]
 	if coop:
 		_skills_header.text = "P1  /  P2      " + tr("HUD_EXP_LABEL") % GameState.session_exp
@@ -1109,7 +1116,7 @@ func _refresh_skills(active_id: String) -> void:
 			[InputRouter.shared_hint("Shift", "M", "B"), tr("HUD_STATE_SNEAKING")],
 			[InputRouter.shared_hint("F", "Enter", "RT"), tr("HUD_SKILL_F")],
 			[InputRouter.shared_hint("H", "J", "LT"), tr("PEEK_STREET")],
-			[InputRouter.shared_hint("N", "N", "View"), tr("HUD_SKILL_N")],
+			[InputRouter.shared_hint("N", "P", "View / Start"), tr("HUD_SKILL_N")],
 			[InputRouter.key_hint(active_id, "Q", "I", "Y"), "P1  " + tr("HUD_SKILL_Q_MAX")],
 			[InputRouter.key_hint(active_id, "R", "O", "RB"), "P1  " + tr("HUD_SKILL_R_MAX")],
 			[InputRouter.key_hint(InputRouter.CHAR_CONSTANTINO, "Q", "I", "Y"), "P2  " + tr("HUD_SKILL_Q_CON")],

@@ -86,6 +86,10 @@
       "simultaneous_thieves_max": 2,
       "wave_roster": ["chorro_novato", "chorro_novato"],
       "parallel_entries": 1,
+      "entry_gap_seconds": 17.5,
+      "approach_warning_seconds": 6,
+      "escape_window_padding": 0.06,
+      "escape_immunity_seconds": 3.1,
       "prep_seconds": 60,
       "max_lost_loot": 4,
       "exp_multiplier": 0.85
@@ -96,6 +100,8 @@
       "simultaneous_thieves_max": 4,
       "wave_roster": ["chorro_novato", "chorro_fiambre", "chorro_novato", "chorro_fuerte"],
       "parallel_entries": 2,
+      "entry_gap_seconds": 15.0,
+      "approach_warning_seconds": 4,
       "prep_seconds": 45,
       "max_lost_loot": 3,
       "exp_multiplier": 1.0
@@ -106,6 +112,8 @@
       "simultaneous_thieves_max": 6,
       "wave_roster": ["chorro_novato", "chorro_fiambre", "chorro_fuerte", "chorro_novato", "chorro_fuerte"],
       "parallel_entries": 3,
+      "entry_gap_seconds": 12.0,
+      "approach_warning_seconds": 3,
       "prep_seconds": 30,
       "max_lost_loot": 2,
       "exp_multiplier": 1.25
@@ -116,6 +124,8 @@
       "simultaneous_thieves_max": 9,
       "wave_roster": ["chorro_novato", "chorro_fiambre", "chorro_fuerte", "chorro_novato", "chorro_fiambre", "chorro_fuerte"],
       "parallel_entries": 99,
+      "entry_gap_seconds": 9.0,
+      "approach_warning_seconds": 2,
       "prep_seconds": 25,
       "max_lost_loot": 1,
       "exp_multiplier": 1.5
@@ -592,6 +602,7 @@
   "survival": {
     "flashlight_max_battery": 100.0,
     "flashlight_drain_per_second": 0.8,
+    "prep_battery_budget": 20.0,
     "flashlight_low_threshold": 20.0,
     "battery_pickup_restore": 65.0,
     "battery_pickup_max_uses": 2,

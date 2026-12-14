@@ -18,9 +18,17 @@ var power_on := false
 var act := 1
 var unlocked_act := 1
 var in_prologue := false
-var progress_file := "user://house_progress.cfg":
+const SLOT_COUNT := 4
+var active_slot := 1
+var _default_tutorial := true
+var _default_difficulty := "chorros_novatos"
+var _base_file := "user://house_progress.cfg"
+var progress_file: String:
+	get:
+		return slot_file(active_slot)
 	set(value):
-		progress_file = value
+		_base_file = value
+		active_slot = _last_slot()
 		if is_ready and ProgressionManager.is_ready:
 			load_campaign()
 var has_campaign := false
@@ -44,6 +52,7 @@ var tutorial_completed_once: bool = false
 var tutorial_step_index: int = 0
 var tutorial_total_steps: int = 0
 var session_exp: int = 0
+var _comic_practice_paid := false
 var twin_exp := {"maximo": 0, "constantino": 0}
 var act_exp_earned: int = 0
 var tiimo_bond_points: int = 0
@@ -58,15 +67,87 @@ var final_rank: String = "C"
 var final_rank_comment_key: String = "RANK_C_COMMENT"
 
 
+func slot_file(slot: int) -> String:
+	# El primer espacio conserva siempre el archivo de las versiones anteriores.
+	if _base_file.is_empty() or slot==1:
+		return _base_file
+	return _base_file.get_basename()+"_%d.cfg"%slot
+
+
+func _last_slot() -> int:
+	if _base_file.is_empty() or not FileAccess.file_exists(_base_file+".selected"):
+		return 1
+	var selection := ConfigFile.new()
+	if selection.load(_base_file+".selected")==OK:
+		var value = selection.get_value("menu","slot",1)
+		if value is int and value>=1 and value<=SLOT_COUNT and FileAccess.file_exists(slot_file(value)):
+			return value
+	return 1
+
+
+func _readable_campaign(data: ConfigFile) -> bool:
+	var version = data.get_value("campaign","version",1)
+	var level = data.get_value("campaign","unlocked",false)
+	var xp = data.get_value("campaign","exp",0)
+	return version is int and version>=1 and version<=SAVE_VERSION and level is int and xp is int
+
+
+func slot_summary(slot: int) -> Dictionary:
+	if slot<1 or slot>SLOT_COUNT:
+		return {"occupied":false,"valid":false}
+	var path := slot_file(slot)
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return {"occupied":false,"valid":true}
+	var data := ConfigFile.new()
+	if data.load(path)!=OK or not _readable_campaign(data):
+		return {"occupied":true,"valid":false}
+	var level = data.get_value("campaign","unlocked")
+	var xp = data.get_value("campaign","exp",0)
+	var diff = data.get_value("campaign","difficulty",_default_difficulty)
+	if not diff is String or diff not in ConfigLoader.get_difficulty_keys():
+		diff = _default_difficulty
+	var stamp := Time.get_datetime_dict_from_unix_time(FileAccess.get_modified_time(path)+Time.get_time_zone_from_system().bias*60)
+	return {"occupied":true,"valid":true,"act":clampi(level,1,plan.acts.size()),"xp":maxi(xp,0),
+		"difficulty":diff,"date":"%02d/%02d/%04d  %02d:%02d"%[stamp.day,stamp.month,stamp.year,stamp.hour,stamp.minute]}
+
+
+func select_slot(slot: int, replace := false) -> bool:
+	if not is_ready or phase!=PHASE_MENU or in_prologue or is_notebook_open or slot<1 or slot>SLOT_COUNT or _base_file.is_empty():
+		return false
+	var info := slot_summary(slot)
+	if not info.valid:
+		return _save_error()
+	var old_slot := active_slot
+	active_slot = slot
+	if replace or not info.occupied:
+		if not start_new_campaign():
+			active_slot = old_slot
+			return false
+	else:
+		load_campaign()
+		if save_problem:
+			active_slot = old_slot
+			load_campaign()
+			return false
+	# El archivo de selección sólo recuerda qué cuaderno se usó por última vez.
+	var selection := ConfigFile.new()
+	selection.set_value("menu","slot",slot)
+	if selection.save(_base_file+".selected")!=OK:
+		_save_error()
+	act = unlocked_act
+	total_thieves = wave_roster().size()
+	EventBus.difficulty_changed.emit(selected_difficulty)
+	return true
+
+
 func load_campaign() -> void:
 	var data := ConfigFile.new()
 	_incompatible_save = false
 	save_problem = false
 	if not progress_file.is_empty() and FileAccess.file_exists(progress_file):
 		var result := data.load(progress_file)
-		var version = data.get_value("campaign","version",1)
 		# No sobrescribir una partida de una versión posterior ni un archivo ilegible.
-		if result != OK or not (version is int) or version > SAVE_VERSION:
+		if result != OK or not _readable_campaign(data):
 			_incompatible_save = true
 			_save_error()
 			data.clear()
@@ -84,12 +165,12 @@ func _restore_campaign(data: ConfigFile) -> void:
 	_update_bond_level()
 	var completed = data.get_value("campaign","tutorial_complete",false)
 	tutorial_completed_once = completed is bool and completed
-	var tutorial = data.get_value("campaign","tutorial_enabled",ConfigLoader.game_config.tutorial.enabled)
-	if tutorial is bool:
-		ConfigLoader.game_config.tutorial.enabled = tutorial
-	var difficulty = data.get_value("campaign","difficulty","")
-	if difficulty is String and difficulty in ConfigLoader.get_difficulty_keys():
-		selected_difficulty = difficulty
+	var practice = data.get_value("campaign","comic_practice",tutorial_completed_once)
+	_comic_practice_paid = practice is bool and practice
+	var tutorial = data.get_value("campaign","tutorial_enabled",_default_tutorial)
+	ConfigLoader.game_config.tutorial.enabled = tutorial if tutorial is bool else _default_tutorial
+	var difficulty = data.get_value("campaign","difficulty",_default_difficulty)
+	selected_difficulty = difficulty if difficulty is String and difficulty in ConfigLoader.get_difficulty_keys() else _default_difficulty
 	# El formato original sólo guardaba el acto. Cada acto abierto acredita
 	# exactamente los hitos anteriores, también al migrar ese formato.
 	var notebook = data.get_value("campaign","notebook",{})
@@ -124,6 +205,7 @@ func save_campaign() -> bool:
 	data.set_value("campaign","version",SAVE_VERSION)
 	data.set_value("campaign","unlocked",unlocked_act)
 	data.set_value("campaign","exp",session_exp)
+	data.set_value("campaign","comic_practice",_comic_practice_paid)
 	data.set_value("campaign","tiimo",tiimo_bond_points)
 	data.set_value("campaign","tutorial_complete",tutorial_completed_once)
 	data.set_value("campaign","tutorial_enabled",ConfigLoader.game_config.tutorial.enabled)
@@ -140,6 +222,8 @@ func start_new_campaign() -> bool:
 	# también el cuaderno y el vínculo que están en memoria.
 	if phase != PHASE_MENU or in_prologue:
 		return false
+	if not slot_summary(active_slot).valid:
+		return _save_error()
 	var data := ConfigFile.new()
 	data.set_value("campaign","version",SAVE_VERSION)
 	data.set_value("campaign","unlocked",1)
@@ -187,7 +271,8 @@ func can_advance() -> bool:
 
 
 func theft_limit() -> int:
-	return ceili(total_thieves * 0.5)
+	var difficulty := ConfigLoader.get_difficulty(selected_difficulty)
+	return clampi(int(difficulty.get("max_lost_loot",total_thieves)),1,ceili(total_thieves*.5))
 
 
 func record_theft() -> void:
@@ -204,7 +289,10 @@ func _ready() -> void:
 		push_error("[GameState] FAIL FAST: ConfigLoader no es valido.")
 		return
 	var timings_cfg: Dictionary = ConfigLoader.get_gameplay_timings_config()
-	selected_difficulty = str(timings_cfg.get("default_difficulty", "chorros_novatos"))
+	_default_difficulty = str(timings_cfg.get("default_difficulty", "chorros_novatos"))
+	_default_tutorial = ConfigLoader.is_tutorial_enabled()
+	selected_difficulty = _default_difficulty
+	active_slot = _last_slot()
 	reset_for_act1(true)
 	is_ready = true
 
@@ -351,10 +439,11 @@ func register_cleanup_cleaned() -> void:
 func finish_express_cleanup() -> void:
 	if phase != PHASE_CLEANUP:
 		return
-	if not had_any_capture and stolen == 0:
+	var cleared := routed_thieves>=total_thieves and stolen==0
+	if not had_any_capture and cleared:
 		add_exp("perfect_act_no_capture")
 	_compute_final_rank()
-	finish_act(true, "HUD_REASON_ALL_ROUTED")
+	finish_act(true,"HUD_REASON_ALL_ROUTED" if cleared else "HUD_REASON_SURVIVED")
 
 
 func _compute_final_rank() -> void:
@@ -364,7 +453,7 @@ func _compute_final_rank() -> void:
 	var a_thr: float = float(cleanup_cfg.get("rank_a_cleanup_ratio", 0.6))
 	var b_thr: float = float(cleanup_cfg.get("rank_b_cleanup_ratio", 0.3))
 
-	if ratio >= s_thr and not had_any_capture and stolen == 0:
+	if ratio >= s_thr and not had_any_capture and stolen == 0 and routed_thieves>=total_thieves:
 		final_rank = "S"
 		final_rank_comment_key = "RANK_S_COMMENT"
 	elif ratio >= a_thr:
@@ -416,17 +505,24 @@ func set_tutorial_state(active: bool, can_start_wave: bool, step_index: int, tot
 
 
 # Aporte del acto al total compartido que financia el cuaderno.
-func reward_twin(cid: String, reward_key: String) -> void:
+func reward_twin(cid: String, reward_key: String, times := 1) -> void:
 	if twin_exp.has(cid):
-		var points := add_exp(reward_key)
+		var points := add_exp(reward_key,times)
 		twin_exp[cid] += points
 
 
-func add_exp(reward_key: String) -> int:
+func practice_comedy(cid: String) -> void:
+	# Una única práctica guiada por campaña. En el asedio se cobra por acertar.
+	if phase==PHASE_PREP and tutorial_active and tutorial_action=="comic" and not _comic_practice_paid:
+		_comic_practice_paid = true
+		reward_twin(cid,"comedic_skill")
+
+
+func add_exp(reward_key: String, times := 1) -> int:
 	if not ConfigLoader.is_valid:
 		return 0
 	var base_exp: int = ConfigLoader.get_exp_reward(reward_key)
-	return add_raw_exp(base_exp, reward_key)
+	return add_raw_exp(base_exp*times, reward_key)
 
 
 func add_raw_exp(base_amount: int, reason_key: String) -> int:
@@ -450,7 +546,8 @@ func add_raw_exp(base_amount: int, reason_key: String) -> int:
 
 
 func add_tiimo_bond(points: int) -> bool:
-	if points <= 0:
+	# La pantufla sigue llamando a Tiimo, pero sólo se premia subir el vínculo.
+	if points <= 0 or tiimo_bond_points>=tiimo_bond_threshold:
 		return false
 	var prev_level: int = tiimo_bond_level
 	tiimo_bond_points = mini(tiimo_bond_threshold, tiimo_bond_points + points)

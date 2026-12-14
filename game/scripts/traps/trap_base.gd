@@ -29,6 +29,7 @@ var _chain_cooldown := .0
 
 
 func _ready() -> void:
+	add_to_group("floor_traps")
 	for original in silla_visual.get_children():
 		original.hide()
 	_chair = HOME_ART.spawn(silla_visual,"Silla",Vector3.UP*.425)
@@ -81,6 +82,8 @@ func _notice_reset() -> void:
 	notice_chance = 0.0
 	if placer_id in InputRouter.PLAYABLE_IDS and (trap_id in GameState.TRAP_ORDER or trap_id == "alfombra"):
 		notice_chance = float(ConfigLoader.get_character_config(placer_id).get("trap_notice_chance", 0.0))
+		if placer_id==InputRouter.CHAR_MAXIMO and ProgressionManager.has_skill(placer_id,"a",2):
+			notice_chance *= .5
 
 
 # Una sola oportunidad de reaccionar por ladrón. El charco sigue ahí para el siguiente.
@@ -122,10 +125,7 @@ func _physics_process(delta: float) -> void:
 		if not thief.can_trigger_trap():
 			continue
 		# Los pies deben alcanzar el dibujo de la trampa. El cuerpo detecta antes por el radio de su cápsula.
-		var contact_radius := float(_trap_cfg.trigger_radius)
-		if trap_id in ["red","alarma","harina"]:
-			contact_radius = .72
-		if thief.global_position.distance_to(global_position) > contact_radius + (.35 if trap_id == "silla" else 0.):
+		if thief.global_position.distance_to(global_position)>_reach():
 			continue
 		var id: int = thief.get_instance_id()
 		if _cooldown_by_thief_id.has(id) or _spots_trap(thief, id):
@@ -134,6 +134,12 @@ func _physics_process(delta: float) -> void:
 		_trigger_on_thief(thief)
 		if _charges_left <= 0:
 			break
+
+
+func _reach() -> float:
+	if trap_id in ["red","alarma","harina"]:
+		return .72
+	return float(_trap_cfg.trigger_radius)+(.35 if trap_id=="silla" else 0.)
 
 
 func _piece_hits(body: RigidBody3D) -> bool:
@@ -153,7 +159,41 @@ func _piece_hits(body: RigidBody3D) -> bool:
 	return true
 
 
-func _trigger_on_thief(thief: ThiefNovato) -> void:
+func _linked_target() -> ThiefNovato:
+	for actor in get_overlapping_bodies():
+		if actor is ThiefNovato and actor.can_trigger_trap() and not _cooldown_by_thief_id.has(actor.get_instance_id()):
+			if actor.global_position.distance_to(global_position)<=_reach():
+				return actor
+	return null
+
+
+func _chain_neighbor() -> void:
+	# Una sola pieza vecina. Una superficie sin nadie encima no gasta
+	# su carga ni golpea a distancia. La alarma y la nube son autónomas.
+	var at := global_position+Vector3.UP*.12
+	var best := 2.
+	var linked: TrapBase
+	var target: ThiefNovato
+	for other: TrapBase in get_tree().get_nodes_in_group("floor_traps"):
+		if other==self or other._charges_left<=0 or other._chain_cooldown>0. or other.is_queued_for_deletion():
+			continue
+		var d := other.global_position.distance_to(global_position)
+		if d>best:
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(at,other.global_position+Vector3.UP*.12,1)
+		if get_world_3d().direct_space_state.intersect_ray(ray):
+			continue
+		var victim := other._linked_target()
+		if not victim and other.trap_id not in ["alarma","harina"]:
+			continue
+		linked = other
+		best = d
+		target = victim
+	if linked:
+		linked._trigger_on_thief(target,true)
+
+
+func _trigger_on_thief(thief: ThiefNovato, linked := false) -> void:
 	if _charges_left<=0 or (not thief and trap_id not in ["alarma","harina"]):
 		return
 	_chain_cooldown = _retrigger_cooldown
@@ -188,7 +228,7 @@ func _trigger_on_thief(thief: ThiefNovato) -> void:
 	var victims: Array[ThiefNovato] = []
 	if thief:
 		victims.append(thief)
-	else:
+	if linked or not thief:
 		EventBus.onomatopoeia_requested.emit("ONOM_CHAIN",global_position+Vector3.UP*1.85,Color("#90e5bd"))
 	if trap_id == "harina":
 		for other: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
@@ -227,6 +267,8 @@ func _trigger_on_thief(thief: ThiefNovato) -> void:
 	if placer_id == InputRouter.CHAR_MAXIMO and not victims.is_empty():
 		GameState.reward_twin(placer_id, "trap_tier_1")
 	_charges_left -= 1
+	if thief and not linked and placer_id==InputRouter.CHAR_MAXIMO and ProgressionManager.has_skill(placer_id,"a",3):
+		_chain_neighbor()
 	if _charges_left <= 0:
 		if not recycled and trap_id in GameState.TRAP_ORDER:
 			var scraps := preload("res://scripts/traps/remnants.gd").new()

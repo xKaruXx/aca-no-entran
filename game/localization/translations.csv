@@ -1,4 +1,10 @@
 keys,es,en,pt_BR,ko,zh_CN,ja
+ONOM_SACK_TAUNT,¡Se me cae la bolsa!,I'm losing the bag!,A sacola vai cair!,가방이 떨어진다!,袋子要掉了！,袋が落ちる！
+HUD_RECOVER_BAG,¡Burlate!,Taunt!,Provoque!,놀리기!,嘲讽！,挑発！
+SLOTS_TITLE,Mis partidas,Save files,Minhas partidas,저장 파일,存档,セーブデータ
+SLOT_EMPTY,Espacio libre,Empty slot,Espaço livre,빈 슬롯,空存档位,空きスロット
+SLOT_RESET,Reiniciar partida %d,Reset save %d,Reiniciar partida %d,저장 파일 %d 초기화,重置存档 %d,データ %d をリセット
+SLOT_UNAVAILABLE,No se pudo leer esta partida,Save unavailable,Não foi possível ler esta partida,저장 파일을 읽을 수 없습니다,无法读取存档,データを読み込めません
 ONOM_TWIN_AMBUSH,¡En equipo!,Teamwork!,Em dupla!,팀워크!,完美配合！,連携成功！
 ONOM_CHAIN,¡En cadena!,Chain reaction!,Em cadeia!,연쇄 반응!,连锁反应！,連鎖反応！
 CHEST_WAIT,¡Dame una mano!,Give me a hand!,Me dá uma mão!,도와줘!,帮我一下！,手伝って！
@@ -74,6 +80,7 @@ HUD_THIEVES_LEFT,Chorros,Burglars,Ladrões,도둑,小偷,ドロボウ
 HUD_CAPTURED,En penitencia,Grounded,De castigo,벌 서는 중,被罚站,おしおき中
 HUD_TRAP_LABEL,Trampa,Trap,Armadilha,함정,陷阱,わな
 HUD_REASON_ALL_ROUTED,¡Todos los chorros huyeron en ridículo!,All burglars fled in shame!,Todos os ladrões fugiram!,도둑들이 전부 도망쳤어!,小偷们全狼狈逃跑了！,ドロボウたちは全員逃げ出した！
+HUD_REASON_SURVIVED,¡Aguantaron el asedio!,You held out!,Vocês resistiram!,끝까지 버텼어!,守住了！,守りきった！
 HUD_REASON_BOTH_CAPTURED,Atraparon a los dos gemelos.,Both twins were caught.,Os dois gêmeos foram pegos.,쌍둥이 둘 다 잡혔어.,双胞胎都被抓住了。,ふたご両方つかまった。
 HUD_REASON_RESCUE_TIMEOUT,Se acabó el tiempo de rescate.,Rescue timer expired.,Acabou o tempo de resgate.,구출 시간이 끝났어.,救援时间到了。,救出タイムアウト。
 HUD_RESTART_HINT,F4: Reiniciar Acto 1,F4: Restart Act 1,F4: Reiniciar Ato 1,F4: 1막 재시작,F4：重开第1幕,F4: 第1幕リスタート

@@ -10,7 +10,7 @@ const CHAR_CONSTANTINO: String = "constantino"
 const PLAYABLE_IDS: Array[String] = [CHAR_MAXIMO, CHAR_CONSTANTINO]
 const TRACKED_JOY_BUTTONS: Array[int] = [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER]
 const P2_KEYS := ["p2_move_up", "p2_move_down", "p2_move_left", "p2_move_right", "p2_sneak",
-	"p2_interact", "p2_tool_use", "p2_cycle_trap", "p2_ability_1", "p2_ability_2", "p2_peek", "p2_jump"]
+	"p2_interact", "p2_tool_use", "p2_cycle_trap", "p2_ability_1", "p2_ability_2", "p2_peek", "p2_jump", "p2_toggle_notebook"]
 signal hints_changed
 # El test sustituye sólo el inventario de dispositivos. Los eventos los procesa Godot.
 var _pad_source: Callable = Input.get_connected_joypads
@@ -34,7 +34,11 @@ var _prev_joy_button_pressed: Dictionary = {}
 var _joy_button_just_pressed: Dictionary = {}
 var _mouse_wheel_cycle_pending: bool = false
 var _tiimo_shortcut_frame := -1
-var _view_frame := -1
+var _notebook_frame := -1
+# Sólo se reserva el cuaderno en una partida local en curso. El menú y 1P
+# conservan acceso libre a las tres fichas.
+var notebook_owner := ""
+var notebook_device := -1
 var _sneak_toggle_states: Dictionary = {
 	CHAR_MAXIMO: false,
 	CHAR_CONSTANTINO: false,
@@ -81,8 +85,12 @@ func _ready() -> void:
 	is_ready = true
 
 
-func _on_pad_changed(_device: int, _connected: bool) -> void:
+func _on_pad_changed(device: int, connected: bool) -> void:
 	_pad_hints.clear()
+	if not connected and device == notebook_device:
+		# Si se desconecta el mando, el teclado puede terminar la misma pausa.
+		notebook_device = -1
+		_pad_hints[notebook_owner] = false
 	_stick_active.clear()
 	_prev_joy_button_pressed.clear()
 	_prev_joy_trigger_pressed.clear()
@@ -133,8 +141,47 @@ func is_peeking(char_id: String) -> bool:
 	return Input.is_action_pressed("p2_peek" if p2 else "peek")
 
 
+func _local_play() -> bool:
+	return coop_mode == MODE_2P_LOCAL and GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE, GameState.PHASE_CLEANUP]
+
+
+func blocks_notebook_input(event: InputEvent) -> bool:
+	if not GameState.is_notebook_open or notebook_owner.is_empty():
+		return false
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		return event.device != notebook_device
+	if event is InputEventKey or event is InputEventMouse:
+		return notebook_device >= 0
+	return false
+
+
+func can_edit_notebook(cid: String) -> bool:
+	return notebook_owner.is_empty() or cid == notebook_owner or cid == "tiimo"
+
+
+func _toggle_notebook(player: String, device := -1) -> void:
+	if _notebook_frame == Engine.get_physics_frames():
+		return
+	if GameState.is_notebook_open:
+		if not notebook_owner.is_empty() and (player != notebook_owner or device != notebook_device):
+			return
+	elif _local_play():
+		notebook_owner = player
+		notebook_device = device
+	_notebook_frame = Engine.get_physics_frames()
+	EventBus.notebook_toggle_requested.emit()
+
+
+func release_notebook() -> void:
+	notebook_owner = ""
+	notebook_device = -1
+
+
 func _input(event: InputEvent) -> void:
 	if not is_ready or GameState.in_prologue:
+		return
+	if blocks_notebook_input(event):
+		get_viewport().set_input_as_handled()
 		return
 	var player := CHAR_MAXIMO
 	var pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
@@ -165,6 +212,9 @@ func _input(event: InputEvent) -> void:
 					break
 	elif not (event is InputEventMouseButton and event.is_pressed()):
 		return
+	if GameState.is_notebook_open and not notebook_owner.is_empty():
+		# El teclado comparte flechas y Enter. Navegar no reasigna la ficha.
+		player = notebook_owner
 	var moving: bool = event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]
 	if event is InputEventKey:
 		for direction in ["move_left", "move_right", "move_up", "move_down", "p2_move_left", "p2_move_right", "p2_move_up", "p2_move_down"]:
@@ -178,12 +228,9 @@ func _input(event: InputEvent) -> void:
 		hints_changed.emit()
 	if event is InputEventJoypadButton:
 		var button := (event as InputEventJoypadButton).button_index
-		if button == JOY_BUTTON_BACK:
-			# Ambos mandos comparten el cuaderno. Dos pulsaciones simultáneas lo abren una vez.
+		if button == JOY_BUTTON_BACK or (button == JOY_BUTTON_START and _local_play()):
 			get_viewport().set_input_as_handled()
-			if _view_frame != Engine.get_physics_frames():
-				_view_frame = Engine.get_physics_frames()
-				EventBus.notebook_toggle_requested.emit()
+			_toggle_notebook(player, event.device)
 			return
 		if not GameState.is_notebook_open and GameState.phase in [GameState.PHASE_DEFEAT, GameState.PHASE_VICTORY]:
 			if button == JOY_BUTTON_B:
@@ -216,9 +263,13 @@ func _physics_process(_delta: float) -> void:
 	_poll_joy_edges()
 	if GameState.in_prologue:
 		return
+	if not GameState.is_notebook_open and not notebook_owner.is_empty():
+		release_notebook()
 	if Input.is_action_just_pressed("toggle_notebook"):
-		EventBus.notebook_toggle_requested.emit()
-	if Input.is_action_just_pressed("toggle_menu"):
+		_toggle_notebook(CHAR_MAXIMO)
+	if _local_play() and Input.is_action_just_pressed("p2_toggle_notebook"):
+		_toggle_notebook(CHAR_CONSTANTINO)
+	if Input.is_action_just_pressed("toggle_menu") and notebook_device < 0:
 		EventBus.menu_toggle_requested.emit()
 
 	if GameState != null and GameState.is_ready and (GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open):

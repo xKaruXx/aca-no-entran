@@ -49,22 +49,21 @@ func _ready() -> void:
 	await tap("jump")
 	check(not m.jump.flight and m.global_position.y<.02,"salto bloqueado")
 	GameState.add_raw_exp(360,"test")
-	await tap("toggle_notebook")
-	check(GameState.is_notebook_open,"abrir cuaderno")
-	check(get_viewport().gui_get_focus_owner() in hud._nb_char_buttons.values(),"foco inicial en el gemelo")
 	for twin in [m,c]:
 		var cid: String = twin.character_id
-		hud._on_notebook_select_char(cid)
-		await wait_frames(2)
+		var shortcut := "toggle_notebook" if twin == m else "p2_toggle_notebook"
+		await tap(shortcut)
+		check(GameState.is_notebook_open and hud._nb_selected_char==cid, "abrir cuaderno "+cid)
+		check(get_viewport().gui_get_focus_owner()==hud._nb_char_buttons[cid],"foco inicial en "+cid)
 		var btn: Button = hud.find_child("LearnJump",true,false)
 		check(btn!=null and not btn.disabled,"compra disponible "+cid)
 		btn.pressed.emit()
 		await wait_frames(2)
 		check(ProgressionManager.knows_jump(cid) and ProgressionManager.get_spent_points(cid)==1,"gasto único "+cid)
 		check(not ProgressionManager.learn_jump(cid),"no se puede duplicar")
+		await tap(shortcut)
+		check(not GameState.is_notebook_open,"volver al juego")
 	check(not ProgressionManager.learn_jump("tiimo"),"habilidad de los gemelos")
-	await tap("toggle_notebook")
-	check(not GameState.is_notebook_open,"volver al juego")
 	check(m.jump.cooldown == 0., "se puede saltar de inmediato al aprender")
 	for id in ["move_down","move_left","p2_move_down","p2_move_left"]:
 		Input.action_press(id)

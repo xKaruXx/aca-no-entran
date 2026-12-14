@@ -64,6 +64,7 @@ var _toy_reaction := ""
 var _net: Node3D
 var _hop_elapsed := 0.0
 var _distraction_cd := 0.0
+var _packing_bark_used := false
 var _has_loot := false
 var _bag: MeshInstance3D
 var _lifted_prop: MeshInstance3D
@@ -97,6 +98,7 @@ var _seating := false
 var _seat_seconds := 1.45
 var _seat_progress := 0.0
 var _seat_start := Vector3.ZERO
+var _seat_anchor := Vector3.ZERO
 var _seat_yaw := 0.0
 var _work_phase := 0.0
 var _gesture_time := 0.0
@@ -249,6 +251,7 @@ func _ready() -> void:
 
 func setup_entry(entry: InteractiveEntry, p_patrol_waypoints: Array[Vector3], p_penitence_spot: Vector3, p_rescue_seconds: float, p_start_wp_idx: int = 0) -> void:
 	_assigned_entry = entry
+	_packing_bark_used = false
 	exit_point = entry.get_outside_position()
 	patrol_waypoints = p_patrol_waypoints
 	_penitence_spot = p_penitence_spot
@@ -399,7 +402,7 @@ func apply_sketch_mark(bonus_mult: float) -> bool:
 
 
 func can_be_taunted() -> bool:
-	return state != State.FLEEING and taunt_window_remaining > 0.0 and not taunted_this_hit
+	return not _crossing and state != State.FLEEING and taunt_window_remaining > 0.0 and not taunted_this_hit
 
 
 func apply_taunt_hit(moral_damage: float, enrage_mult: float, enrage_seconds: float, taunter: BaseCharacter) -> bool:
@@ -407,6 +410,11 @@ func apply_taunt_hit(moral_damage: float, enrage_mult: float, enrage_seconds: fl
 		return false
 	taunted_this_hit = true
 	taunt_window_remaining = 0.0
+	# Con las manos ocupadas sólo hay un instante para recuperar la bolsa.
+	# La nube por sí sola lo demora. Constantino tiene que rematar a tiempo.
+	if _has_loot and is_instance_valid(taunter) and not taunter.is_hidden and not taunter.is_captured:
+		_enter_fleeing()
+		return true
 	apply_environmental_moral_damage(moral_damage * _taunt_moral_mult)
 	if state != State.FLEEING and taunter != null and not taunter.is_hidden and not taunter.is_captured:
 		_enrage_timer = enrage_seconds*_instinct.temper
@@ -425,22 +433,32 @@ func apply_taunt_hit(moral_damage: float, enrage_mult: float, enrage_seconds: fl
 	return true
 
 
-func apply_gas_hit(moral_damage: float, stun_seconds: float) -> void:
-	if state == State.FLEEING or _net:
-		return
+func apply_gas_hit(moral_damage: float, stun_seconds: float) -> bool:
+	# Durante la entrada, BREACHING distingue el ingreso de una retirada.
+	# Una interrupción antes de apoyar los pies adentro falsearía la salida.
+	if not can_trigger_trap() or _net:
+		return false
 	_clear_toy()
 	_drop_carried_twin(true, "gas")
 	apply_environmental_moral_damage(moral_damage)
 	if state != State.FLEEING:
+		if _has_loot and not can_be_taunted():
+			taunt_window_remaining = float(ConfigLoader.get_abilities_config().get("constantino_taunt_window_seconds",3.))
+			taunted_this_hit = false
+			EventBus.onomatopoeia_requested.emit("ONOM_SACK_TAUNT",global_position+Vector3.UP*2.15,Color("#ffde73"))
+		elif not _has_loot:
+			_stealing = 0.
+			Motion.restore_loot(self)
 		_toy_reaction = "gas"
 		state = State.TRAPPED_STUN
 		_state_timer = maxf(_state_timer, stun_seconds)
 		_slide_velocity = Vector3.ZERO
+	return true
 
 
-func apply_sound_confusion(moral_damage: float, stun_seconds: float) -> void:
-	if state == State.FLEEING or _net:
-		return
+func apply_sound_confusion(moral_damage: float, stun_seconds: float) -> bool:
+	if not can_trigger_trap() or _net:
+		return false
 	_clear_toy()
 	_drop_carried_twin(true, "sound")
 	apply_environmental_moral_damage(moral_damage)
@@ -451,6 +469,7 @@ func apply_sound_confusion(moral_damage: float, stun_seconds: float) -> void:
 		_slide_velocity = Vector3.ZERO
 		_target_twin = null
 		_set_cone_color(_cone_color_alert)
+	return true
 
 
 func _physics_process(delta: float) -> void:
@@ -841,6 +860,36 @@ func _process_grabbing_twin(delta: float) -> void:
 		_begin_carrying_twin()
 
 
+func _safe_drop_position(twin: BaseCharacter, direction: Vector3, distance: float) -> Vector3:
+	# Al levantarlo se desactiva la cápsula. Barrerla desde los pies del
+	# ladrón impide que la caída salte un muro o termine dentro de un mueble.
+	var origin := Vector3(global_position.x,0.,global_position.z)
+	if not is_inside_tree() or not is_instance_valid(twin.collision_shape):
+		return origin
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = twin.collision_shape.shape
+	query.collision_mask = 1
+	query.exclude = [get_rid(),twin.get_rid()]
+	query.margin = .015
+	query.transform = Transform3D(Basis(),origin+Vector3.UP*.03)*twin.collision_shape.transform
+	var space := get_world_3d().direct_space_state
+	var best := origin
+	var longest := 0.
+	for angle: float in [0.,PI*.25,-PI*.25,PI*.5,-PI*.5,PI*.75,-PI*.75,PI]:
+		query.motion = direction.rotated(Vector3.UP,angle)*distance
+		var reach := space.cast_motion(query)[0]
+		if reach<=longest:
+			continue
+		var landing := origin+query.motion*reach
+		if house and house.room_at(landing).is_empty():
+			continue
+		best = landing
+		longest = reach
+		if reach>=1.:
+			break
+	return best
+
+
 func _succeed_escape_qte() -> void:
 	var freed_twin: BaseCharacter = _carried_twin
 	_carried_twin = null
@@ -848,7 +897,7 @@ func _succeed_escape_qte() -> void:
 	push_dir.y = 0.0
 	push_dir = push_dir.normalized() if push_dir.length_squared() > 0.001 else Vector3.FORWARD
 	if freed_twin != null:
-		freed_twin.escape_from_grab(global_position + push_dir * _escape_push_distance, _escape_immunity_seconds)
+		freed_twin.escape_from_grab(_safe_drop_position(freed_twin,push_dir,_escape_push_distance), _escape_immunity_seconds)
 		if EventBus != null:
 			EventBus.escape_qte_updated.emit(freed_twin.character_id, false, 0.0, 0.0, 0.0, 0.0)
 			EventBus.twin_carry_freed.emit(freed_twin.character_id, "qte_escaped")
@@ -875,6 +924,7 @@ func _begin_carrying_twin() -> void:
 		state = State.PATROL
 		return
 	_carried_twin.set_being_carried(self)
+	_seat_anchor = house.capture_origin(_penitence_spot,_carried_twin) if house else _penitence_spot
 	if EventBus != null:
 		EventBus.escape_qte_updated.emit(_carried_twin.character_id, false, 0.0, 0.0, 0.0, 0.0)
 	state = State.CARRYING_TWIN
@@ -893,7 +943,7 @@ func _plan_carry_path() -> void:
 		return
 	var graph := AStar3D.new()
 	graph.add_point(0, global_position)
-	graph.add_point(1, _carried_twin.seat_position(_penitence_spot))
+	graph.add_point(1, _carried_twin.seat_position(_seat_anchor))
 	for point in _carry_waypoints + patrol_waypoints:
 		graph.add_point(graph.get_point_count(), point)
 	for i in graph.get_point_count():
@@ -915,7 +965,7 @@ func _process_carrying_twin(delta: float) -> void:
 		_set_cone_color(_cone_color_patrol)
 		return
 
-	var seat := _carried_twin.seat_position(_penitence_spot)
+	var seat := _carried_twin.seat_position(_seat_anchor)
 	var offset := seat - global_position
 	if _seating or offset.length() <= _carry_deliver_radius:
 		if not _seating:
@@ -959,7 +1009,7 @@ func _drop_carried_twin(freed: bool, reason: String) -> void:
 		var side: Vector3 = global_basis * visual_root.basis.x if visual_root != null else Vector3.RIGHT
 		side.y = 0.0
 		side = side.normalized() if side.length_squared() > 0.001 else Vector3.RIGHT
-		twin.release_from_carry(global_position + side * 0.9, _escape_immunity_seconds)
+		twin.release_from_carry(_safe_drop_position(twin,side,.9), _escape_immunity_seconds)
 		if EventBus != null:
 			EventBus.twin_carry_freed.emit(twin.character_id, reason)
 			EventBus.onomatopoeia_requested.emit("ONOM_RESCUED", twin.global_position + Vector3(0.0, 1.6, 0.0), Color("#22c55e"))
@@ -1104,7 +1154,7 @@ func _finish_flee() -> void:
 
 
 func _capture_twin(twin: BaseCharacter) -> void:
-	twin.set_captured(_penitence_spot, _rescue_seconds)
+	twin.set_captured(_seat_anchor, _rescue_seconds)
 	if EventBus != null:
 		EventBus.onomatopoeia_requested.emit("ONOM_CAUGHT", twin.global_position + Vector3(0.0, 1.5, 0.0), Color("#ef4444"))
 	_target_twin = null
@@ -1161,18 +1211,47 @@ func hear_ambient(at: Vector3, radius: float) -> void:
 
 
 func _on_decoy_noise_emitted(world_pos: Vector3, radius: float, lure_owner := "") -> void:
+	if _crossing:
+		return
 	if house and (_distraction_cd > 0 or (state == State.INVESTIGATE and not _following_noise)):
 		return
 	if state != State.PATROL and state != State.ENTERING and state != State.INVESTIGATE:
 		return
 	var dist: float = Vector2(world_pos.x - global_position.x, world_pos.z - global_position.z).length()
 	if dist <= radius:
-		_lured_by = lure_owner
+		# La guardia puede cortar el embolsado una vez por ladrón. Si vuelve
+		# a intentarlo, hace falta dar la orden o preparar otro señuelo.
+		var guard := lure_owner == TiimoDog.GUARD_BARK
+		if guard and _packing():
+			if _packing_bark_used:
+				return
+			_packing_bark_used = true
+		var bark := guard or lure_owner == "tiimo"
+		_lured_by = "" if bark else lure_owner
 		_following_noise = false
 		_distraction_cd = 9.0
 		_investigate_target = Vector3(world_pos.x, 0.0, world_pos.z)
 		_investigate_wait = 2.5*_instinct.temper
+		if bark:
+			var grip := ProgressionManager.get_attribute_bonus("tiimo","mordida")
+			_investigate_wait *= 1.+grip+(.3 if ProgressionManager.has_skill("tiimo","a",2) else 0.)
 		state = State.INVESTIGATE
+
+
+func stumble_over_tiimo() -> bool:
+	# Finta breve sin daño, ruido, premios ni liberación de una captura.
+	if state not in [State.ENTERING,State.PATROL,State.INVESTIGATE,State.CHASE]:
+		return false
+	if _crossing or _packing() or _has_loot or _net:
+		return false
+	_clear_toy()
+	_toy_reaction = "bloques"
+	_state_timer = .85
+	_slide_velocity = Vector3.ZERO
+	velocity = Vector3.ZERO
+	_target_twin = null
+	state = State.TRAPPED_BLOCKED
+	return true
 
 
 func _holds_torch() -> bool:
@@ -1224,7 +1303,8 @@ func _scan_for_twins(_delta: float) -> bool:
 			continue
 
 		var angle: float = forward_xz.angle_to(to_twin.normalized())
-		if angle > _vision_half_angle_rad and not GameState.power_on:
+		# La luz restablece el alcance de la vista, pero sigue mirando al frente.
+		if angle > _vision_half_angle_rad:
 			continue
 
 		var ray_from: Vector3 = global_position + Vector3(0.0, 1.0, 0.0)
@@ -1349,6 +1429,15 @@ func _steer_toward(target_pos: Vector3, speed: float, delta: float, allow_avoid:
 
 	var move_dir: Vector3 = desired
 	if is_on_wall():
+		# Al tropezar repetidamente con un gemelo, mirar hacia el contacto
+		# en lugar de seguir mirando de costado al deslizarse. La detección
+		# normal sigue comprobando el cono, la visibilidad y la inmunidad.
+		if _state_stuck_timer >= .35 and state in [State.PATROL,State.ENTERING,State.INVESTIGATE]:
+			for i in get_slide_collision_count():
+				var twin := get_slide_collision(i).get_collider() as BaseCharacter
+				if twin and not twin.is_hidden and not twin.is_captured and not twin.is_being_carried:
+					facing = twin.global_position-global_position
+					break
 		var wall_n: Vector3 = get_wall_normal()
 		wall_n.y = 0.0
 		if wall_n.length_squared() > 0.001:
@@ -1407,7 +1496,11 @@ func _load_stats(cfg: Dictionary) -> void:
 		_qte_cursor_speed = float(ce.get("qte_cursor_speed", 1.15))
 		_qte_sweet_min = float(ce.get("qte_sweet_spot_min", 0.36))
 		_qte_sweet_max = float(ce.get("qte_sweet_spot_max", 0.64))
-		_escape_immunity_seconds = float(ce.get("escape_immunity_seconds", 2.2))
+		var difficulty := ConfigLoader.get_difficulty(GameState.selected_difficulty)
+		var pad := float(difficulty.get("escape_window_padding",0.))
+		_qte_sweet_min = maxf(0.,_qte_sweet_min-pad)
+		_qte_sweet_max = minf(1.,_qte_sweet_max+pad)
+		_escape_immunity_seconds = float(difficulty.get("escape_immunity_seconds",ce.get("escape_immunity_seconds",2.2)))
 		_escape_push_distance = float(ce.get("escape_push_distance", 1.45))
 		_escape_enrage_speed_mult = float(ce.get("escape_enrage_speed_mult", 1.32))
 		_escape_enrage_seconds = float(ce.get("escape_enrage_seconds", 5.5))

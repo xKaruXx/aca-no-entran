@@ -134,10 +134,13 @@ func _ready():
 	director._prep_remaining = .06
 	await frames(8)
 	check(GameState.phase == GameState.PHASE_SIEGE and not arrival._arrival.visible and not GameState.tutorial_active and GameState.tutorial_completed_once and director._spawned_count == 1, "inicio automático una sola vez y cierre de la guía")
-	await frames(592)
+	# El intervalo del segundo novato depende de la dificultad y del modo.
+	# A los tres segundos de su llegada todavía debe resistir la silla.
+	await frames(ceili((director._spawn_timer + 3.0) * Engine.physics_ticks_per_second))
 	var enemies = main.get_node("EnemiesContainer")
 	check(GameState.tutorial_completed_once and enemies.get_child_count() == 2 and door.is_barricaded and win.is_open, "asedio con barrera")
-	await frames(455)
+	var break_in: float = door.barricade_remaining + door._entry_open_seconds
+	await frames(ceili(break_in * Engine.physics_ticks_per_second) + 5)
 	check(door.is_open and not door.is_barricaded and enemies.get_child_count() == 2, "ingreso tras vencer la barrera")
 
 	EventBus.restart_act_requested.emit()

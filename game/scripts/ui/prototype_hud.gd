@@ -72,6 +72,8 @@ var _comic: Control
 var _reunion: Control
 var _menu_play_btn: Button = null
 var _menu_new_btn: Button
+var _slots := preload("res://scripts/ui/campaign_slots.gd").new()
+var _slot_pending := 1
 var _new_prompt: ColorRect
 var _keep_save: Button
 var _replace_save: Button
@@ -395,10 +397,14 @@ func _build_main_menu_overlay() -> void:
 	_menu_locale_btn.pressed.connect(_on_menu_cycle_locale_pressed)
 	_menu_tutorial_btn = _menu_button(canvas,"TutorialToggleButton",Rect2(759,492,288,40),-.6,17)
 	_menu_tutorial_btn.pressed.connect(_on_menu_toggle_tutorial_pressed)
-	_menu_new_btn = _menu_button(canvas,"NewCampaignButton",Rect2(775,545,232,36),-.6,17)
-	_menu_new_btn.pressed.connect(_ask_new_campaign)
-	for state in ["font_color","font_focus_color","font_hover_color"]:
-		_menu_new_btn.add_theme_color_override(state,Color("#973321"))
+	_menu_new_btn = _menu_button(canvas,"CampaignsButton",Rect2(742,543,305,38),-.6,17)
+	_menu_new_btn.pressed.connect(_open_slots)
+	_add_shortcut(_menu_new_btn,20)
+	root.add_child(_slots)
+	_slots.build(_menu_font)
+	_slots.picked.connect(_pick_campaign)
+	_slots.dismissed.connect(_close_slots)
+	_slots.replace_requested.connect(_ask_new_campaign)
 	_build_campaign_prompt(root)
 	var tab_defs := [
 		["MENU_TAB_PLAY",_on_menu_play_pressed],
@@ -477,9 +483,34 @@ func _build_campaign_prompt(root: Control) -> void:
 	_replace_save.pressed.connect(_begin_new_campaign)
 
 
-func _ask_new_campaign() -> void:
+func _open_slots() -> void:
 	_hide_exit_confirm()
-	_reset_warning.text = tr("MENU_NEW_CONFIRM")
+	_menu_play_btn.get_parent().focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	_slots.open(_menu_pad)
+
+
+func _close_slots() -> void:
+	_slots.hide()
+	_menu_play_btn.get_parent().focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	_menu_new_btn.grab_focus()
+
+
+func _pick_campaign(slot: int) -> void:
+	var fresh := not bool(GameState.slot_summary(slot).occupied)
+	if not GameState.select_slot(slot):
+		_show_save_error()
+		return
+	_close_slots()
+	_select_act(GameState.unlocked_act)
+	_refresh_hud()
+	if fresh:
+		_on_menu_play_pressed(true)
+
+
+func _ask_new_campaign(slot: int) -> void:
+	_slot_pending = slot
+	_slots.hide()
+	_reset_warning.text = tr("SLOT_RESET")%slot+"\n"+tr("MENU_NEW_CONFIRM")
 	_keep_save.text = tr("MENU_KEEP_SAVE")
 	_replace_save.text = tr("MENU_NEW_GAME")
 	_new_prompt.show()
@@ -489,15 +520,19 @@ func _ask_new_campaign() -> void:
 
 func _cancel_new_campaign() -> void:
 	_new_prompt.hide()
-	_menu_play_btn.get_parent().focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
-	_menu_new_btn.grab_focus()
+	_open_slots()
+	_slots.focus_slot(_slot_pending-1)
 
 
 func _begin_new_campaign() -> void:
-	_cancel_new_campaign()
-	if GameState.start_new_campaign():
-		_select_act(1)
-		_on_menu_play_pressed(true)
+	if not GameState.select_slot(_slot_pending,true):
+		_cancel_new_campaign()
+		_show_save_error()
+		return
+	_new_prompt.hide()
+	_close_slots()
+	_select_act(1)
+	_on_menu_play_pressed(true)
 
 
 func _show_save_error() -> void:
@@ -571,7 +606,7 @@ func _shortcut(btn: Button, caption: String) -> void:
 	var legend: Label = btn.get_node("Shortcut")
 	legend.text = caption
 	var w := legend.get_theme_font("font").get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,legend.get_theme_font_size("font_size")).x
-	if btn != _menu_notebook_btn:
+	if btn != _menu_notebook_btn and btn != _menu_new_btn:
 		btn.custom_minimum_size = Vector2(ceilf(w)+26,40)
 
 
@@ -613,6 +648,9 @@ func _build_notebook_overlay() -> void:
 func _menu_device_changed(_device: int, connected: bool) -> void:
 	_menu_sticks.clear()
 	_menu_pad = connected or InputRouter.pad_for("constantino") >= 0
+	if GameState.is_notebook_open and not InputRouter.notebook_owner.is_empty():
+		_menu_pad = InputRouter.notebook_device >= 0
+		_refresh_notebook_overlay()
 	_update_menu_controls()
 
 
@@ -622,6 +660,7 @@ func _update_menu_controls() -> void:
 		_menu_sticks.clear()
 		return
 	if _main_menu_overlay.visible:
+		_shortcut(_menu_new_btn,("[%s]  %s   ·   %d/%d"%["Y" if _menu_pad else "F2",tr("SLOTS_TITLE"),GameState.active_slot,GameState.SLOT_COUNT]))
 		_shortcut(_menu_notebook_btn,tr("MENU_NOTEBOOK").replace("[N]","[View]") if _menu_pad else tr("MENU_NOTEBOOK"))
 	if _results_overlay != null and _results_overlay.visible:
 		_shortcut(_res_notebook_btn,tr("MENU_NOTEBOOK").replace("[N]","[View]") if _menu_pad else tr("MENU_NOTEBOOK"))
@@ -633,6 +672,10 @@ func _update_menu_controls() -> void:
 
 func _input(event: InputEvent) -> void:
 	if GameState.in_prologue or _menu_controls == null or not _menu_controls.is_visible_in_tree():
+		return
+	# Filtrar antes de la navegación por stick, de B y del foco nativo de Godot.
+	if InputRouter.blocks_notebook_input(event):
+		get_viewport().set_input_as_handled()
 		return
 	var pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
 	if event is InputEventJoypadMotion:
@@ -652,6 +695,15 @@ func _input(event: InputEvent) -> void:
 	if _menu_pad != pad:
 		_menu_pad = pad
 		_update_menu_controls()
+	if _main_menu_overlay.visible and not _new_prompt.visible and not GameState.is_notebook_open:
+		if _slots.visible:
+			if _slots.shortcut(event,pad):
+				get_viewport().set_input_as_handled()
+				return
+		elif (event is InputEventKey and event.keycode==KEY_F2) or (event is InputEventJoypadButton and event.button_index==JOY_BUTTON_Y):
+			_open_slots()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:
 		get_viewport().set_input_as_handled()
 		_on_menu_toggle_requested()
@@ -659,6 +711,8 @@ func _input(event: InputEvent) -> void:
 	if (pad or event is InputEventKey) and get_viewport().gui_get_focus_owner() == null:
 		if _new_prompt.visible:
 			_keep_save.grab_focus()
+		elif _slots.visible:
+			_slots.focus_slot(_slots.cursor)
 		elif GameState.is_notebook_open:
 			_nb_char_buttons[_nb_selected_char].grab_focus()
 		elif _main_menu_overlay.visible:
@@ -928,7 +982,7 @@ func _control_text(value: String) -> String:
 	var player := InputRouter.hint_player()
 	return value.replace("[E]", "[" + InputRouter.key_hint(player, "E", "L", "A") + "]") \
 		.replace("[Z]", "[" + InputRouter.key_hint(player, "Z", "K", "X") + "]") \
-		.replace("[N]", "[" + InputRouter.key_hint(player, "N", "N", "View") + "]")
+		.replace("[N]", "[" + InputRouter.key_hint(player, "N", "P", "View") + "]")
 
 
 # Las dos fichas permanecen en orden P1/P2 aunque cambie el último mando usado.
@@ -941,7 +995,7 @@ const GUIDE_KEYS := {
 	"plan": ["Q","I","Y"],
 	"lure": ["Q","I","Y"],
 	"comic": ["R","O","RB"],
-	"book": ["N","N","View"],
+	"book": ["N","P","View"],
 	"call": ["V","V","DPAD_UP"],
 	"start_wave": ["G","G","DPAD_RIGHT"],
 }
@@ -1020,7 +1074,7 @@ func _tutorial_description(key: String) -> String:
 		prefix = "[" + InputRouter.key_hint(actor, "Tab", "Tab", "LB") + "] → "
 	var result := tr(key).replace("[SW]", prefix).replace("[Y]", "[" + InputRouter.key_hint(actor, "Q", "I", "Y") + "]")
 	result = result.replace("[X]", "[Z]")
-	for binding in [["E","L","A"], ["Z","K","X"], ["Shift","M","B"], ["H","J","LT"], ["F","Enter","RT"], ["R","O","RB"], ["N","N","View"]]:
+	for binding in [["E","L","A"], ["Z","K","X"], ["Shift","M","B"], ["H","J","LT"], ["F","Enter","RT"], ["R","O","RB"], ["N","P","View"]]:
 		var token: String = binding[0] if binding[0] in ["E","N","Z"] else binding[2]
 		result = result.replace("[" + token + "]", "[" + InputRouter.shared_hint(binding[0],binding[1],binding[2]) + "]")
 	return result
@@ -1085,13 +1139,17 @@ func _on_network_state_changed(_state: String, _detail: String, _peers: int) -> 
 
 
 func _on_notebook_toggle_requested() -> void:
-	if GameState == null or not GameState.is_ready or _new_prompt.visible:
+	if GameState == null or not GameState.is_ready or _new_prompt.visible or _slots.visible:
 		return
 	if not GameState.is_notebook_open:
 		_return_focus = get_viewport().gui_get_focus_owner()
 		_nb_selected_char = InputRouter.hint_player()
+		if not InputRouter.notebook_owner.is_empty():
+			_nb_selected_char = InputRouter.notebook_owner
+			_menu_pad = InputRouter.notebook_device >= 0
 	GameState.set_notebook_open(not GameState.is_notebook_open)
 	if not GameState.is_notebook_open:
+		InputRouter.release_notebook()
 		EventBus.practiced.emit("book")
 	_refresh_hud()
 	if not GameState.is_notebook_open and is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
@@ -1100,6 +1158,9 @@ func _on_notebook_toggle_requested() -> void:
 
 func _on_menu_toggle_requested() -> void:
 	if GameState == null or not GameState.is_ready:
+		return
+	if _slots.visible:
+		_close_slots()
 		return
 	if _new_prompt.visible:
 		_cancel_new_campaign()
@@ -1467,8 +1528,6 @@ func _refresh_main_menu() -> void:
 		var play := tr("MENU_CONTINUE_ACT") % _selected_act if resume else tr("MENU_PLAY_ACT1").replace("1",str(_selected_act))
 		_menu_play_btn.text = play.to_upper()+"    "
 		_fit_paper_text(_menu_play_btn,24 if resume else 34)
-		_menu_new_btn.text = tr("MENU_NEW_GAME")
-		_menu_new_btn.visible = GameState.has_campaign or GameState.save_problem
 	if _menu_tagline_label != null:
 		_menu_tagline_label.text = tr("MENU_TAGLINE")
 	if _menu_no_entry_label != null:
@@ -1592,7 +1651,7 @@ func _select_act(index: int) -> void:
 
 
 func _on_menu_play_pressed(fresh := false) -> void:
-	if GameState.in_prologue or GameState.phase != GameState.PHASE_MENU or _new_prompt.visible:
+	if GameState.in_prologue or GameState.phase != GameState.PHASE_MENU or _new_prompt.visible or _slots.visible:
 		return
 	GameState.act = clampi(_selected_act,1,GameState.unlocked_act)
 	GameState.set_notebook_open(false)
@@ -1686,6 +1745,8 @@ func _on_menu_lan_join_pressed() -> void:
 
 
 func _on_notebook_select_char(cid: String) -> void:
+	if not InputRouter.can_edit_notebook(cid):
+		return
 	_nb_selected_char = cid
 	_refresh_notebook_overlay()
 	_nb_char_buttons[cid].grab_focus()

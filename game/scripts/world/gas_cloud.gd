@@ -9,13 +9,16 @@ var stun_seconds: float = 2.0
 
 var _elapsed: float = 0.0
 var _hit_thieves: Dictionary = {}
+var _awarded := false
+var _author := ""
 const PUFF_SHADER := preload("res://shaders/comic_puff.gdshader")
 const PUFF_COUNT := 11
 var _puffs: Array[MeshInstance3D] = []
 var _mat := ShaderMaterial.new()
 
 
-func setup(p_radius: float, p_duration: float, p_moral_damage: float, p_stun_seconds: float) -> void:
+func setup(p_radius: float, p_duration: float, p_moral_damage: float, p_stun_seconds: float, creator := "") -> void:
+	_author = creator
 	radius = p_radius
 	duration = maxf(0.5, p_duration)
 	moral_damage = p_moral_damage
@@ -53,7 +56,9 @@ func _animate_puffs(t: float) -> void:
 		puff.scale = Vector3.ONE * size * lerpf(0.45, 1.0, spread)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if GameState.is_notebook_open:
+		return
 	_elapsed += delta
 	if _elapsed >= duration:
 		queue_free()
@@ -65,12 +70,24 @@ func _process(delta: float) -> void:
 		if not (node is ThiefNovato):
 			continue
 		var thief: ThiefNovato = node as ThiefNovato
-		if thief.is_fleeing():
+		if not thief.can_trigger_trap():
 			continue
 		var id: int = thief.get_instance_id()
 		if _hit_thieves.has(id):
 			continue
 		var dist_xz: float = Vector2(thief.global_position.x - global_position.x, thief.global_position.z - global_position.z).length()
-		if dist_xz <= radius:
+		if dist_xz <= radius and _clear_path(thief):
 			_hit_thieves[id] = true
-			thief.apply_gas_hit(moral_damage, stun_seconds)
+			if thief.apply_gas_hit(moral_damage, stun_seconds) and not _awarded and GameState.phase==GameState.PHASE_SIEGE:
+				_awarded = true
+				GameState.reward_twin(_author,"comedic_skill")
+
+
+func _clear_path(thief: ThiefNovato) -> bool:
+	# Un gemelo entre la nube y el ladrón no tapa el paso. Un muro sí.
+	var skip: Array[RID] = [thief.get_rid()]
+	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+		skip.append(twin.get_rid())
+	var height := Vector3.UP*.84
+	var ray := PhysicsRayQueryParameters3D.create(global_position+height,thief.global_position+height,1,skip)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()

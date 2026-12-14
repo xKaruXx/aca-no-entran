@@ -180,8 +180,10 @@ func _garage(root: Node3D) -> void:
 		_box(root,Vector3(1.84+s*1.37,.014,3.81),Vector3(.075,.022,5.14),IVORY)
 
 func _backyard(root: Node3D,w: float,d: float) -> void:
-	for i in 3:
-		var p := Vector3(1.33+i*8.72,0,d-1.65)
+	# El último tronco queda en el hueco entre los dos bancos.
+	var trees := [1.33,10.05,20.17]
+	for i in trees.size():
+		var p := Vector3(trees[i],0,d-1.65)
 		HOME_ART.spawn(root,"Naranjo",p).rotation.y = i*1.23
 		house._solid(root,p+Vector3.UP*.84,Vector3(.42,1.68,.42))
 	var goal: Node3D = house._group(root,"Goal",Vector3(14,0,d-1.6))
@@ -295,8 +297,9 @@ func _outdoors(root: Node3D,id: String) -> void:
 			_string_lights(root,Vector3(x,0,8.31))
 		_flowerbeds(root)
 		_place(root,"Picnic",4.1,3.74,Vector3(2.32,.86,1.96))
-		_place(root,"BancoJardin",17.8,7.71,Vector3(2.27,.92,.77),PI)
-		_place(root,"BancoJardin",22.54,7.71,Vector3(2.27,.92,.77),PI)
+		# Un metro libre hasta el muro para la cápsula de 84 cm del Grandote.
+		for x in [17.8,22.54]:
+			_place(root,"BancoJardin",x,7.53,Vector3(2.27,.92,.77),PI)
 		for x in [1.48,6.7,17.4,22.1]:
 			art._add_potted_plant(root,"Malvon",Vector3(x,0,.6),.82)
 	else:

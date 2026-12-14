@@ -1,5 +1,5 @@
 extends Node
-## Godot --headless --path game --fixed-fps 60 res://scenes/tests/instinct_check.tscn
+## godot --headless --path game --max-fps 60 res://scenes/tests/instinct_check.tscn
 const THIEF := preload("res://scenes/enemies/thief_novato.tscn")
 const State := ThiefNovato.State
 const Cues := preload("res://scripts/enemies/house_cues.gd")
@@ -37,6 +37,8 @@ func _ready() -> void:
 	add_child(main)
 	var director := main.get_node("WaveDirector")
 	director.set_process(false)
+	GameState.act = 6
+	GameState.unlocked_act = 6
 	EventBus.start_game_requested.emit()
 	for i in 6:
 		await get_tree().physics_frame
@@ -45,8 +47,10 @@ func _ready() -> void:
 	var c: BaseCharacter = main.get_node("Characters/Constantino")
 	for actor in [dog,m,c]:
 		actor.set_physics_process(false)
+	_navigation(director.get("house"),m,c,dog)
 	GameState.set_phase(GameState.PHASE_SIEGE)
 	var holder := main.get_node("EnemiesContainer")
+	_backyard_passage(holder,director.get("house"))
 	var rookie := _enemy(holder,"chorro_novato",Vector3(-2.,0.,0.))
 	var brain := _enemy(holder,"chorro_cerebro",Vector3(-2.,0.,2.))
 	_memory(rookie,brain)
@@ -55,12 +59,45 @@ func _ready() -> void:
 	_dog(dog,m,c,rookie,brain)
 	_steps(rookie,m,c)
 	_detail(rookie,m,c)
-	rookie._cues.stop()
-	dog._cues.stop()
-	for i in 2:
+	await _entry_cloud(holder,director.get("house"))
+	await _escape_at_wall(holder,director.get("house"),m,c)
+	await _front_thresholds(holder,director.get("house"),m,c)
+	await _guard_bark(dog,m,rookie,brain,director.get("house").items[0])
+	dog.set_physics_process(false)
+	await _gallery_contact(holder,director.get("house"),m,c)
+	# Liberar la partida y sus voces antes de cerrar el motor de sonido.
+	main.queue_free()
+	for i in 6:
 		await get_tree().process_frame
 	print("CHECKS ",checks," ERRORS ",errors)
 	get_tree().quit(1 if errors else 0)
+
+
+func _navigation(house: Node3D, m: BaseCharacter, c: BaseCharacter, dog: TiimoDog) -> void:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = 1
+	query.exclude = [m.get_rid(),c.get_rid(),dog.get_rid()]
+	var space := house.get_world_3d().direct_space_state
+	check(house.items.size()==11,"once botines disponibles para probar el rescate")
+	for index in house.items:
+		var anchor: Vector3 = house.items[index].global_position
+		var room: Dictionary = house.room_at(anchor)
+		var stairs: Vector3 = house.stairways[int(room.floor)].global_position+Vector3.FORWARD*.55
+		var route: PackedVector3Array = house.path(stairs,anchor)
+		var clear := not route.is_empty()
+		query.shape = m.collision_shape.shape
+		for p in route:
+			query.transform = Transform3D(Basis(),p+Vector3.UP*.02)*m.collision_shape.transform
+			if not space.intersect_shape(query,1).is_empty():
+				clear = false
+				break
+		check(clear,"camino al botín %s sin atravesar marcos"%index)
+		for twin: BaseCharacter in [m,c]:
+			var seat := twin.seat_position(house.capture_origin(anchor,twin))
+			query.shape = twin.collision_shape.shape
+			query.transform = Transform3D(Basis(),seat+Vector3.UP*.02)*twin.collision_shape.transform
+			check(space.intersect_shape(query,1).is_empty() and house.room_at(seat)==room,
+				"asiento libre para %s junto al botín %s"%[twin.character_id,index])
 
 
 func _memory(rookie: ThiefNovato, brain: ThiefNovato) -> void:
@@ -109,6 +146,15 @@ func _hearing(t: ThiefNovato, m: BaseCharacter) -> void:
 	await get_tree().physics_frame
 	t.hear_ambient(source,4.)
 	check(t.state==State.PATROL,"una pared amortigua el ruido")
+	var cloud := GasCloud.new()
+	cloud.setup(3.5,3.,20.,2.)
+	cloud.position = source
+	add_child(cloud)
+	var morale := t.current_moral
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(t.current_moral==morale and cloud._hit_thieves.is_empty(),"una pared frena la nube")
+	cloud.queue_free()
 	wall.queue_free()
 	await get_tree().physics_frame
 	GameState.set_notebook_open(true)
@@ -147,10 +193,193 @@ func _hearing(t: ThiefNovato, m: BaseCharacter) -> void:
 	m.global_position = t.global_position+Vector3.BACK*1.8
 	t._process_chase(.016)
 	check(t._last_seen==seen and t.velocity.z<0.,"busca donde lo vio, sin seguirlo a ciegas")
+	EventBus.power_restored_changed.emit(true)
+	check(not t._scan_for_twins(.016),"la luz no permite ver hacia atrás")
+	m.global_position = t.global_position+Vector3.FORWARD*4.
+	t.flashlight_remaining = 0.
+	check(t._scan_for_twins(.016),"al volver la luz recupera la vista frontal sin pilas")
+	EventBus.power_restored_changed.emit(false)
+	check(not t._scan_for_twins(.016),"en el corte se reduce el alcance sin pilas")
 	floor_body.queue_free()
 	t.state = State.PATROL
 	t._target_twin = null
 	t.global_position = Vector3(-2.,0.,0.)
+
+
+func _entry_cloud(holder: Node, house: Node3D) -> void:
+	var entry: InteractiveEntry = house.gateways[0]
+	var t := _enemy(holder,"chorro_novato",entry.get_outside_position())
+	t.house = house
+	t.loot = entry
+	t.setup_entry(entry,[],Vector3.ZERO,28.)
+	t.set_physics_process(true)
+	var before := GameState.routed_thieves
+	var morale := t.current_moral
+	t.apply_sound_confusion(15.,3.)
+	check(t.state==State.BREACHING and t.current_moral==morale,"el ruido no interrumpe la apertura")
+	var cloud := GasCloud.new()
+	cloud.setup(2.5,5.,25.,1.8)
+	cloud.position = entry.get_inside_position()
+	add_child(cloud)
+	var tested := false
+	for frame in 360:
+		await get_tree().physics_frame
+		if not is_instance_valid(t) or t.state==State.TRAPPED_STUN:
+			break
+		if t._crossing and not tested:
+			tested = true
+			t.apply_sound_confusion(15.,3.)
+			check(t.state==State.BREACHING and t.current_moral==morale,"el cruce sigue hasta el interior")
+	check(tested and is_instance_valid(t) and not t._crossing,"cruza la puerta")
+	if not is_instance_valid(t):
+		return
+	check(GameState.routed_thieves==before and not t._routed_emitted,"entrar no equivale a huir")
+	check(t.state==State.TRAPPED_STUN and t.current_moral==morale-25.,"la nube hace efecto adentro una sola vez")
+	t.apply_sound_confusion(15.,3.)
+	check(t.current_moral==morale-40. and t._toy_reaction=="ruido","el sonido funciona bajo techo")
+	t.queue_free()
+	cloud.queue_free()
+
+
+func _escape_at_wall(holder: Node, house: Node3D, m: BaseCharacter, c: BaseCharacter) -> void:
+	# El impulso sin obstáculos termina en la calle (z = -6.19).
+	var t := _enemy(holder,"chorro_novato",Vector3(-.2,0.,-4.74))
+	t.house = house
+	t.loot = house.items[0]
+	m.global_position = Vector3(-.2,0.,-5.48)
+	t.set_physics_process(true)
+	for i in 72:
+		await get_tree().physics_frame
+		if t.state==State.GRABBING_TWIN and t._qte_cursor>=.45:
+			break
+	check(m.is_in_escape_qte,"el gemelo tiene una oportunidad de escapar junto a la pared")
+	Input.action_press("interact")
+	await get_tree().physics_frame
+	Input.action_release("interact")
+	await get_tree().physics_frame
+	check(m.is_grab_immune() and not m.is_being_carried and t.state==State.TRAPPED_STUN,"escape a tiempo")
+	check(house.room_at(m.global_position).get("id")=="living" and m.global_position.z> -5.6,"la caída no cruza el muro")
+	t.set_physics_process(false)
+	t.global_position = Vector3(-.2,0.,-5.22)
+	t.visual_root.rotation.y = PI*.5
+	t._begin_grab_twin(c)
+	t._begin_carrying_twin()
+	t.apply_sound_confusion(15.,3.)
+	check(not c.is_being_carried and c.is_grab_immune() and c.global_position.z> -5.6,"liberación lateral sin atravesar muros")
+	t.queue_free()
+
+
+func _front_thresholds(holder: Node, house: Node3D, m: BaseCharacter, c: BaseCharacter) -> void:
+	# La prueba con la nube dejó abierta la puerta. Un segundo novato
+	# abre el ventanal para comprobar ambos accesos con las hojas retiradas.
+	var window: InteractiveEntry = house.gateways[1]
+	var t := _enemy(holder,"chorro_novato",window.get_outside_position())
+	t.house = house
+	t.loot = house.items[1]
+	t.setup_entry(window,[],t.loot.global_position,28.)
+	t.set_physics_process(true)
+	for frame in 360:
+		await get_tree().physics_frame
+		if t.state!=State.BREACHING:
+			break
+	check(window.is_open and t.state==State.PATROL,"el ladrón cruza el ventanal")
+	t.queue_free()
+	var players := [m,c]
+	for i in 2:
+		var twin: BaseCharacter = players[i]
+		var entry: InteractiveEntry = house.gateways[i]
+		twin.global_position = entry.get_inside_position()
+		twin.velocity = Vector3.ZERO
+		twin.set_physics_process(true)
+	var keys := ["move_up","move_right","p2_move_up","p2_move_right"]
+	for key in keys:
+		Input.action_press(key)
+	for frame in 42:
+		await get_tree().physics_frame
+	for key in keys:
+		Input.action_release(key)
+	for i in 2:
+		var twin: BaseCharacter = players[i]
+		var entry: InteractiveEntry = house.gateways[i]
+		var z := twin.global_position.z
+		check(entry.is_open and z < -5.4 and z > -5.7,"el gemelo llega al umbral sin salir a la calle "+entry.entry_id)
+		check(entry.can_interact(twin),"puede volver a cerrar "+entry.entry_id)
+		var ray := PhysicsRayQueryParameters3D.create(entry.get_inside_position()+Vector3.UP,
+			entry.get_outside_position()+Vector3.UP,1,[twin.get_rid()])
+		check(house.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(),"vista libre por "+entry.entry_id)
+
+
+func _guard_bark(dog: TiimoDog, m: BaseCharacter, first: ThiefNovato, second: ThiefNovato, loot: Node3D) -> void:
+	# Ambos están embolsando. Sólo uno está al alcance del primer ladrido.
+	dog.global_position = m.global_position+Vector3.BACK*.5
+	for t: ThiefNovato in [first,second]:
+		t.state = State.PATROL
+		t.loot = loot
+		t._stealing = .5
+	first.global_position = dog.global_position+Vector3.RIGHT*2.
+	second.global_position = dog.global_position+Vector3.RIGHT*9.
+	dog._emit_bark(5.,true)
+	check(first.state==State.INVESTIGATE and second.state==State.PATROL,"la guardia distrae al ladrón cercano")
+	var hold := first._investigate_wait
+	first.state = State.PATROL
+	second.global_position = dog.global_position+Vector3.RIGHT*3.
+	dog._emit_bark(5.,true)
+	check(first._packing() and second.state==State.INVESTIGATE,"cada ladrón aprende a ignorar la guardia por separado")
+	EventBus.tiimo_command_requested.emit(m.character_id)
+	dog.set_physics_process(true)
+	for frame in 60:
+		await get_tree().physics_frame
+		if first.state==State.INVESTIGATE:
+			break
+	check(first.state==State.INVESTIGATE and is_equal_approx(hold,first._investigate_wait),"la orden manual sigue distrayendo con las mismas mejoras")
+	check(not first.consume_ambush("maximo"),"la orden no crea un combo de los gemelos")
+
+
+func _backyard_passage(holder: Node, house: Node3D) -> void:
+	# La cuadrícula permitía ir por detrás de los bancos, pero allí se
+	# encajaba la cápsula de 84 cm entre el respaldo y la pared del patio.
+	var west := Vector3(8.05,.02,24.42)
+	var east := Vector3(16.3,.02,24.42)
+	var t := _enemy(holder,"chorro_fuerte",west)
+	for origin: Vector3 in [west,east]:
+		var goal := east if origin==west else west
+		var route: PackedVector3Array = house.path(origin,goal)
+		var straight := not route.is_empty()
+		for point in route:
+			if absf(point.z-origin.z)>.15:
+				straight = false
+				break
+		check(straight and not t.test_move(Transform3D(Basis(),origin),goal-origin),
+			"el Grandote puede pasar detrás de los dos bancos desde x=%s"%origin.x)
+	t.queue_free()
+
+
+func _gallery_contact(holder: Node, house: Node3D, m: BaseCharacter, c: BaseCharacter) -> void:
+	# En la galería, el radio del Grandote lo deja justo entre el gemelo
+	# que acaba de escapar y la esquina del mueble, a un paso del nodo (10,14).
+	var t := _enemy(holder,"chorro_fuerte",Vector3(8.5,0.,13.9))
+	t.house = house
+	t.loot = house.items[5]
+	t.setup_entry(house.gateways[5],[],t.loot.global_position,28.)
+	t.state = State.PATROL
+	t.visual_root.rotation.y = -PI*.5
+	m.escape_from_grab(Vector3(10.151,0.,14.4),t._escape_immunity_seconds)
+	c.global_position = Vector3(9.1,0.,15.6)
+	t.set_physics_process(true)
+	var protected := true
+	var contact := false
+	for frame in 300:
+		await get_tree().physics_frame
+		for i in t.get_slide_collision_count():
+			if t.get_slide_collision(i).get_collider()==m:
+				contact = true
+		if m.is_grab_immune() and t.state in [State.CHASE,State.GRABBING_TWIN]:
+			protected = false
+		if t.state == State.GRABBING_TWIN:
+			break
+	check(contact and protected,"el roce en la galería respeta la inmunidad tras escapar")
+	check(t.state==State.GRABBING_TWIN and m.is_in_escape_qte,"al terminar la inmunidad mira al gemelo que le impide avanzar")
+	t.queue_free()
 
 
 func _taunt(t: ThiefNovato, brain: ThiefNovato, c: BaseCharacter) -> void:

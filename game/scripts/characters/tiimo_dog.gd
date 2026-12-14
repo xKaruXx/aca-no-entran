@@ -3,6 +3,8 @@ extends CharacterBody3D
 ## Tiimo vigila la puerta. Con confianza avisa, aprende qué acceso vigilar y
 ## finalmente calma a los gemelos cercanos, incluso a oscuras.
 
+const GUARD_BARK := "tiimo_guardia"
+
 @onready var visual_root: Node3D = $VisualRoot
 @onready var body_mesh: MeshInstance3D = $VisualRoot/Body
 @onready var head_mesh: MeshInstance3D = $VisualRoot/Head
@@ -32,6 +34,12 @@ var _look_at := Vector3.ZERO
 var _watch_post := Vector3.ZERO
 var _watch_left := 0.
 var _calm_in := 0.
+var _guardian := 0
+var _scout := 0
+var _call_speed := 4.4
+var _heard_outside := {}
+var _feint_cd := 0.
+var _feint_hop := 0.
 var _patrol_timer: float = 0.0
 var _tail_phase: float = 0.0
 var _trot_phase: float = 0.0
@@ -179,7 +187,8 @@ func _physics_process(delta: float) -> void:
 				_pending_bark_on_arrival = false
 				_emit_bark(_command_bark_radius)
 		else:
-			desired = _toward(_target_pos,delta,minf(_walk_speed, sqrt(38.0 * (dist - 0.60))))
+			var pace := _call_speed if _pending_bark_on_arrival else _walk_speed
+			desired = _toward(_target_pos,delta,minf(pace, sqrt(38.0 * (dist - 0.60))))
 	elif _listening > 0. or _attention>0.:
 		if _attention>0.:
 			var turn := global_position-_look_at
@@ -210,7 +219,26 @@ func _physics_process(delta: float) -> void:
 	velocity.z = speed.z
 	move_and_slide()
 	var step := get_position_delta()
+	if _scout>=3 and GameState.phase==GameState.PHASE_SIEGE:
+		_feint_cd = maxf(0.,_feint_cd-delta)
+		_feint_hop = maxf(0.,_feint_hop-delta)
+		var moved := Vector2(step.x,step.z).length()
+		if _feint_cd<=0. and _fiambre_distract_timer<=0. and moved>delta and moved<1.:
+			_try_feint()
 	_update_tiimo_skeleton_anim(delta, Vector2(step.x, step.z).length())
+
+
+func _try_feint() -> void:
+	# Sólo al cruzarle por delante, nunca a través de un mueble ni a un ladrón en la puerta.
+	for thief: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
+		var offset := global_position-thief.global_position
+		if offset.length_squared()>.85*.85 or -thief.visual_root.global_basis.z.dot(offset)<.08:
+			continue
+		var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.29,thief.global_position+Vector3.UP*.29,1,[get_rid(),thief.get_rid()])
+		if get_world_3d().direct_space_state.intersect_ray(query).is_empty() and thief.stumble_over_tiimo():
+			_feint_cd = 10.
+			_feint_hop = .32
+			return
 
 
 func _emit_bark(radius: float, automatic := false) -> void:
@@ -221,7 +249,7 @@ func _emit_bark(radius: float, automatic := false) -> void:
 		# En guardia no atraer al ladrón sobre el escondite de un hermano.
 		# La orden explícita sí permite usar a Tiimo como señuelo.
 		if not automatic or GameState.tiimo_bond_level<2 or not _near_hideout():
-			EventBus.decoy_noise_emitted.emit(global_position, radius, "")
+			EventBus.decoy_noise_emitted.emit(global_position, radius, GUARD_BARK if automatic else "tiimo")
 		EventBus.tiimo_barked.emit(global_position, radius)
 		EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_BARK", global_position + Vector3(0.0, 1.1, 0.0), Color("#fbbf24"))
 
@@ -237,17 +265,23 @@ func _watch(delta: float) -> void:
 	_attention = maxf(0.,_attention-delta)
 	_watch_left = maxf(0.,_watch_left-delta)
 	var bond := GameState.tiimo_bond_level
-	if bond>=3:
+	if bond>=3 or _guardian>=3:
 		_calm_in -= delta
 		if _calm_in<=0.:
 			_calm_in = .25
+			var radius := 4.2 if _guardian>=3 else 3.2
+			var courage := (2.6 if bond>=3 else 0.)+(1.35 if _guardian>=3 else 0.)
 			for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
-				if twin.fear_level>0. and global_position.distance_to(twin.global_position)<3.2:
-					twin.relieve_fear(2.6)
+				if twin.fear_level>0. and global_position.distance_to(twin.global_position)<radius:
+					twin.relieve_fear(courage)
 	_scan_in -= delta
-	if _has_move_target or _fiambre_distract_timer>0. or _bark_cd>0. or _scan_in>0.:
+	if _fiambre_distract_timer>0. or _scan_in>0.:
 		return
 	_scan_in = .18
+	if _scout>=1:
+		_listen_outside()
+	if _has_move_target or _bark_cd>0.:
+		return
 	var best: ThiefNovato
 	var range_m := _alert_radius*(1.+bond*.08)
 	var nearest := range_m
@@ -270,7 +304,7 @@ func _watch(delta: float) -> void:
 			at = best._assigned_entry.get_inside_position()
 		if is_instance_valid(house):
 			var room: Dictionary = house.room_at(at)
-			if not room.is_empty():
+			if not room.is_empty() and not _heard_outside.has(best.get_instance_id()):
 				EventBus.approach_heard.emit(room.name)
 		if bond>=2:
 			# Seguir haciendo rondas por el acceso recién utilizado. No
@@ -281,14 +315,37 @@ func _watch(delta: float) -> void:
 	_emit_bark(range_m,true)
 
 
+func _listen_outside() -> void:
+	# Oído canino identifica al recién llegado sin iluminarlo ni hacer ruido.
+	for thief: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
+		if thief.state!=ThiefNovato.State.BREACHING:
+			_heard_outside.erase(thief.get_instance_id())
+			continue
+		if thief._is_at_entry_breaching or thief._crossing or thief.is_queued_for_deletion():
+			continue
+		var entrance := thief._assigned_entry
+		if not is_instance_valid(entrance) or _heard_outside.has(thief.get_instance_id()):
+			continue
+		if global_position.distance_to(thief.global_position)>_alert_radius*1.9:
+			continue
+		var director := get_tree().get_first_node_in_group("wave_director")
+		if not director or not is_instance_valid(director.house):
+			continue
+		var room: Dictionary = director.house.room_at(entrance.get_inside_position())
+		if room.is_empty():
+			continue
+		_heard_outside[thief.get_instance_id()] = true
+		_look_at = entrance.global_position
+		_attention = .65
+		EventBus.approach_heard.emit("%s · %s" % [room.name,tr(thief._display_name_key)])
+
+
 func _on_tiimo_lured(world_pos: Vector3, bond_gain: int, _item_type: String) -> void:
 	_target_pos = Vector3(world_pos.x, 0.0, world_pos.z)
 	_has_move_target = true
 	_pending_bark_on_arrival = false
-	var final_gain: int = bond_gain
-	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
-	if prog != null and prog.has_method("get_attribute_bonus"):
-		final_gain = int(round(float(bond_gain) * (1.0 + float(prog.call("get_attribute_bonus", "tiimo", "vinculo")))))
+	var bonus := ProgressionManager.get_attribute_bonus("tiimo","vinculo")
+	var final_gain := roundi(bond_gain*(1.+bonus))
 	if GameState != null:
 		var leveled_up: bool = GameState.add_tiimo_bond(final_gain)
 		if EventBus != null:
@@ -316,7 +373,7 @@ func _on_tiimo_command_requested(caller_id: String) -> void:
 
 
 func _on_tiimo_bribed_by_fiambre(world_pos: Vector3, distract_seconds: float) -> void:
-	if GameState != null and GameState.tiimo_bond_level >= 3:
+	if GameState.tiimo_bond_level >= 3 or (_guardian>=3 and GameState.tiimo_bond_level>=2):
 		return
 	var duration := distract_seconds*(.55 if GameState.tiimo_bond_level==2 else 1.)
 	_fiambre_distract_timer = maxf(_fiambre_distract_timer,duration)
@@ -337,12 +394,12 @@ func _on_progression_changed(_char_id: String) -> void:
 
 
 func _apply_progression_bonuses() -> void:
-	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
-	if prog == null or not prog.has_method("get_attribute_bonus"):
-		return
-	var olfato_bonus: float = float(prog.call("get_attribute_bonus", "tiimo", "olfato"))
+	var olfato_bonus := ProgressionManager.get_attribute_bonus("tiimo","olfato")
+	_guardian = ProgressionManager.get_branch_tier("tiimo","a")
+	_scout = ProgressionManager.get_branch_tier("tiimo","b")
 	_alert_radius = _base_alert_radius * (1.0 + olfato_bonus)
-	_command_bark_radius = _base_command_bark_radius * (1.0 + olfato_bonus)
+	_command_bark_radius = _base_command_bark_radius * (1.0 + olfato_bonus) * (1.2 if _guardian>=1 else 1.)
+	_call_speed = _walk_speed * (1.25 if _scout>=2 else 1.)
 
 
 func _on_phase_changed(phase: String) -> void:
@@ -351,6 +408,9 @@ func _on_phase_changed(phase: String) -> void:
 		_watch_left = 0.
 		_scan_in = 0.
 		_calm_in = 0.
+		_heard_outside.clear()
+		_feint_cd = 0.
+		_feint_hop = 0.
 
 
 func _on_restart_act_requested() -> void:
@@ -534,7 +594,8 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 		_skeleton.set_bone_pose_position(int(_bone_indices["Root"]), _root_rest_pos)
 
 	var body_pitch := lerpf(cos(_trot_phase * 2.0) * 0.033, sin(_trot_phase) * 0.105, _run_weight) * trot_weight
-	var root_q: Quaternion = _pose_dog_bone_chain("Root", Quaternion.IDENTITY, Quaternion(_dog_left_axis, body_pitch))
+	var skip := sin(PI*_feint_hop/.32)
+	var root_q: Quaternion = _pose_dog_bone_chain("Root", Quaternion.IDENTITY, Quaternion(_dog_front_axis,skip*.19)*Quaternion(_dog_left_axis, body_pitch))
 	var sp0_q: Quaternion = _pose_dog_bone_chain("Spine_0", root_q, Quaternion(_dog_left_axis, -body_pitch * 0.3))
 	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion.IDENTITY)
 	var sp3_q: Quaternion = _pose_dog_bone_chain("Spine_3", sp2_q, Quaternion.IDENTITY)
@@ -574,7 +635,7 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 		for idx: int in _paw_rest_height:
 			var paw := _skeleton.get_bone_global_pose(idx).origin
 			clearance = minf(clearance, paw.dot(_dog_up_axis) - float(_paw_rest_height[idx]))
-		var flight := 0.025 * _run_weight * maxf(0.0, -cos(_trot_phase * 2.0))
+		var flight := 0.025 * _run_weight * maxf(0.0, -cos(_trot_phase * 2.0))+.068*skip
 		_skeleton.set_bone_pose_position(_bone_indices["Root"], _root_rest_pos + _dog_up_axis * (flight - clearance))
 
 

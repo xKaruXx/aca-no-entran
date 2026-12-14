@@ -4,7 +4,9 @@
 
 Usá la palanca izquierda, la cruceta o las flechas para elegir una opción. A o Enter confirman. B o Esc cierran el cuaderno y vuelven a la opción anterior. En la portada vuelven a «Jugar» sin iniciar la partida. Los dibujos de la esquina inferior derecha cambian con el dispositivo en uso. En el tutorial, cada ficha muestra por separado el control de P1 o P2. Si la acción corresponde a un solo gemelo, aparece únicamente su ficha.
 
-Abrí el cuaderno con View o N. Elegí a Máximo, Constantino o Tiimo en las pestañas de la hoja izquierda. Ahí podés ver los puntos y mejorar los atributos. A la derecha están las dos ramas de habilidades. Comprar el nivel 3 de una rama bloquea solo el nivel 3 de la otra. Los botones grises indican compras que todavía no están disponibles o mejoras ya adquiridas.
+En 1P abrí el cuaderno con View o N y elegí a Máximo, Constantino o Tiimo. En 2P usá Start o View en tu mando, o las teclas N para Máximo y P para Constantino. Quien pausa puede invertir puntos en su gemelo y en Tiimo. El otro mando queda en espera hasta que cierres el cuaderno. Si tu mando se desconecta, podés seguir con las flechas y Enter o volver al juego con Esc.
+
+La ficha muestra los puntos disponibles, los atributos y las dos ramas de habilidades. Comprar el nivel 3 de una rama bloquea solo el nivel 3 de la otra. Los botones grises indican compras que todavía no están disponibles o mejoras ya adquiridas.
 
 ## Qué probar en el living
 
@@ -35,14 +37,15 @@ El [mando Xbox](https://learn.microsoft.com/en-us/windows/apps/develop/input/gam
 | Linterna | RT | F / Enter | Clic izquierdo |
 | Mirar por la ventana | Mantener LT | H / J | Teclado |
 | Llamar a Tiimo | Cruceta arriba | V | Teclado |
-| Cuaderno / iniciar asedio | View / → | N / G | Teclado |
+| Cuaderno | View, también Start en 2P | N / P | Teclado |
+| Iniciar asedio | Cruceta derecha | G | Teclado |
 | Cambiar de gemelo / tiempo lento en 1P | LB / Menu | Tab / Espacio | Teclado |
 
 La opción de sigilo alternado se configura en `controls.sneak_is_toggle`. Mirar por la ventana requiere mantener el botón. Para evaluar accesibilidad quedan probar una alternativa de toque y el remapeo en el menú. Para medir si el tutorial funciona, registrar en una partida sin ayuda cuántas veces cada jugador busca el panel, confunde los dos cuadernos o intenta rescatar con otro botón.
 
 ## Reglas actuales y ajustes de prueba
 
-**Salto.** En el cuaderno de sesión (N o View), elegí a un gemelo y gastá un punto en aprender a saltar. Al reintentar se conserva la habilidad hasta terminar la sesión. Tomá carrera hacia la mesa ratona y pulsá la palanca izquierda, X con el teclado de P1 o U con el de P2. El impulso sale después de una breve flexión. En el aire podés corregir un poco el rumbo. Para volver a saltar o colocar trampas hay que estar en el piso. El salto queda bloqueado al cargar la silla, esconderse o concentrarse en otra acción. En el asedio el aterrizaje de Máximo atrae la atención hasta 2,25 m y el de Constantino hasta 3,6 m.
+**Salto.** En la ficha de tu gemelo, gastá un punto para aprender a saltar. Al reintentar se conserva la habilidad hasta terminar la sesión. Tomá carrera hacia la mesa ratona y pulsá la palanca izquierda, X con el teclado de P1 o U con el de P2. El impulso sale después de una breve flexión. En el aire podés corregir un poco el rumbo. Para volver a saltar o colocar trampas hay que estar en el piso. El salto queda bloqueado al cargar la silla, esconderse o concentrarse en otra acción. En el asedio el aterrizaje de Máximo atrae la atención hasta 2,25 m y el de Constantino hasta 3,6 m.
 
 **Pelota del patio.** Se impulsa al caminar contra ella. Puede rodar, rebotar contra los obstáculos y tensar la red del arco. Durante el asedio, un golpe fuerte o un remate a la red puede distraer a un ladrón a 4,5 m. Al abrir el cuaderno se suspenden el salto, la pelota y la red.
 
@@ -53,7 +56,11 @@ La opción de sigilo alternado se configura en `controls.sneak_is_toggle`. Mirar
 
 ## Cómo se expande la defensa
 
-El [plano interactivo](08-plano-casa.html) y el juego usan los mismos ambientes y accesos. Arrancás con el living y el comedor. Al ganar, el juego guarda el acto más alto disponible en `user://house_progress.cfg`. **Y / F4** te lleva al siguiente. Después del sexto volvés al primero. Podés repetir cualquier acto que ya abriste. Perder o repetir un acto anterior conserva los desbloqueos. El archivo guarda el avance entre actos, sin posiciones ni inventarios de una partida en curso.
+El [plano interactivo](08-plano-casa.html) y el juego usan los mismos ambientes y accesos. Arrancás con el living y el comedor. Al ganar, el juego guarda el acto más alto disponible. En resultados, **Y / F4** te lleva al siguiente. Después del sexto podés volver al primero. Perder o repetir un acto anterior conserva los desbloqueos.
+
+**Mis partidas.** Abrí el selector de la portada con **Y / F2**. La flecha roja marca la partida activa. Mover la selección y volver con **B / Esc** conserva esa partida. **A / Enter** en un espacio ocupado carga el cuaderno y permite elegir acto. En un espacio vacío empieza el prólogo. Para volver a empezar en un espacio ocupado, usá **X / R** y confirmá. Ante un archivo ilegible o de una versión futura, elegí otro espacio para conservar el original.
+
+Cada espacio guarda el acto desbloqueado, la dificultad, el tutorial, la EXP, las compras y el vínculo con Tiimo. Al continuar se vuelve a preparar el acto. Las posiciones y los bolsillos son temporales. La primera campaña mantiene `user://house_progress.cfg`. Las demás usan el mismo nombre con los sufijos `_2`, `_3` y `_4` antes de la extensión. El archivo `house_progress.cfg.selected` recuerda cuál se abrió por última vez.
 
 | Acto | Ambientes / accesos | Ladrones | Qué se agrega |
 |---|---|---|---|
@@ -66,13 +73,17 @@ El [plano interactivo](08-plano-casa.html) y el juego usan los mismos ambientes 
 
 **Manos ocupadas.** Acercate a una silla y tocá A, E o L. Levantarla lleva 1,25 s. Caminar con ella reduce la velocidad al 54 % y suaviza la aceleración y el giro. Al interactuar de nuevo podés apoyarla en suelo libre o trabar una puerta cerrada. Con las manos ocupadas, la linterna se guarda y recupera su estado al dejar la carga. Si te atrapan con la silla, tu hermano puede recogerla donde cayó.
 
-**Tiimo.** Desde el primer nivel de vínculo, al llamarlo levanta las orejas y sigue al gemelo que dio la orden. Usa las escaleras aunque empiece en otra planta y ladra al llegar. El conducto sigue reservado para Constantino.
+**Tiimo.** Desde el primer nivel de vínculo, al llamarlo levanta las orejas y sigue al gemelo que dio la orden. Usa las escaleras aunque empiece en otra planta y ladra al llegar. Cada ladrón interrumpe el embalaje una vez por el ladrido automático. Para volver a distraerlo, llamá a Tiimo. El conducto sigue reservado para Constantino.
 
 **Escondites.** Acercate a la mesa por una esquina del lado largo para dejar las sillas disponibles. Usá A, E o L. El gemelo apaga la linterna, se arrodilla y gatea. Detrás del sillón entra agachado, rodeando el apoyabrazos. Durante el recorrido todavía lo pueden descubrir. Hay dos lugares en cada escondite. Para salir, repetí la interacción o soltá la palanca y volvé a moverla. Si la linterna estaba prendida, se vuelve a encender.
 
 **Pisos.** Hay una sola escalera por planta conectada. Si hay dos destinos, A sube y X baja. En teclado se usan E y Z para J1, L y K para J2. Si hay un solo destino alcanza con A, E o L. Cada recorrido dura 1,48 s. En solitario, la orden de seguir lleva al compañero disponible por la escalera. El conducto es exclusivo de Constantino. En 2P la cámara se divide si se alejan o están en distintos pisos. El plano marca a los gemelos en azul y rojo, los accesos en dorado y las escaleras en blanco. Los intrusos quedan fuera del mapa.
 
-**Robos.** Desde el segundo acto, cada intruso busca un objeto y regresa por donde entró. La pérdida cuenta al cruzar hacia afuera. Si una trampa efectiva lo hace soltar el botín, el objeto vuelve a su sitio. La derrota se produce al perder la mitad de los objetos de la oleada, redondeando hacia arriba. Los límites de los actos 2 a 6 son 2, 2, 3, 3 y 4. Un ladrón que se va con el botín no da experiencia ni aumenta la racha. Para conseguir la máxima calificación necesitás evitar todo robo y captura, además de ordenar la casa. Si aguantás el tiempo del asedio o se van todos sin alcanzar el límite, empieza la limpieza exprés. También siguen vigentes la captura de ambos gemelos y el tiempo de rescate.
+**Preparación y asedio.** El tutorial conserva la carga de las linternas. Durante la preparación, usarlas todo el tiempo consume hasta una quinta parte de la batería. En Fácil, el tramo válido para soltarse ocupa el 40 % de la barra y tenés 3,1 segundos de protección tras zafar. En las demás dificultades ocupa el 28 % y la protección dura 2,2 segundos. El primer acto termina la defensa al ahuyentar a los dos novatos o resistir 105 segundos. Desde el segundo, los ruidos avisan por dónde vienen los ladrones. El intervalo entre llegadas y la anticipación del aviso aumentan al cambiar de planta. En solitario hay más tiempo para cruzar la casa.
+
+**Robos.** Desde el segundo acto, cada intruso busca un objeto y regresa por donde entró. La pérdida cuenta al cruzar hacia afuera. Una trampa efectiva le hace soltar el botín. También podés interrumpir la carga con la nube de cualquiera de los gemelos. Si ya lleva la bolsa, usá la nube y rematá con la burla de Constantino dentro de los tres segundos siguientes, antes de que empiece a cruzar. La tarjeta de Constantino indica el botón cuando está a distancia y su habilidad está lista.
+
+En Fácil, los límites de robos para los actos 2 a 6 son 2, 2, 3, 3 y 4. En Normal el tope es 3, en Difícil es 2 y en Caos total es 1. Un ladrón que se va con el botín no da experiencia ni aumenta la racha. Para conseguir S hay que ahuyentar a todos, evitar robos y capturas y limpiar al menos el 85 %. Si aguantás el tiempo del asedio o se van todos sin alcanzar el límite, empieza la limpieza exprés. La limpieza da tiempo adicional para los traslados entre plantas. También siguen vigentes la captura de ambos gemelos y el tiempo de rescate.
 
 **Pantalla dividida.** Cada gemelo tiene su propia tarjeta, su inventario y un plano translúcido de la planta en la que se encuentra. Mantené LB para consultar el plano ampliado de tu lado y la guía de controles. Con teclado, mantené Tab para consultar los dos planos. Al volver a acercarse, los jugadores comparten cámara.
 
@@ -137,25 +148,50 @@ Una bolita o un bloque en movimiento puede activar una alarma o la harina si va 
 
 La fuente es [house_plan.json](../game/config/house_plan.json). Cada rectángulo se ubica por su esquina de menor X y Z. La línea de calle corresponde a Z = −6. La escalera atraviesa los cuatro niveles en X = −1, Z = 8. El generador comprueba las paredes comunes, los ingresos, los solapamientos, las conexiones verticales y el recorrido desde el living sin depender del conducto. Ejecutar `node design/plano-casa.cjs` vuelve a validar y generar el HTML sin dependencias externas.
 
-## Prueba automatizada
+## Partidas completas con reloj normal
+
+La escena `live_run.tscn` usa la casa y los controles del juego. Registrá una ejecución por modo con Godot en la raíz del repositorio. Este ejemplo de PowerShell arranca en el prólogo y sigue hasta el acto 6 o la primera derrota.
+
+```powershell
+$env:ANE_ACT = '1'
+$env:ANE_END = '6'
+$env:ANE_GUIDE = '1'
+$env:ANE_SEED = '1703'
+$env:ANE_POLICY = 'player'
+$env:ANE_DIFF = 'chorros_novatos'
+foreach ($players in 1, 2) {
+    $env:ANE_PLAYERS = [string]$players
+    godot --headless --max-fps 60 --path game res://scenes/tests/live_run.tscn |
+        Tee-Object -FilePath "actos-$players.log"
+}
+```
+
+Cada línea `SUMMARY` registra un acto terminado, con los tiempos de preparación, defensa y limpieza, entradas, robos, capturas, escapes y resultado. En el primer acto, la preparación incluye el tutorial. Para repetir un acto puntual, poné el mismo número en `ANE_ACT` y `ANE_END`. Los actos iniciados así arrancan con los hitos de nivel y sin compras. Usá `ANE_POLICY=idle` para medir la presión sin intervención. Con `ANE_POLICY=cover` en 2P, Constantino intenta adelantarse al aviso de otra planta si Máximo ya se ocupa del mismo ladrón y ese ladrón todavía no lleva la bolsa.
+
+El piloto usa mandos virtuales, conoce las posiciones de la escena y lee la barra de escape. Sirve para comparar reglas, recorridos y tiempos. Para evaluar la dificultad percibida en oscuridad hacen falta jugadores. La prueba desconecta la escritura del progreso antes de entrar al menú. Las partidas usan el reloj normal incluso si se ejecutan en procesos separados.
+
+## Pruebas de funciones
 
 Para recorrer los seis actos con un jugador, definí `ANE_ROUTE_PLAYERS=1` antes de iniciar `house_check.tscn`. Usá `2` para ambos mandos simulados. La secuencia fuerza la aparición y retirada de los ladrones y el fin de la limpieza. Sirve para detectar bloqueos y verificar el progreso guardado. Para calibrar la dificultad hace falta jugar los asedios completos.
 
-Estas escenas se ejecutan con `godot --headless --fixed-fps 60 --path game res://scenes/tests/team_check.tscn`, cambiando el nombre del archivo según el caso.
+Estas escenas se ejecutan con `godot --headless --max-fps 60 --path game res://scenes/tests/team_check.tscn`, cambiando el nombre del archivo según el caso.
 
 | Escena | Qué comprueba |
 | --- | --- |
 | `team_check.tscn` | Invitación, orientación y contacto de las cuatro manos, interrupción, cambio de ruta, recompensa única, impacto y epílogo. |
 | `ambience_check.tscn` | Apoyo de ambos gemelos en la escalera, recuperación del sofá y las llaves, y ayuda automática en los cuatro baúles. |
 | `instinct_check.tscn` | Memoria individual, ruidos, avisos de Tiimo y recuperación de la animación al cambiar de cámara. |
-| `campaign_check.tscn` | Progreso, compras, migración de partidas, errores de lectura y confirmación de partida nueva. |
+| `campaign_check.tscn` | Menús, compras, habilidades, recuperación del botín y confirmación de partida nueva. |
+| `slots_check.tscn` | Cuatro campañas independientes, migración, selección persistente y archivos dañados o de una versión futura. |
+| `pause_check.tscn` | Foco y compras de P1 y P2, teclado, dos mandos, desconexión y pausa táctica en solitario. |
+| `tiimo_check.tscn` | Habilidades de Tiimo, avisos y reacciones de los ladrones. |
 
-Para probar de punta a punta los dos mandos simulados ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/pads_check.tscn`. La prueba recorre el menú, el cómic y los 19 pasos hasta la entrada del primer ladrón. Comprueba los dibujos de P1 y P2 y usa los controles del juego para caminar y actuar. Al definir `ANE_SWAP=1` se invierten los roles compartidos. Con `ANE_CHECK_SHOP=1` se prueba por separado la compra de mejoras, el foco tras gastar puntos y el teclado. Para guardar una captura de cada paso, ejecutá sin `--headless` y definí `ANE_PAD_SHOTS` con la ruta de una carpeta existente.
+Para probar de punta a punta los dos mandos simulados ejecutá `godot --headless --max-fps 60 --path game res://scenes/tests/pads_check.tscn`. La prueba recorre el menú, el cómic y los 19 pasos hasta la entrada del primer ladrón. Comprueba los dibujos de P1 y P2 y usa los controles del juego para caminar y actuar. Al definir `ANE_SWAP=1` se invierten los roles compartidos. Con `ANE_CHECK_SHOP=1` se prueba por separado la compra de mejoras, el foco tras gastar puntos y el teclado. Para guardar una captura de cada paso, ejecutá sin `--headless` y definí `ANE_PAD_SHOTS` con la ruta de una carpeta existente.
 
-Para comprobar la compra con los dos gemelos, el salto, la pausa, las colisiones con muebles y el remate al arco, ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/jump_check.tscn`.
+Para comprobar la compra con los dos gemelos, el salto, la pausa, las colisiones con muebles y el remate al arco, ejecutá `godot --headless --max-fps 60 --path game res://scenes/tests/jump_check.tscn`.
 
-Con los recursos ya importados, desde la raíz del repositorio, ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/act1_check.tscn`. La prueba recorre el tutorial, el asedio y el reinicio. Usa entradas simuladas, ubica personajes y acelera los eventos. El resultado esperado es `CHECKS ERRORS 0`.
+Con los recursos ya importados, desde la raíz del repositorio, ejecutá `godot --headless --max-fps 60 --path game res://scenes/tests/act1_check.tscn`. La prueba recorre el tutorial, el asedio y el reinicio. Usa entradas simuladas, ubica personajes y acelera los eventos. El resultado esperado es `CHECKS ERRORS 0`.
 
-Para probar la progresión ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/house_check.tscn`. Comprueba el movimiento bajo la mesa, la circulación, las escaleras, el conducto, las oleadas, el avance, la derrota y el reinicio. Fuerza la retirada de los ladrones para avanzar rápido entre actos. También comprueba la entrada y salida del cómic, el llamado de Tiimo entre plantas, la caída de la silla y la recarga del avance en un archivo temporal separado de la campaña.
+Para probar la progresión ejecutá `godot --headless --max-fps 60 --path game res://scenes/tests/house_check.tscn`. Comprueba el movimiento bajo la mesa, la circulación, las escaleras, el conducto, las oleadas, el avance, la derrota y el reinicio. Fuerza la retirada de los ladrones para avanzar rápido entre actos. También comprueba la entrada y salida del cómic, el llamado de Tiimo entre plantas, la caída de la silla y la recarga del avance en un archivo temporal separado de la campaña.
 
 Con el mismo comando, cambiá el nombre de la escena por `traps_check.tscn` para probar los bolsillos, el armado de ambos gemelos, las colisiones y las reacciones. La escena `routes_check.tscn` recorre las once entradas en dos oleadas de siete. Aísla la navegación desactivando la intervención de Tiimo y los gemelos, y aumenta el límite de robos solo durante la prueba.
