@@ -121,9 +121,11 @@ def export(name):
 def tripo():
     # Reexportar desde Blender cambiaría los nodos de la jerarquía y el mapeo de huesos.
     # Godot conserva el identificador y los ajustes de importación de cada personaje.
-    for source,actor in [('ninja','acrobata'),('trampero','cerebro'),('jefe','jefe')]:
-        original=ROOT/'design'/('ladron_'+source+'.glb')
-        target=DIR/('ladron_'+actor+'.glb')
+    roles = [('ladron_ninja','ladron_acrobata'),('ladron_trampero','ladron_cerebro'),
+             ('ladron_jefe','ladron_jefe'),('mama','mama'),('papa','papa')]
+    for source,actor in roles:
+        original=ROOT/'design'/(source+'.glb')
+        target=DIR/(actor+'.glb')
         if not target.exists() or original.read_bytes()!=target.read_bytes():
             shutil.copyfile(original,target)
 
@@ -192,32 +194,7 @@ def wardrobe():
     oval(cherry,(120,0,443),(48,47,43))
     pipe(cherry,[(117,3,441),(142,-39,438),(163,-110,414)],[41,36,3])
     part('tiimo','Spine_4')
-    # Novatos. Dos gorros distintos y un par de guantes olvidados en la cintura.
-    for i,(c,edge,d,h) in enumerate([('28374a','475774',14,920),('df8f26','ffbf44',15,919)]):
-        # Copa inclinada de tejido continuo hasta el pompón.
-        profile(c,[(0,d,h+1,87,102),(0,d-3,h+19,85,99),(1,d-8,h+40,76,90),
-                   (4,d-16,h+58,62,77),(10,d-23,h+71,46,55),(12,d-30,h+76,22,29)],.91,32)
-        for k in range(12):
-            a=k*tau/12
-            pipe(edge,[(83*cos(a),d-3+98*sin(a),h+17),(76*cos(a),d-8+90*sin(a),h+40),
-                (4+62*cos(a),d-16+77*sin(a),h+58),(10+46*cos(a),d-23+55*sin(a),h+71)],[2,2,2,1],7)
-        profile(c,[(0,d,h-15,85,99),(0,d,h-8,89,103),(0,d,h+19,84,100),
-                   (0,d,h+27,77,95),(0,d,h+25,61,78)],.98,32)
-        for j in range(30):
-            a=j*tau/30
-            pipe(edge,[(88*cos(a),d+102*sin(a),h-9),(88*cos(a),d+102*sin(a),h+5),
-                       (83*cos(a),d+99*sin(a),h+19)],[2,3,2],6)
-        oval('8f542e',(20,115,h+3),(18,6,14),exp=.41)
-        stitch(light,[(7,122,h+10),(33,121,h+10)],1)
-        if i:
-            for j in range(9):
-                oval(edge,(11+15*cos(j*tau/9),-16+14*sin(j*tau/9),996+7*sin(j*4)),(17,18,20),n=10)
-        part('ladron_novato_'+str(i+1),'Head')
-    ribbon(-18,740,79,70,'a54528')
-    pipe('b35131',[(43,-58,746),(67,-87,715),(56,-110,657),(68,-116,621)],[19,24,23,21])
-    for i in range(4):
-        pipe(gold,[(53+10*i,-118,624),(57+10*i,-121,606)],3)
-    part('ladron_novato_1','UpperChest')
+    # Los novatos ya tienen gorros propios. Sólo queda la riñonera del segundo.
     oval('5a342c',(-8,65,481),(74,30,42),exp=.64)
     oval('9f573b',(-8,84,484),(65,16,31),exp=.58)
     pipe(ink,[(-63,93,486),(0,102,492),(48,95,485)],3)

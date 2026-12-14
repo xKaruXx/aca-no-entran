@@ -85,7 +85,10 @@ func _ready() -> void:
 		check(not models.has(path),"silueta única "+path)
 		models[path] = true
 		check(t._face.skin and t._face.skin.mesh.get_blend_shape_count()==5,"gestos "+path)
-		if i < 4:
+		if i < 2:
+			check(not sk.has_node("Vestuario_Head") and not sk.has_node("Vestuario_UpperChest"),"gorro original y cuello sin bufanda "+path)
+			check(not t.beanie_mesh.visible,"gorro de prototipo oculto "+path)
+		elif i < 4:
 			check(sk.find_child("Vestuario_*",false,false)!=null,"ropa "+path)
 		else:
 			var paint := t._face.skin.mesh.surface_get_material(0) as StandardMaterial3D

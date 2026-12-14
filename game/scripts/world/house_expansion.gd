@@ -463,7 +463,7 @@ func _furnish(root: Node3D, id: String, w: float, d: float) -> void:
 		"garage":
 			var car := _group(root,"Familiar",Vector3(1.83,0,3.8))
 			_solid(car,Vector3(0,.58,0),Vector3(2.15,1.16,4.5))
-			HOME_ART.spawn(car,"Auto")
+			preload("res://scripts/world/neighborhood_car.gd").park(car,Vector3.ZERO,0.,false,Color("#b8793d"))
 		"patio","lateral":
 			for i in int(w/1.65):
 				var p := Vector3(.8+i*1.65,0,d-.59)

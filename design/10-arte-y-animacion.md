@@ -4,7 +4,37 @@
 
 Desde el menú elegí el Acto 1. Las seis viñetas cubren la despedida, la partida de los padres, el apagón, los teléfonos, la camioneta y el pacto de los hermanos. Se basan en la [historia](01-historia-y-mundo.md). Duran unos 36 segundos en total. Se puede avanzar con A, Enter, Espacio o clic, y saltar con B, Inicio, Esc o el botón en pantalla. Reintentar desde los resultados va directo a la preparación.
 
-El [arte del prólogo](../game/assets/ui/prologo.png) reúne las seis ilustraciones en dos columnas. El [control del cómic](../game/scripts/ui/comic_prologue.gd) superpone globos, nombres, horarios y progreso. Las réplicas quedan en [translations.csv](../game/localization/translations.csv) con claves `PRO_LINE_00` a `PRO_LINE_11` para poder cambiar diálogos e idiomas sin redibujar. El motor del auto y el corte eléctrico reutilizan sonidos del barrio.
+Las seis viñetas se animan en Godot. El [arte original](../game/assets/ui/prologo.png) queda como referencia de composición. El [cómic](../game/scripts/ui/comic_prologue.gd) monta un [mundo 3D independiente](../game/scripts/ui/prologue_stage.gd) por toma y dibuja encima los diálogos, los horarios y los botones. Conserva las claves `PRO_LINE_00` a `PRO_LINE_11` de [translations.csv](../game/localization/translations.csv). El motor del auto y el relé se oyen desde el barrio. El [aullido, el aviso del celular y el interruptor](../game/scripts/ui/prologue_sound.gd) siguen a los personajes y terminan al cambiar de viñeta.
+
+| Hora | Duración | Qué mirar |
+|---|---|---|
+| 20:30 | 8,5 s | Mamá y papá se despiden en la entrada. Constantino responde al saludo. |
+| 20:31 | 5,5 s | El familiar se aleja. Los gemelos se vuelven hacia Tiimo en la ventana. |
+| 20:36 | 4,8 s | Se apagan la lámpara y las ventanas de los vecinos. Los chicos se sobresaltan y Tiimo se apoya en la puerta. |
+| 20:38 | 5,5 s | Máximo baja el auricular y Constantino revisa el celular. Los dos escuchan algo afuera. |
+| 20:42 | 6,5 s | Frena la camioneta sin luces. Un novato señala la casa y el otro mantiene las manos sobre el volante. |
+| 20:45 | 5 s | Máximo dibuja en su cuaderno, Constantino enciende la linterna y Tiimo se suma al pacto. |
+
+Los tiempos de respuesta y la dirección de las últimas cinco tomas están en [prologue_story.gd](../game/scripts/ui/prologue_story.gd). La [escena de los teléfonos](../game/scripts/characters/prologue_phones.gd) y el [pacto](../game/scripts/characters/prologue_pact.gd) guían las manos desde los objetos. [Tiimo](../game/scripts/characters/prologue_tiimo.gd) usa sus huesos sin activar la IA de la partida.
+
+Ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/prologue_check.tscn` para reproducir el prólogo de corrido. Comprueba la liberación de cada toma, los cambios de luz, los ocupantes de la camioneta y el paso único a preparación. Para probar el avance con los dos mandos simulados usá `pads_check.tscn` en la misma carpeta.
+
+## Despedida en la entrada
+
+La [cámara de los gemelos](../game/scripts/ui/family_farewell.gd) comparte el reloj de la viñeta. El [recibidor](../game/scripts/world/farewell_hall.gd) tiene su propio mundo, que se libera al avanzar o saltar. Los [gestos](../game/scripts/characters/farewell_pose.gd) se aplican después de los clips. Las caras siguen los turnos del diálogo y parpadean de forma independiente.
+
+| Original | Esqueleto al importar con el mapa Mixamo | Movimiento |
+|---|---|---|
+| [Mamá](mama.glb) | `Armature/Skeleton3D` | Usa su clip `agree` y pasa a reposo cuando habla papá. |
+| [Papá](papa.glb) | `Node/node_0/Armature/Skeleton3D` | El archivo viene sin clips. Usa `Idle` e `Idle_Talking` de la biblioteca del juego. |
+
+Los dos archivos se copian con el mismo nombre a `game/assets/models/characters/` al ejecutar el taller de Blender. Para probar el cambio de turno, el avance con A y el salto con Esc, ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/house_check.tscn`.
+
+## Calle y vehículos
+
+El [taller de vehículos](prologue_street.py) genera el familiar cereza, el furgón, las ruedas y las fachadas. Desde la raíz ejecutá `blender -b --factory-startup --python-exit-code 1 -P design/prologue_street.py` y luego `godot --headless --path game --import`. En [la calle](../game/scripts/world/prologue_street.gd) cada rueda gira según la distancia recorrida. La cabina tiene vidrios transparentes y los ocupantes conservan sus propios esqueletos.
+
+Los modelos estacionados se copian sin reexportar desde [el compacto](car%203d%20model.glb) y [la minivan](compact%20minivan%203d%20model.glb) a `game/assets/models/props/barrio_compacto.glb` y `barrio_minivan.glb`. El [barrio](../game/scripts/world/neighborhood_car.gd) y el garaje los usan con distintas pinturas. El auto que pasa durante la partida usa la carrocería animada con una pintura azul y los faros encendidos.
 
 ## Personajes
 
@@ -18,7 +48,7 @@ La banda tiene siete modelos para seis arquetipos. Los tres últimos vienen de T
 
 Para sincronizar los originales y regenerar el vestuario de los otros personajes, ejecutá desde la raíz `blender -b --factory-startup --python-exit-code 1 -P design/elenco_blender.py` y después `godot --headless --path game --import`. El [taller](elenco_blender.py) copia los GLB sin reexportarlos. Hacé los cambios de esos tres personajes en los originales de `design/`. La variable opcional `ANE_BLEND_DIR` permite conservar una escena editable de los accesorios en una carpeta existente.
 
-Los tres importadores usan el [mapa de huesos Mixamo](../game/assets/retarget/mixamo_bone_map.tres) sobre `Node/node_0/Armature/Skeleton3D`. Si se cambia de exportador, revisá esa ruta antes de probar la marcha. Los gestos se ajustan en el espacio de reposo de cada cara, con menos deformación en los anteojos y el sombrero. Los otros cuatro ladrones, Tiimo y los gemelos usan [accesorios](../game/scripts/characters/wardrobe.gd) sujetos a sus huesos. El [importador del vestuario](../game/scripts/characters/import_gouache.gd) lee el color de sus vértices.
+Los tres importadores usan el [mapa de huesos Mixamo](../game/assets/retarget/mixamo_bone_map.tres) sobre `Node/node_0/Armature/Skeleton3D`. Si se cambia de exportador, revisá esa ruta antes de probar la marcha. Los gestos se ajustan en el espacio de reposo de cada cara, con menos deformación en los anteojos y el sombrero. Los novatos conservan el gorro original de cada modelo y el cuello libre. El segundo lleva una riñonera. El Grandote, el del Fiambre, Tiimo y los gemelos usan [accesorios](../game/scripts/characters/wardrobe.gd) sujetos a sus huesos. El [importador del vestuario](../game/scripts/characters/import_gouache.gd) lee el color de sus vértices.
 
 Para comprobar los cambios de ritmo, el apoyo de pies y la mano de la linterna sobre piso plano, ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/thief_stride_check.tscn`. Para las interacciones usá `godot --headless --fixed-fps 60 --path game res://scenes/tests/thief_motion_check.tscn`. Completá la revisión mirando en movimiento las costuras, los contactos y las expresiones. Los controles de posición por sí solos no detectan todas las intersecciones de la ropa.
 

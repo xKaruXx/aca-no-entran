@@ -1,8 +1,10 @@
 extends Node3D
 const ART := preload("res://scripts/world/home_furniture.gd")
+const Car := preload("res://scripts/world/neighborhood_car.gd")
 ## La cámara del ventanal comparte la calle con la partida. La escenografía no bloquea el paso.
 var _art: Node3D
 var _car := Node3D.new()
+var _passing := Car.new()
 var _sweep := SpotLight3D.new()
 var _time := 0.0
 var _car_at := INF
@@ -19,6 +21,8 @@ var _relay := AudioStreamPlayer.new()
 func _ready() -> void:
 	_art = get_parent()
 	_rng.seed = 9227
+	Car.park(self,Vector3(-6.3,-.04,-18.4),PI*.5,true,Color("#c38b47"))
+	Car.park(self,Vector3(7.8,-.04,-18.4),-PI*.5,false,Color("#589194"))
 	_block(self, Vector3(0,-0.19,-26), Vector3(62,0.30,12), "#43524e")
 	_block(self, Vector3(0,-0.11,-21.4), Vector3(62,0.18,2.0), "#75818b")
 	for i in range(-3, 3):
@@ -165,18 +169,10 @@ func _build_car() -> void:
 	add_child(_car)
 	_car.name = "PassingCar"
 	_car.hide()
-	var auto := ART.spawn(_car,"Auto")
-	auto.scale = Vector3.ONE*.84
-	auto.rotation.y = PI*.5
-	for i in auto.mesh.get_surface_count():
-		var mat := auto.mesh.surface_get_material(i)
-		if mat.resource_name == "Cherry":
-			var paint := mat.duplicate() as StandardMaterial3D
-			paint.albedo_color = Color("#46778b")
-			auto.set_surface_override_material(i,paint)
-	for side: float in [-1,1]:
-		_block(_car,Vector3(1.872,.604,.53*side),Vector3(.08,.152,.35),"#fff2c0",Vector3.ZERO,3.6)
-		_block(_car,Vector3(-1.872,.604,.53*side),Vector3(.08,.152,.35),"#ed422f",Vector3.ZERO,1.3)
+	_car.add_child(_passing)
+	_passing.scale = Vector3.ONE*.87
+	_passing.rotation.y = -PI*.5
+	_passing.setup(Color("#46778b"))
 	var road := SpotLight3D.new()
 	_car.add_child(road)
 	road.position = Vector3(1.95,.58,0)
@@ -242,6 +238,7 @@ func _process(delta: float) -> void:
 			_cue("EVENT_CAR")
 		var t := clampf((_time-_car_at)/4.2,0,1)
 		_car.position = Vector3(lerpf(-14,14,t),0,-14.85)
+		_passing.travel(t*28.)
 		_sweep.visible = t > .32 and t < .80
 		if _sweep.visible:
 			var p := inverse_lerp(.32,.8,t)

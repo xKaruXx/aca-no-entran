@@ -40,12 +40,23 @@ func _ready() -> void:
 	hud._on_menu_play_pressed()
 	await frames(18)
 	check(GameState.in_prologue and GameState.phase == GameState.PHASE_MENU and not hud._main_menu_overlay.visible,"prólogo antes de preparar")
+	var stage = hud._comic.stage
+	check(is_instance_valid(stage) and stage.own_world_3d and stage.actors.size()==4,"despedida en un mundo aparte")
+	if is_instance_valid(stage):
+		for id in ["mama","papa"]:
+			var sk = stage.actors[id].find_children("*","Skeleton3D",true,false)[0]
+			check(sk.find_bone("Head")>=0 and sk.find_bone("RightMiddleProximal")>=0 and sk.find_bone("LeftMiddleProximal")>=0,"cabeza y manos de "+id)
+			check(stage.faces[id].skin != null and stage.faces[id].skin.get_blend_shape_count()==2,"diálogo y parpadeo de "+id)
+		check(stage.players.mama.current_animation=="agree","clip original de mamá")
+		await frames(252)
+		check(stage.players.papa.current_animation=="familia/Idle_Talking" and stage.players.mama.current_animation=="familia/Idle","papá toma la palabra")
 	var next := InputEventJoypadButton.new()
 	next.button_index = JOY_BUTTON_A
 	next.pressed = true
 	Input.parse_input_event(next)
 	await frames(18)
 	check(hud._comic.panel == 1 and GameState.phase == GameState.PHASE_MENU,"A pasa de viñeta")
+	check(not is_instance_valid(stage) and hud._comic.stage.panel == 1,"se liberan la escena y la cámara de la despedida")
 	next.pressed = false
 	Input.parse_input_event(next)
 	var skip := InputEventKey.new()

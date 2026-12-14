@@ -3,7 +3,9 @@ extends Control
 signal finished
 
 const Glyph := preload("res://scripts/ui/control_glyph.gd")
-const ART := preload("res://assets/ui/prologo.png")
+const Family := preload("res://scripts/ui/family_farewell.gd")
+const Stage := preload("res://scripts/ui/prologue_stage.gd")
+const Story := preload("res://scripts/ui/prologue_story.gd")
 const INK := Color("#101325")
 const PAPER := Color("#fff7df")
 const GOLD := Color("#ffbe45")
@@ -23,6 +25,8 @@ var closed := false
 var font := SystemFont.new()
 var pad := false
 var _street: Node
+var stage: Stage
+var shade := GradientTexture2D.new()
 
 
 func _ready() -> void:
@@ -30,14 +34,34 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	font.font_names = PackedStringArray(["Bahnschrift","Segoe UI","Noto Sans"])
 	font.font_weight = 700
+	shade.fill = GradientTexture2D.FILL_RADIAL
+	shade.fill_from = Vector2(.5,.46)
+	shade.fill_to = Vector2(1.,1.)
+	shade.gradient = Gradient.new()
+	shade.gradient.colors = PackedColorArray([Color("#0a143400"),Color("#0a143400"),Color("#080c2d72")])
+	shade.gradient.offsets = PackedFloat32Array([0.,.42,1.])
 	pad = InputRouter.uses_pad(InputRouter.hint_player())
 	_street = get_parent().get_parent().find_child("Neighborhood",true,false)
+	_show_panel()
+
+
+func _show_panel() -> void:
+	if stage:
+		stage.queue_free()
+	stage = Family.new() if panel==0 else Story.new()
+	stage.panel = panel
+	add_child(stage)
+	if panel > 0 and is_instance_valid(_street):
+		_street.comic_sound(-1 if panel==2 else panel)
 
 
 func _process(delta: float) -> void:
+	if panel==2 and elapsed<Story.Room.CUT and elapsed+delta>=Story.Room.CUT and is_instance_valid(_street):
+		_street.comic_sound(panel)
 	elapsed += delta
 	if elapsed >= SECONDS[panel]:
 		_advance()
+	stage.present(elapsed)
 	queue_redraw()
 
 
@@ -47,8 +71,7 @@ func _advance() -> void:
 		return
 	elapsed = 0
 	panel += 1
-	if is_instance_valid(_street):
-		_street.comic_sound(panel)
+	_show_panel()
 
 
 func _finish() -> void:
@@ -107,7 +130,9 @@ func _text(at: Vector2, value: String, pixels: int, color: Color) -> void:
 
 
 func _speech(index: int) -> void:
-	var t := clampf((elapsed - (.12 if index == 0 else 1.35))/.24,0,1)
+	var cue: float = Family.DAD_CUE if panel==0 else Story.ANSWER[panel]
+	var first := .74 if panel==2 else .12
+	var t := clampf((elapsed - (first if index == 0 else cue))/.24,0,1)
 	if t <= 0:
 		return
 	var who: String = CAST[panel][index]
@@ -142,8 +167,13 @@ func _draw() -> void:
 	_text(Vector2(64,64),tr("PRO_FRIDAY").to_upper()+"    /    "+HOURS[panel],27,INK)
 	_text(Vector2(860,67),tr("GAME_TITLE").to_upper(),33,PAPER)
 	_box(Rect2(37,96,773,525),PAPER,8)
-	var src := Rect2((panel%2)*627+5,floori(panel*.5)*418+5,617,408)
-	draw_texture_rect_region(ART,Rect2(50,109,747,499),src)
+	var frame := Rect2(50,109,747,499)
+	var night := 1. if panel in [3,4] else 0.
+	if panel == 2:
+		night = smoothstep(Story.Room.CUT-.02,Story.Room.CUT+.05,elapsed)
+	var tint := Color("#aacbff") if panel==2 else Color("#d4e6ff")
+	draw_texture_rect(stage.get_texture(),frame,false,Color.WHITE.lerp(tint,night))
+	draw_texture_rect(shade,frame,false,Color(1.,1.,1.,.63+night*.37))
 	_speech(0)
 	_speech(1)
 	for i in HOURS.size():
