@@ -16,6 +16,14 @@ var _held: Node3D
 var _rest := Transform3D.IDENTITY
 var _owner_twin: BaseCharacter
 var grip: Vector3
+const CUP_CENTER := Vector3(.466,.137,-.391)
+const CRUST := Vector3(.117,.017,.158)
+
+
+func approach_position() -> Vector3:
+	# Un puesto a cada lado del comedor. El borde de la mesa deja 40 cm
+	# entre el hombro y la porción o el vaso.
+	return to_global(Vector3(-.31,0.,.954) if snack_kind=="pizza" else Vector3(.52,0.,-.805))
 
 
 func _ready() -> void:
@@ -101,9 +109,11 @@ func _build_visual() -> void:
 	if snack_kind == "pizza":
 		ART.spawn(self,"CajaPizza",Vector3.UP*.023)
 		_portions.clear()
+		# Servir las porciones sobre el plato de VajillaMesa, con la masa
+		# hacia el comensal. La caja queda abierta en el centro de la mesa.
 		for i in max_uses:
-			var slice := ART.spawn(self,"Porcion",Vector3.UP*.064)
-			slice.rotation.y = TAU*i/max_uses
+			var slice := ART.spawn(self,"Porcion",Vector3(-.221,.033+.032*i,.353))
+			slice.rotation.y = -.785+(.095 if i%2 else -.095)
 			_portions.append(slice)
 	else:
 		ART.spawn(self,"Gaseosa",Vector3.UP*.02)
@@ -117,7 +127,7 @@ func _build_visual() -> void:
 		syrup.roughness = .29
 		drink.material = syrup
 		_liquid.mesh = drink
-		_liquid.position = Vector3(.223,0,.165)
+		_liquid.position = CUP_CENTER
 		_cup = Node3D.new()
 		_cup.name = "Vaso"
 		add_child(_cup)
@@ -135,7 +145,7 @@ func _build_visual() -> void:
 		clear.roughness = .14
 		vessel.material = clear
 		glass.mesh = vessel
-		glass.position = Vector3(.223,.137,.165)
+		glass.position = CUP_CENTER
 		_cup.add_child(glass)
 		_finish_glass(glass)
 
@@ -206,18 +216,24 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 	if pizza:
 		# La punta se acerca primero. La mano sostiene el borde de la masa.
 		take.basis = facing*Basis(Vector3.UP,PI*.75)*Basis(Vector3.RIGHT,-.09)
-		take.origin = mouth+facing*Vector3(.022,-.068,-.137+.147*sip)
+		take.origin = mouth+facing*Vector3(.022,-.068,-.079+.089*sip)
 	else:
 		# Girar alrededor de la punta de la pajita, no de la base de la botella.
 		take.basis = facing*Basis(Vector3.RIGHT,-.154*sip)
-		take.origin = mouth+facing*Vector3(.008,-.006,-.137+.119*sip)-take.basis*Vector3(.283,.354,.165)
+		take.origin = mouth+facing*Vector3(.008,-.006,-.137+.119*sip)-take.basis*(CUP_CENTER+Vector3(.06,.217,0))
+	# El pivote del vaso está fuera de la malla. Interpolar directamente el
+	# origen lo haría describir un arco que atraviesa toda la mesa.
+	var pivot := CRUST if pizza else CUP_CENTER
 	var pose := origin.interpolate_with(take,amount)
-	pose.origin.y += (.155 if pizza else .102)*sin(PI*amount)
+	pose.origin = (origin*pivot).lerp(take*pivot,amount)-pose.basis*pivot
+	pose.origin.y += (.049 if pizza else .102)*sin(PI*amount)
+	if pizza:
+		pose.origin += facing.z*.054*sin(PI*amount)
 	_held.global_transform = pose
-	grip = pose*(Vector3(.105,-.018,.142) if pizza else Vector3(.285,.14,.167))
 	if pizza:
 		_held.scale = Vector3.ONE*(1.-.94*smoothstep(.667,.872,progress))
 		_held.visible = progress<.866
+	grip = _held.to_global(CRUST if pizza else CUP_CENTER+Vector3(.062,.003,.002))
 
 
 func get_use_seconds(actor: BaseCharacter) -> float:

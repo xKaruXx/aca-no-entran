@@ -8,6 +8,27 @@ var checks := 0
 var previous := {}
 var turns := {}
 var gaps := {}
+var samples := {}
+var touches := {}
+var chest_clearance := INF
+
+
+# Verificación geométrica independiente de los pares de contacto de Jolt.
+# Muestrear cada eje en la pose final, incluyendo la punta del pulgar.
+func _skin_gap(sk: Skeleton3D, hand: Hand, contact: Dictionary) -> float:
+	var ph := hand.physics
+	if ph.capsules.size()!=15 or not contact.has("solid"):
+		return INF
+	var result := INF
+	for i in 15:
+		var joint := sk.get_bone_global_pose(hand.joints[i])
+		var a := sk.to_global(joint.origin)
+		var end := joint*ph._tips[i/3] if i%3==2 else sk.get_bone_global_pose(hand.joints[i+1]).origin
+		var b := sk.to_global(end)
+		var radius := ph.capsules[i].radius-ph.PROBE
+		for step in 7:
+			result = minf(result,contact.solid.distance(a.lerp(b,step/6.))-radius)
+	return result
 
 
 func check(ok: bool, label: String) -> void:
@@ -48,16 +69,28 @@ func _sample(actor: BaseCharacter) -> void:
 	var overlay := actor._retarget_animator.overlay
 	for side in overlay.contacts:
 		var contact: Dictionary = overlay.contacts[side]
-		if not contact.has("target") or contact.weight<.35:
+		# Al pasar del asa a la correa el peso llega a cero. Seguir midiendo
+		# esos cuadros para no sumar varios giros como si fueran uno solo.
+		if not contact.has("target"):
 			continue
 		var hand := overlay.hands[side]
 		var wrist := sk.get_bone_global_pose(hand.wrist)
+		if side=="Right" and actor._busy_item is InteractiveBackpack and actor.get_busy_progress()>.8:
+			var chest := sk.get_bone_global_pose(sk.find_bone("Chest")).origin
+			var left := sk.get_bone_global_pose(sk.find_bone("LeftUpperArm")).origin
+			var right := sk.get_bone_global_pose(sk.find_bone("RightUpperArm")).origin
+			var center := chest.lerp(left.lerp(right,.5),.5)
+			var knuckle := sk.get_bone_global_pose(hand.middle).origin
+			chest_clearance = minf(chest_clearance,sk.to_global(knuckle).distance_to(sk.to_global(center)))
 		var q := wrist.basis.orthonormalized().get_rotation_quaternion()
 		var last: Quaternion = previous.get(side,q)
 		turns[side] = maxf(turns.get(side,0.),q.angle_to(last))
 		previous[side] = q
 		if contact.weight<.96:
 			continue
+		samples[side] = samples.get(side,0)+1
+		if hand.physics.touching>0 and hand.physics.depth<.003 and absf(_skin_gap(sk,hand,contact))<.004:
+			touches[side] = touches.get(side,0)+1
 		var palm := wrist.origin.lerp(sk.get_bone_global_pose(hand.middle).origin,.81)
 		if contact.grip=="pinch":
 			var thumb := sk.get_bone_global_pose(hand.joints[2]).origin
@@ -89,17 +122,29 @@ func _test_item(actor: BaseCharacter, other: BaseCharacter, item: InteractableBa
 	previous.clear()
 	turns.clear()
 	gaps.clear()
+	samples.clear()
+	touches.clear()
+	chest_clearance = INF
 	for i in range(int(time*60.)-1):
 		actor._process_timed_action(1./60.)
 		await get_tree().process_frame
 		if small and i==int(time*39.):
 			check(not item.pieces._held.transform.is_equal_approx(restore),label+" se levanta")
 	var both := item is InteractiveChair or item is InteractiveBackpack or item is InteractiveBattery
+	if item is InteractiveBackpack:
+		check(chest_clearance>.105 and is_finite(chest_clearance),label+" suelta la correa fuera del pecho")
+		var bag := item._visual.get_node("StyledVisual/Mochila") as Node3D
+		var worn := actor._backpack_prop.get_child(0) as Node3D
+		check(bag.global_position.distance_to(worn.global_position)<.012 and
+			bag.global_basis.x.distance_to(worn.global_basis.x)<.025,label+" continuidad al equipar")
 	for side in (["Right","Left"] if both else ["Right"]):
 		var gap: float = gaps.get(side,INF)
 		var turn: float = turns.get(side,INF)
 		check(gap<.075,"%s %s distancia %.3f m"%[label,side,gap])
 		check(turn<.51,"%s %s giro %.1f grados"%[label,side,rad_to_deg(turn)])
+		var n: int = samples.get(side,0)
+		var hits: int = touches.get(side,0)
+		check(n>0 and hits>=n*.9,"%s %s contacto de falanges %d/%d"%[label,side,hits,n])
 	actor.cancel_timed_action()
 	if small:
 		check(item.pieces._pieces.back().transform.is_equal_approx(restore) and item.can_interact(other),label+" cancelar sin consumir")
@@ -140,6 +185,11 @@ func _ready() -> void:
 
 func _sketch_and_rescue(m: BaseCharacter, c: BaseCharacter) -> void:
 	m.global_position = Vector3(0.,0.,3.)
+	var sample := _sample.bind(m)
+	m._retarget_animator.overlay.modification_processed.connect(sample)
+	previous.clear()
+	samples.clear()
+	touches.clear()
 	m.is_hyperfocused = true
 	m._set_pencil_in_hand(true)
 	var last := Vector3.ZERO
@@ -154,6 +204,8 @@ func _sketch_and_rescue(m: BaseCharacter, c: BaseCharacter) -> void:
 		if i==29:
 			check(absf(point.x)<.082 and absf(point.z)<.064 and absf(point.y-.018)<.007,"punta sobre la hoja")
 			check(travel>.055,"trazo de lápiz")
+	for side in ["Left","Right"]:
+		check(samples.get(side,0)>10 and touches.get(side,0)>=samples[side]*.9,"contacto al dibujar "+side)
 	m._cancel_hyperfocus()
 	check(not m._notebook_prop.visible and m._pencil_prop.get_parent()==m._pencil_ear_pivot,"guardar útiles")
 	c.set_captured(Vector3(0.,0.,3.),30.)
@@ -161,8 +213,8 @@ func _sketch_and_rescue(m: BaseCharacter, c: BaseCharacter) -> void:
 	m.visual_root.rotation.y = 0.
 	gaps.clear()
 	previous.clear()
-	var sample := _sample.bind(m)
-	m._retarget_animator.overlay.modification_processed.connect(sample)
+	samples.clear()
+	touches.clear()
 	m._handle_interact_action()
 	check(m._rescue_target==c,"comienza a desatar al hermano")
 	for i in 80:
@@ -170,6 +222,8 @@ func _sketch_and_rescue(m: BaseCharacter, c: BaseCharacter) -> void:
 		c._update_procedural_skeleton_anim(1./60.)
 		await get_tree().process_frame
 	check(gaps.get("Left",INF)<.07 and gaps.get("Right",INF)<.07,"las dos manos siguen las cuerdas")
+	for side in ["Left","Right"]:
+		check(samples.get(side,0)>10 and touches.get(side,0)>=samples[side]*.9,"contacto al desatar "+side)
 	check(not c._seat._loops[2].visible and c._seat._loops[0].visible,"se aflojan por pasos")
 	m.cancel_timed_action()
 	check(c.is_captured and c._seat._loops[2].visible,"cancelar conserva las tres vueltas")

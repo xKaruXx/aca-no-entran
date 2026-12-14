@@ -1,4 +1,5 @@
 extends HumanoidOverlayModifier
+const Solid := preload("res://scripts/characters/grip_solid.gd")
 ## Las dos manos se dirigen al mismo plano de escritura. Los dedos se adaptan
 ## al espesor de la tapa, al lápiz o al mango de la linterna.
 var time := 0.
@@ -38,8 +39,14 @@ func _process_modification_with_delta(_delta: float) -> void:
 	_rotate_global(sk, _bones.Head, Quaternion(axis_up, gaze) * Quaternion(axis_left, pitch) * Quaternion(axis_front, tilt))
 	if draws:
 		_write(sk, focus, turn)
+		var cover := Solid.box(book.global_transform,Vector3(.155,.18,.018))
+		var lead := Solid.capsule(pencil.to_global(Vector3.UP*.02),pencil.to_global(Vector3.UP*.136),.007*pencil.global_basis.x.length())
+		hands.Left.physics.resolve(sk,hands.Left,self,{"solid":cover})
+		hands.Right.physics.resolve(sk,hands.Right,self,{"solid":lead,"obstacles":[cover]})
 	else:
 		_light(sk, turn)
+		var grip := Solid.capsule(torch.to_global(Vector3.UP*.035),torch.to_global(Vector3.DOWN*.046),.017*torch.global_basis.x.length())
+		torch.global_position += hands.Right.physics.resolve(sk,hands.Right,self,{"solid":grip},true)
 
 
 # El eje de agarre atraviesa los nudillos desde el meñique hasta el índice.

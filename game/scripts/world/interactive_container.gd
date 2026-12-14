@@ -140,7 +140,9 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 	var pocket := actor.visual_root.to_global(Vector3(.245,.474,-.117))
 	var source := Vector3.UP*.416
 	if slider:
-		source = Vector3(.095,.406,lerpf(-.223,.084,smoothstep(.39,.62,progress)))
+		# Al quedar libre el hueco entre las hojas la caja se desliza hacia
+		# el borde de la repisa antes de levantarla.
+		source = Vector3(.095,.406,lerpf(-.223,.084,smoothstep(.345,.582,progress)))
 	var from := to_global(source)
 	if drawer:
 		from = lid.to_global(Vector3(.042,-.026,-.121))

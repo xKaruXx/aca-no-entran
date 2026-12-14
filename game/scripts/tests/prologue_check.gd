@@ -51,12 +51,20 @@ func _contact(pose: Passenger) -> void:
 	var external := pose.reach>0.
 	var point := pose.outside if external else pose.inside
 	var key := pose.actor+str(external)
-	var sk := pose.get_skeleton()
-	var gap := INF
-	for hand in ["Left","Right"]:
-		var finger := sk.find_bone(hand+"MiddleProximal")
-		var palm := sk.to_global(sk.get_bone_global_pose(finger).origin)
-		gap = minf(gap,palm.distance_to(point.global_position))
+	var side := pose.sign_x*(1. if pose.van and not external else -1.)
+	var arm := "Left" if side>0. else "Right"
+	if not pose.contacts.has(arm):
+		contacts[key] = INF
+		return
+	var ph := pose.hands[arm].physics
+	var gap := maxf(absf(ph.gap),ph.depth)
+	var solid = pose.contacts[arm].solid
+	if pose.van and external:
+		# Al bajar empujan el borde libre de la chapa, detrás del tirador.
+		var edge := point.global_position+pose.door.global_basis*Vector3(-pose.sign_x*.138,-.104,-.152)
+		gap = maxf(gap,absf(solid.distance(edge)))
+	else:
+		gap = maxf(gap,point.global_position.distance_to(solid.pose.origin))
 	contacts[key] = maxf(contacts.get(key,0.),gap)
 
 
@@ -149,7 +157,7 @@ func _ready() -> void:
 	check(sampled_actions==PROBES[1].size()+PROBES[4].size(),"recorrido de las cuatro puertas")
 	check(contacts.size()==8,"dos agarres de cada ocupante")
 	for handle in contacts:
-		check(contacts[handle]<.145,"contacto %s a %.3f m"%[handle,contacts[handle]])
+		check(contacts[handle]<.004,"contacto %s a %.4f m"%[handle,contacts[handle]])
 	check(previous!=null and previous.get_ref()==null and hud._comic==null,"liberar el prólogo")
 	check(not GameState.in_prologue and starts==1 and GameState.phase==GameState.PHASE_PREP,"paso único a la preparación")
 	print("CHECKS ",checks," ERRORS ",errors)

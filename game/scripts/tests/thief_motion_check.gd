@@ -37,12 +37,16 @@ func curl(side: String) -> float:
 	return (knuckle-hands[side+"Hand"]).angle_to(hands[side+"MiddleDistal"]-knuckle)
 
 
-func touching(overlay, grip: String, tolerance := .075) -> bool:
-	for side in ["Left","Right"]:
-		var contact: Dictionary = overlay.contacts.get(side,{})
-		if contact.get("grip","") != grip or palm(side).distance_to(contact.target)>tolerance:
-			return false
-	return true
+func pressing(overlay, side: String, grip: String) -> bool:
+	var contact: Dictionary = overlay.contacts.get(side,{})
+	if contact.get("grip","") != grip or not contact.has("solid"):
+		return false
+	var fingers = overlay.hands[side].physics
+	return palm(side).is_finite() and fingers.capsules.size()==15 and fingers.gap<=.003 and fingers.depth<.005
+
+
+func touching(overlay, grip: String) -> bool:
+	return pressing(overlay,"Left",grip) and pressing(overlay,"Right",grip)
 
 
 func shot(id: String, focus: Vector3, yaw: float = 46.) -> void:
@@ -60,6 +64,9 @@ func _ready() -> void:
 	GameState.progress_file = ""
 	var main := preload("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	# La prueba recorre las ventanas completas con cada modelo. No iniciar
+	# otra oleada encima de los accesos mientras se miden los contactos.
+	main.get_node("WaveDirector").set_process(false)
 	ConfigLoader.game_config.tutorial.enabled = false
 	EventBus.start_game_requested.emit()
 	await frames(6)
@@ -118,9 +125,8 @@ func _ready() -> void:
 		await frames(40)
 		var overlay := t._retarget_animator.overlay
 		check(overlay.lid_reach>.97 and overlay.take_reach>.97,"apoyar ambos brazos "+t.enemy_id)
-		# La muñeca queda detrás de la palma. En el Jefe son hasta 13 cm.
-		check(palm("Left").distance_to(door._knob(-1.))<.065,"alcanzar el picaporte "+t.enemy_id)
-		check(curl("Left")>1. and curl("Right")<.7,"cerrar dedos en el pomo, palma abierta sobre la hoja "+t.enemy_id)
+		check(pressing(overlay,"Left","handle") and overlay.contacts.Left.solid.pose.origin.is_equal_approx(door._knob(-1.)),"alcanzar el picaporte "+t.enemy_id)
+		check(pressing(overlay,"Right","push") and curl("Left")>curl("Right"),"cerrar dedos en el pomo, palma abierta sobre la hoja "+t.enemy_id)
 		check(not t._hand_flashlight.visible and not t.torch_lit(),"guardar linterna "+t.enemy_id)
 		await shot("entrada_"+str(i),t.global_position,121.)
 		door.reset_interactable()
@@ -130,6 +136,14 @@ func _ready() -> void:
 		check(hands.LeftHand.x > hands.RightHand.x and overlay.lid_reach>.92,"manos descruzadas en ventana "+t.enemy_id)
 		check(touching(overlay,"ledge"),"dos manos sobre los bordes de ventana "+t.enemy_id)
 		await shot("ventana_"+str(i),t.global_position,119.)
+		var on_sill := false
+		for frame in 260:
+			await frames(1)
+			if t._crossing and t._cross_progress<.13:
+				on_sill = on_sill or touching(overlay,"ledge")
+			elif t.state == State.PATROL:
+				break
+		check(on_sill and t.state==State.PATROL,"apoyarse en el alféizar y cruzar "+t.enemy_id)
 		window.reset_interactable()
 		t.global_position = Vector3(-2.3,0,-3.9)
 		t.setup_route(Vector3.ZERO,[Vector3(-2,0,-.4)],Vector3.ZERO,28.)
@@ -172,13 +186,13 @@ func capture_test(t: ThiefNovato, m: BaseCharacter) -> void:
 	await shot("sostener",t.global_position,79.)
 	var overlay := t._retarget_animator.overlay
 	check(m.is_being_carried and not t._hand_flashlight.visible,"agarrar al gemelo con las dos manos")
-	check(hands.LeftHand.distance_to(t._skeleton.to_global(overlay.lid_grip))<.10,"apoyo izquierdo")
-	check(hands.RightHand.distance_to(t._skeleton.to_global(overlay.take_grip))<.10,"apoyo derecho")
+	check(pressing(overlay,"Left","box"),"apoyo izquierdo")
+	check(pressing(overlay,"Right","box"),"apoyo derecho")
 	t._penitence_spot = m.global_position + Vector3(.55,-m.global_position.y,.19)
 	t._begin_carrying_twin()
 	await frames(55)
 	check(t._seating and m._sitting_down and overlay.take_reach>.95,"ajuste junto al asiento")
-	check(touching(overlay,"rope") and curl("Right")>1.,"dedos en el lazo de la silla")
+	check(touching(overlay,"rope"),"dedos en el lazo de la silla")
 	await shot("sentar",t.global_position,82.)
 	await frames(43)
 	check(m.is_captured and overlay.take_reach<.01,"soltar al terminar")
@@ -201,8 +215,15 @@ func reactions(t: ThiefNovato) -> void:
 		if id in ["alarma","harina"]:
 			check(touching(overlay,"support"),"apoyar manos sobre la cabeza "+id)
 		if id == "red":
-			await frames(25)
-			check(touching(overlay,"rope",.09) and curl("Left")>1.,"manos prendidas a la red")
+			# La red oscila incluso durante el tirón. Medir que conserve el
+			# contacto durante el gesto completo, además del primer impacto.
+			await frames(13)
+			var holding := 0
+			for step in 12:
+				await frames(1)
+				if touching(overlay,"rope"):
+					holding += 1
+			check(holding>=8,"manos prendidas a la red")
 		t._state_timer = .15
 		await frames(30)
 		check(t.state==State.PATROL and overlay.reaction_strength<.05,"recuperación "+id)
@@ -232,7 +253,7 @@ func pack_test(t: ThiefNovato, house: Node3D) -> void:
 	check(t._has_loot and t._bag and not prop.visible,"reemplazar botín por la bolsa")
 	await frames(49)
 	check(t._bag.position.z>0. and t._sack_lift==1.,"bolsa al hombro")
-	check(overlay.contacts.Left.grip=="rope" and palm("Left").distance_to(t._bag.to_global(Vector3(-.063,.295,.012)))<.10,"sostener el nudo de la bolsa")
+	check(pressing(overlay,"Left","rope"),"sostener el nudo de la bolsa")
 	await shot("bolsa_"+t.enemy_id,t.global_position,-34.)
 	t._enter_fleeing()
 	t.house = null

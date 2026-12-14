@@ -1,6 +1,7 @@
 extends RefCounted
 ## Sólo existe durante el montaje. El origen del objeto terminado queda fijo.
 const ART := preload("res://scripts/world/home_furniture.gd")
+const Solid := preload("res://scripts/characters/grip_solid.gd")
 const ARMS := ["Left","Right"]
 var contacts := {}
 var vessel: Node3D
@@ -29,8 +30,13 @@ func _init(parent: Node3D, id: String, careful: bool, crafting: bool) -> void:
 		parent.toy.hide()
 
 
-static func _contact(point: Vector3, grip: String, weight: float, axis: Vector3, normal: Vector3) -> Dictionary:
-	return {"target":point,"weight":weight,"grip":grip,"axis":axis.normalized(),"normal":normal.normalized()}
+static func _contact(point: Vector3, grip: String, weight: float, axis: Vector3, normal: Vector3, solid: Solid) -> Dictionary:
+	return {"target":point,"weight":weight,"grip":grip,"axis":axis.normalized(),"normal":normal.normalized(),"solid":solid}
+
+
+static func _bar(model: Node3D, start: Vector3, end: Vector3, radius: float) -> Solid:
+	# Los modelos de mano se despliegan con escala uniforme durante el montaje.
+	return Solid.capsule(model.to_global(start),model.to_global(end),radius*model.global_basis.x.length())
 
 
 static func _workbench(actor: Node3D) -> Transform3D:
@@ -91,12 +97,22 @@ func _pour(scene: Node3D, frame: Transform3D, t: float) -> void:
 	var turn := Basis(Vector3.RIGHT,-tip*(2.12 if soap else 2.46))
 	var size := (.9 if soap else .29)*maxf(.05,smoothstep(.0,.55,weight))
 	vessel.global_transform = frame*Transform3D(turn.scaled(Vector3.ONE*size),offset)
+	# La zona ancha de la bolsa llega a 29 cm en la malla sin escalar.
+	var body := _bar(vessel,Vector3.DOWN*.014,Vector3.UP*.05,.062) if soap else _bar(vessel,Vector3.DOWN*.073,Vector3.DOWN*.006,.287)
+	var neck := _bar(vessel,Vector3.UP*.111,Vector3.UP*.159,.024) if soap else null
+	# La tela cede al volcar la bolsa. El frasco rígido acompaña todo el giro.
+	var axis := vessel.global_basis.y.normalized()
+	if not soap:
+		axis = frame.basis.y.slerp(axis,.48)
 	for i in 2:
 		var sign_x := -1. if i==0 else 1.
-		var at := Vector3(sign_x*(.058 if soap else .26),-.037*sign_x if soap else 0.,0.)
-		var grip := ("pour" if soap else "hold") if i else ("support" if soap else "pinch")
+		var at := Vector3(sign_x*(.06 if soap else .287),-.037*sign_x if soap else 0.,0.)
+		var grip := ("pour" if i else "support") if soap else "hold"
 		var w := weight if i or precise else weight*(1.-.65*tip)
-		contacts[ARMS[i]] = _contact(vessel.to_global(at),grip,w,vessel.global_basis.y,-frame.basis.x*sign_x)
+		var hand := _contact(vessel.to_global(at),grip,w,axis,-frame.basis.x*sign_x,body)
+		if neck:
+			hand.obstacles = [neck]
+		contacts[ARMS[i]] = hand
 	var outlet := scene.to_local(vessel.to_global(Vector3.UP*(.176 if soap else .384)))
 	if soap:
 		_jet(outlet,t)
@@ -152,25 +168,39 @@ func _lower(scene: Node3D, frame: Transform3D, t: float) -> void:
 	toy.global_transform = pose
 	if not net:
 		toy.get_child(0).get_node("Contacto").visible = release>.96
+	var dial := Solid.box(toy.global_transform.translated_local(Vector3(0,.239,.0065)),Vector3(.404,.22,.185)) if clock else null
 	for i in 2:
 		var sign_x := -1. if i==0 else 1.
-		var at := Vector3(.871*sign_x,.039,0)
+		# El reloj se asegura con la derecha y descansa un poco más abajo sobre la izquierda.
+		var at := Vector3(.202,.239,.014) if i else Vector3(-.202,.222,.026)
+		var solid := dial
+		if net:
+			# Dos aros concéntricos. Sólo el tramo próximo a cada mano hace contacto.
+			at = Vector3(.8865*sign_x,.047,0)
+			solid = _bar(toy,at-Vector3.BACK*.13,at+Vector3.BACK*.13,.0195)
+		elif not clock:
+			# El ventilador tiene el eje 13 cm a la izquierda del centro de la trampa.
+			at = Vector3(-.13+.26*sign_x,.401,0)
+			solid = _bar(toy,at-Vector3.UP*.054,at+Vector3.UP*.054,.021)
+		# En la red, el pulgar sujeta el aro superior y los dedos rodean ambos.
+		var grip := "hold" if net and not precise else "handle"
 		if clock:
-			at = Vector3(.203*sign_x,.24,.043)
-		elif not net:
-			at = Vector3(-.13+.274*sign_x,.401,.04)
-		var grip := "rope" if net else ("box" if clock or i else "handle")
-		# Al desplegar, el pulgar queda arriba del borde en ambas manos.
-		var axis := toy.global_basis.z+toy.global_basis.y*.67 if net else toy.global_basis.y
-		contacts[ARMS[i]] = _contact(toy.to_global(at),grip,reach,axis,-frame.basis.x*sign_x)
+			grip = "box" if i else "support"
+		var hand := _contact(toy.to_global(at),grip,reach,toy.global_basis.y,-frame.basis.x*sign_x,solid)
+		if net:
+			var lower := at-Vector3.UP*.018
+			hand.obstacles = [_bar(toy,lower-Vector3.BACK*.13,lower+Vector3.BACK*.13,.0195)]
+		contacts[ARMS[i]] = hand
 
 
 static func _parts(parts: Node3D, weight: float) -> Dictionary:
 	var turns := parts.global_basis.orthonormalized()
 	# La izquierda sostiene el carrete, la derecha pinza el resorte.
+	var spool := _bar(parts,Vector3(-.065,.059,0),Vector3(-.065,.132,0),.067)
+	var spring := _bar(parts,Vector3(.047,.044,-.026),Vector3(.047,.044,-.168),.034)
 	return {
-		"Left":_contact(parts.to_global(Vector3(-.13,.09,.0)),"hold",weight,turns.y,turns.x),
-		"Right":_contact(parts.to_global(Vector3(.069,.068,-.072)),"pinch",weight,turns.z,-turns.y)
+		"Left":_contact(parts.to_global(Vector3(-.132,.09,.0)),"hold",weight,turns.y,turns.x,spool),
+		"Right":_contact(parts.to_global(Vector3(.069,.068,-.072)),"pinch",weight,turns.z,-turns.y,spring)
 	}
 
 
@@ -186,6 +216,15 @@ static func recover(actor: Node3D, parts: Node3D, p: float) -> Dictionary:
 	return _parts(parts,smoothstep(.16,.42,p)*(1.-stow))
 
 
+static func _fold(item: InteractiveRug, at: Vector3, half: Vector3) -> Vector3:
+	# Misma interpolación que stylized_rug.gdshader para seguir cada pliegue.
+	var t := clampf((at.z/half.z+1.)*16.+.37*sin(at.x*3.1),0.,31.999)
+	var index := int(t)
+	var h := lerpf(item._height[index],item._height[index+1],t-index)
+	at.y = half.y+.009+h*(.69+.22*cos(at.x*1.48)+.071*sin(at.x*4.7))
+	return at
+
+
 static func rug(actor: Node3D, item: InteractiveRug, p: float) -> Dictionary:
 	var view: Node3D = actor.visual_root
 	var mesh := item._rug as MeshInstance3D
@@ -195,16 +234,21 @@ static func rug(actor: Node3D, item: InteractiveRug, p: float) -> Dictionary:
 	var hands := {}
 	for i in 2:
 		var pull := smoothstep(.24+i*.063,.81,p)
-		var at := mesh.to_local(view.to_global(Vector3(-.134 if i==0 else .134,0.,-.378+.167*pull)))
+		var at := mesh.to_local(view.to_global(Vector3(-.134 if i==0 else .125,0.,-.17+.08*pull)))
 		at.x = clampf(at.x,-half.x,half.x)
 		at.z = clampf(at.z,-half.z,half.z)
-		# Misma interpolación que stylized_rug.gdshader para seguir cada pliegue.
-		var t := clampf((at.z/half.z+1.)*16.+.37*sin(at.x*3.1),0.,31.999)
-		var index := int(t)
-		var h := lerpf(item._height[index],item._height[index+1],t-index)
-		at.y = half.y+.022+h*(.69+.22*cos(at.x*1.48)+.071*sin(at.x*4.7))
-		var w := smoothstep(.12,.37,p)*(1.-smoothstep(.78,.97,p))
-		hands[ARMS[i]] = _contact(mesh.to_global(at),"pinch",w,view.global_basis.x,Vector3.DOWN)
+		at = _fold(item,at,half)
+		# Medir las pendientes en coordenadas mundiales porque el tejido se comprime en Z.
+		var dx := mesh.global_basis*(_fold(item,at+Vector3.RIGHT*.04,half)-_fold(item,at-Vector3.RIGHT*.04,half))
+		var dz := mesh.global_basis*(_fold(item,at+Vector3.BACK*.03,half)-_fold(item,at-Vector3.BACK*.03,half))
+		var normal := dz.cross(dx).normalized()
+		var basis := Basis(dx.normalized(),normal,dx.normalized().cross(normal))
+		var surface := mesh.to_global(at)
+		# El volumen se extiende hacia el piso para no expulsar un dedo bajo la tela.
+		var patch := Solid.box(Transform3D(basis,surface-normal*.045),Vector3(.24,.09,.18))
+		# Primero levanta el pliegue y después lo sujeta con la palma derecha.
+		var w := smoothstep(.175+i*.063,.52+i*.1,p)*(1.-smoothstep(.83,.97,p))
+		hands[ARMS[i]] = _contact(surface,"open" if i else "pinch",w,view.global_basis.x,-normal,patch)
 	return hands
 
 

@@ -24,6 +24,13 @@ func tap(action: String) -> void:
 	await wait_frames(3)
 
 
+func check_surface(hand: Dictionary, label: String) -> void:
+	# En los aros el objetivo está en el eje del tubo. En los demás objetos
+	# coincide con la superficie, salvo el redondeo de las mallas de tela.
+	var solid = hand.get("solid")
+	check(solid != null and absf(solid.distance(hand.target))<.013,"superficie de agarre "+label)
+
+
 func measure_grip(twin: BaseCharacter) -> void:
 	# Godot restaura la pose después de aplicar los modificadores. Medir aquí,
 	# cuando los nudillos todavía reflejan el agarre de este fotograma.
@@ -40,9 +47,13 @@ func measure_grip(twin: BaseCharacter) -> void:
 	for side in hands:
 		var target: Vector3 = hands[side].target
 		check(target.is_finite() and hands[side].weight>.0,"contacto activo "+key+" "+side)
+		check_surface(hands[side],key+" "+side)
 		if hands[side].weight>.9:
 			var knuckle := sk.get_bone_global_pose(sk.find_bone(side+"MiddleProximal")).origin
 			check(sk.to_global(knuckle).distance_to(target)<.092,"mano cerca del objeto "+key+" "+side)
+			var physics = twin._retarget_animator.overlay.hands[side].physics
+			check(physics.capsules.size()==15 and physics.touching>0,"contacto de las falanges "+key+" "+side)
+			check(physics.depth<.003,"sin penetración mayor a 3 mm "+key+" "+side)
 	if assembly.kind=="detergente":
 		check(assembly.stream.visible_instance_count>0,"chorro al inclinar la botella")
 
@@ -131,6 +142,14 @@ func _ready() -> void:
 	rug.update_use(m,1.)
 	await wait_frames(39)
 	check(rug._height[16]>.09,"pliegue de la alfombra")
+	var saved_pose: Transform3D = m.visual_root.global_transform
+	m.visual_root.global_transform = Transform3D(Basis.IDENTITY,rug.global_position+Vector3.BACK*.24)
+	var rug_hands := preload("res://scripts/characters/trap_contacts.gd").rug(m,rug,.68)
+	m.visual_root.global_transform = saved_pose
+	check(rug_hands.has_all(["Left","Right"]),"dos puntos de apoyo sobre la alfombra")
+	for side in rug_hands:
+		check_surface(rug_hands[side],"alfombra "+side)
+		check(rug_hands[side].target.y>rug.global_position.y+.07,"la superficie sigue el pliegue "+side)
 	rug.step_on(rug.global_position,true)
 	await wait_frames(95)
 	check(rug._height[16]<.01,"la alfombra se asienta")
@@ -265,6 +284,8 @@ func _ready() -> void:
 			check(m.is_busy,"reparación con demora")
 			await wait_frames(12)
 			check(remains.contacts.has_all(["Left","Right"]) and remains.parts.position.y>.02,"recoger las piezas con ambas manos")
+			for side in remains.contacts:
+				check_surface(remains.contacts[side],"repuestos "+side)
 			m.cancel_timed_action()
 			check(not remains.used and m.spare_parts==0,"cancelar no gasta")
 			check(remains.contacts.is_empty() and remains.parts.position.is_zero_approx() and not remains.preview,"soltar y devolver las piezas")

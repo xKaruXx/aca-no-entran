@@ -226,7 +226,7 @@ func _stance() -> Vector3:
 	if _sliding:
 		return to_global(Vector3(clampf(_door_leaf.position.x-.475,.035,.355),0.,.392))
 	# Al soltar, retirar el cuerpo antes de volver a activar el colisionador.
-	var offset := .234+.069*(1.-smoothstep(.0,.05,absf(_door_leaf.rotation.y)))
+	var offset := .218+.085*(1.-smoothstep(.0,.05,absf(_door_leaf.rotation.y)))
 	var pos := handle_position()-_door_leaf.global_basis.x*.146+_door_leaf.global_basis.z*offset
 	pos.y = global_position.y
 	return pos
@@ -265,8 +265,33 @@ func _approach_extra(actor: BaseCharacter) -> float:
 	return maxf(0.,length/maxf(.1,actor._walk_speed)-.275)
 
 
-func _contact(target: Vector3, weight: float, grip: String, axis: Vector3, normal: Vector3) -> Dictionary:
-	return {"target":target,"weight":weight,"grip":grip,"axis":axis,"normal":normal}
+const Solid := preload("res://scripts/characters/grip_solid.gd")
+
+
+func _contact(target: Vector3, weight: float, grip: String, axis: Vector3, normal: Vector3, solid: Solid = null) -> Dictionary:
+	var obstacles := []
+	if is_door:
+		var size := _door_leaf.mesh.get_aabb().size
+		size.z = .223
+		var panel := Solid.box(_door_leaf.global_transform,size)
+		if grip=="handle":
+			var face := signf(_door_leaf.to_local(target).z)
+			solid = Solid.ball(_knob(face),.043 if entry_id=="front_door" else .046)
+			obstacles.append(panel)
+		else:
+			solid = panel
+	elif not solid:
+		var ledge := global_transform.translated_local(Vector3(0,_sill()-.04,.02))
+		solid = Solid.box(ledge,Vector3(3.52 if entry_id=="front_window" else 1.64,.08,.34))
+	return {"target":target,"weight":weight,"grip":grip,"axis":axis,"normal":normal,"solid":solid,"obstacles":obstacles}
+
+
+func _crank(part: MeshInstance3D, grip: float, z: Vector3, normal: Vector3) -> Dictionary:
+	var mesh := part.mesh as CylinderMesh
+	var at := part.global_position
+	var half := z*(mesh.height*.5-mesh.top_radius)
+	var handle := Solid.capsule(at-half,at+half,mesh.top_radius)
+	return _contact(at-z*.017,grip,"handle",z,normal,handle)
 
 
 func hand_contacts(actor: Node3D, progress: float, mode: String) -> Dictionary:
@@ -295,8 +320,7 @@ func hand_contacts(actor: Node3D, progress: float, mode: String) -> Dictionary:
 			var twist := .42*smoothstep(-.07,.12,p)*(1.-smoothstep(.67,.91,p))
 			return {"Right":_contact(hold,grip,"handle",Vector3.UP.rotated(normal,twist),normal),
 				"Left":_contact(brace,grip,"push",Vector3.UP,normal)}
-		return {"Left":_contact(_grips[0].global_position-z*.017,grip,"handle",z,x),
-			"Right":_contact(_grips[1].global_position-z*.017,grip,"handle",z,-x)}
+		return {"Left":_crank(_grips[0],grip,z,x),"Right":_crank(_grips[1],grip,z,-x)}
 
 	var thief := actor as ThiefNovato
 	var outside := thief.state==ThiefNovato.State.BREACHING
@@ -310,8 +334,10 @@ func hand_contacts(actor: Node3D, progress: float, mode: String) -> Dictionary:
 	if is_barricaded or is_latched:
 		var center := global_position+z*front*.11+Vector3.UP*1.12
 		var recoil := pow(.5+.5*sin(thief._work_phase),2.)
-		return {"Left":_contact(center+side*.18,press,"push",Vector3.UP,-z*front),
-			"Right":_contact(center-side*.18+(z*front*.19+Vector3.UP*.13)*recoil,press,"push",Vector3.UP,-z*front)}
+		var closed := Solid.box(global_transform.translated_local(Vector3.UP*1.12),Vector3(1.5,.46,.18))
+		var push := _contact(center-side*.18+(z*front*.19+Vector3.UP*.13)*recoil,press,"push",Vector3.UP,-z*front,closed)
+		push.attract = 1.-smoothstep(.0,.2,recoil)
+		return {"Left":_contact(center+side*.18,press,"push",Vector3.UP,-z*front,closed),"Right":push}
 	if is_door:
 		var normal := -_door_leaf.global_basis.z.normalized()*front
 		var grip := press*(1.-smoothstep(.52,.71,progress))
@@ -326,9 +352,12 @@ func hand_contacts(actor: Node3D, progress: float, mode: String) -> Dictionary:
 		var direction := -1. if pane==_glass_mesh else 1.
 		var arm := "Left" if (direction>0.)==outside else "Right"
 		var edge := pane.mesh.get_aabb().size.x*.5-.123
-		var point := pane.to_global(Vector3(-direction*edge,-pane.mesh.get_aabb().size.y*.5+.12,.095*front))
+		var width := pane.mesh.get_aabb().size.x
+		var bottom := -pane.mesh.get_aabb().size.y*.5+.052
+		var rail := Solid.box(pane.global_transform.translated_local(Vector3.UP*bottom),Vector3(width,.10,.182))
+		var point := pane.to_global(Vector3(-direction*edge,bottom,.095*front))
 		point = point.lerp(sill+x*.23*direction,rest)
-		hands[arm] = _contact(point,press,"ledge",x,(-z*front).slerp(Vector3.DOWN,rest))
+		hands[arm] = _contact(point,press,"ledge",x,(-z*front).slerp(Vector3.DOWN,rest),rail if rest<.5 else null)
 	return hands
 
 

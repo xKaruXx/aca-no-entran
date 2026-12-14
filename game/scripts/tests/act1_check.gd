@@ -234,7 +234,7 @@ func close_entry(twin: BaseCharacter, entry: InteractiveEntry) -> void:
 	twin.global_position = entry.get_inside_position()
 	await frames(2)
 	twin._handle_interact_action()
-	var samples := {"frames":0,"miss":0.,"travel":0.,"start":Vector3.ZERO}
+	var samples := {"frames":0,"near":0,"miss":0.,"pivot":0.,"travel":0.,"start":Vector3.ZERO}
 	var sk := twin._skeleton
 	# Tomar la pose después de los modificadores, antes de que el motor la restaure.
 	var measure := func() -> void:
@@ -249,17 +249,19 @@ func close_entry(twin: BaseCharacter, entry: InteractiveEntry) -> void:
 				if samples.frames==0:
 					samples.start = handle
 				samples.travel = maxf(samples.travel,handle.distance_to(samples.start))
-				samples.miss = maxf(samples.miss,handle.distance_to(contacts[side].target))
-			var bone := sk.find_bone(side+"MiddleProximal")
-			var knuckle := sk.to_global(sk.get_bone_global_pose(bone).origin)
-			samples.miss = maxf(samples.miss,knuckle.distance_to(contacts[side].target))
+				samples.pivot = maxf(samples.pivot,handle.distance_to(contacts[side].target))
+			var ph := twin._retarget_animator.overlay.hands[side].physics
+			samples.miss = maxf(samples.miss,maxf(absf(ph.gap),ph.depth))
+			if ph.touching>0:
+				samples.near += 1
 		samples.frames += 1
 	sk.skeleton_updated.connect(measure)
 	await frames(90)
 	sk.skeleton_updated.disconnect(measure)
 	var label := twin.character_id+" "+entry.entry_id
 	check(not entry.is_open and not twin.is_busy,"cierre "+label)
-	check(samples.frames>=10 and samples.miss<.087 and samples.travel>.06,"contacto de ambas manos en movimiento "+label)
+	check(samples.frames>=10 and samples.pivot<.04 and samples.travel>.06,"recorrido del agarre "+label)
+	check(samples.miss<.0065 and samples.near>=samples.frames*1.8,"contacto de ambas manos en movimiento %s %.4f m"%[label,samples.miss])
 	if not entry.is_door:
 		var start := entry._grips[1].global_position
 		twin._handle_interact_action()

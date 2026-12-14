@@ -1,4 +1,5 @@
 extends "res://scripts/characters/farewell_pose.gd"
+const Solid := preload("res://scripts/characters/grip_solid.gd")
 ## Una puerta y un pasajero. El reloj de la viñeta controla la bisagra, el apoyo y la pose.
 const DEPART := 5.55
 const EXIT := 6.23
@@ -114,7 +115,7 @@ func _leave() -> void:
 	reach = _phase(2.42,2.81)*(1.-_phase(3.34,3.56))
 	standing = _phase(.87,2.49)
 	var avoid := _phase(2.29,2.97)*(1.-_phase(3.04,3.73))
-	var x := 1.365+.509*avoid+.105*_phase(3.12,3.7)
+	var x := 1.365+.61*avoid+.105*_phase(3.12,3.7)
 	var z := .795-.298*_phase(3.03,3.37)
 	var yaw := 1.33-1.36*_phase(2.38,2.97)-.93*_phase(3.03,3.52)+.96*_phase(3.51,3.94)
 	_transfer(x,z,yaw)
@@ -148,6 +149,7 @@ func _transfer(x: float, z: float, yaw: float) -> void:
 
 func _process_modification_with_delta(_dt: float) -> void:
 	var sk := get_skeleton()
+	contacts.clear()
 	for hand in hands.values():
 		hand.pose(sk,"relax",1.)
 	if standing<=0.:
@@ -158,6 +160,10 @@ func _process_modification_with_delta(_dt: float) -> void:
 		_grasp(sk)
 	for hand in hands.values():
 		hand.guide(sk,self,_dt,reach>0. or pull>0. or (driver and standing<=0.))
+		if contacts.has(hand.side):
+			hand.physics.resolve(sk,hand,self,contacts[hand.side])
+		else:
+			hand.physics.clear()
 
 
 func _grasp(sk: Skeleton3D) -> void:
@@ -171,7 +177,8 @@ func _grasp(sk: Skeleton3D) -> void:
 	var target := sk.to_local(handle.global_position)
 	if external and van:
 		# El novato empuja el canto de la puerta con la palma al pasar.
-		target = sk.to_local(handle.global_position-door.global_basis.x*sign_x*.095)
+		# Borde trasero de la chapa en vestir_furgon.py (z = .507).
+		target = sk.to_local(handle.global_position+door.global_basis*Vector3(-sign_x*.138,-.104,-.152))
 	var shoulder := sk.get_bone_global_pose(_bones[arm+"UpperArm"]).origin
 	var toward := shoulder.direction_to(target)
 	var lean := (target-shoulder).dot(axis_left)
@@ -181,6 +188,23 @@ func _grasp(sk: Skeleton3D) -> void:
 		_rotate_global(sk,_bones.Spine,Quaternion(axis_front,-side*.41*tilt)*Quaternion(axis_left,.34*tilt))
 		bend += side*.18*tilt
 	_rotate_global(sk,_bones.Chest,Quaternion(axis_front,-bend))
+	if van and external:
+		# Apoyar la palma plana en la chapa. Los dedos acompañan el giro
+		# hacia arriba, con el pulgar libre y la muñeca debajo del apoyo.
+		var center := sk.to_global(target)
+		var face := -door.global_basis.z.normalized()
+		var panel := Transform3D(door.global_basis,center+door.global_basis.z*.19)
+		var normal := (sk.global_basis.inverse()*face).normalized()
+		var up := axis_up.slide(normal).normalized()
+		var hand := hands[arm]
+		var at := target+(normal*.32-up)*hand.length
+		_grip(sk,arm,at,axis_left*side*.53-axis_up,amount)
+		var flat := Basis(up.cross(normal)*side,up,normal*side)
+		var turn := (flat*hand.frame(sk).transposed()).orthonormalized().get_rotation_quaternion()
+		_rotate_global(sk,hand.wrist,Quaternion.IDENTITY.slerp(turn,amount))
+		hand.pose(sk,"push",amount)
+		contacts[arm] = {"weight":amount,"solid":Solid.box(panel,Vector3(.184,.42,.38)),"normal":-face}
+		return
 	_grip(sk,arm,target-toward*.055,axis_left*side*.53-axis_up,amount)
 	var wrist := int(_bones[arm+"Hand"])
 	var finger := sk.find_bone(arm+"MiddleProximal")
@@ -198,7 +222,11 @@ func _grasp(sk: Skeleton3D) -> void:
 		if bar.dot(current)<0.:
 			bar = -bar
 		_rotate_global(sk,wrist,Quaternion.IDENTITY.slerp(Quaternion(current,bar),amount*.82))
-	hands[arm].pose(sk,"push" if van and external else "handle",amount)
+	hands[arm].pose(sk,"handle",amount)
+	var center := sk.to_global(target)
+	var half := door.global_basis.z*(.049 if external else .085)
+	var radius := (.023 if external else .022)*door.global_basis.x.length()
+	contacts[arm] = {"weight":amount,"solid":Solid.capsule(center-half,center+half,radius)}
 
 
 func _step(sk: Skeleton3D) -> void:
@@ -310,7 +338,11 @@ func _ride(sk: Skeleton3D) -> void:
 			var offset := Vector3(s*.154,.104,.037) if van else Vector3(-s*.163,.112,-.035)
 			var tangent := Vector3(-s*.104,.154,.055) if van else Vector3(s*.112,.163,-.051)
 			var weight := (1.-absf(facing))*(1.-pull)
-			hands[side].contact(sk,self,{"target":wheel*offset,"weight":weight,"grip":"wheel","axis":wheel.basis*tangent})
+			var center := wheel*offset
+			var bar := wheel.basis*tangent.normalized()*.056
+			var rim := Solid.capsule(center-bar,center+bar,(.026 if van else .022)*wheel.basis.x.length())
+			contacts[side] = {"target":center,"weight":weight,"grip":"wheel","axis":bar,"solid":rim}
+			hands[side].contact(sk,self,contacts[side])
 	if not van and local_time>=DEPART-LEAD-.55:
 		var beat := sin(7.15*t+(0. if driver else 1.2))
 		_wave(sk,"Right" if driver else "Left",beat,minf(1.,absf(facing)*1.25)*(1.-smoothstep(1.25,1.96,t)),-facing*2.5,.53)

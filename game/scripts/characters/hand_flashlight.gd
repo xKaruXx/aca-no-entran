@@ -3,6 +3,8 @@ extends Node3D
 ## Se instancia bajo VisualRoot, fuera de la escala y la rotación de la muñeca.
 
 const LENS_Z := -0.129
+const Solid := preload("res://scripts/characters/grip_solid.gd")
+var _solved := false
 var _skeleton: Skeleton3D
 var _wrist: int
 var _knuckle: int
@@ -41,7 +43,9 @@ func setup(skeleton: Skeleton3D, wrist: int, light_root: Node3D, pitch: float, s
 	_part("Head", -0.087, 0.046, 0.035, 0.020, body)
 	_part("Bezel", -0.118, 0.016, 0.036, 0.036, trim)
 	_part("Lens", LENS_Z + 0.002, 0.005, 0.030, 0.030, _lens)
-	# La señal llega después de la animación y de las capas de brazos y manos.
+	var overlay := skeleton.get_node_or_null("OverlayModifier")
+	if overlay:
+		overlay.hand_light = self
 	skeleton.skeleton_updated.connect(_sync_grip)
 
 
@@ -64,6 +68,7 @@ func _part(label: String, z: float, length: float, front: float, back: float, ma
 
 func set_held(held: bool, lit: bool) -> void:
 	visible = held
+	_solved = false
 	_light_root.visible = held and lit
 	if _lit != lit:
 		_lit = lit
@@ -71,8 +76,26 @@ func set_held(held: bool, lit: bool) -> void:
 		_lens.albedo_color = Color("#fff3b0") if lit else Color("#475569")
 
 
+# El brazo manda el haz. Ajustar la carcasa a su palma evita una dependencia
+# circular entre el centro del mango y la flexión del dedo mayor.
+func fit_handle(hand, solver) -> void:
+	var wrist := _skeleton.get_bone_global_pose(_wrist).origin
+	var palm: Basis = hand.frame(_skeleton)
+	var center := _skeleton.to_global(wrist+(palm.y*.86+palm.z*.42)*hand.length)
+	rotation.x = _pitch if _lit else deg_to_rad(-55.0)
+	var axis := global_basis.z
+	var grip := Solid.capsule(center-axis*.0515,center+axis*.0515,.017*axis.length())
+	var bezel := Solid.capsule(center-axis*.088,center-axis*.098,.033*axis.length())
+	var offset: Vector3 = hand.physics.resolve(_skeleton,hand,solver,{"solid":grip,"obstacles":[bezel]},true)
+	global_position = center+offset
+	_solved = true
+
+
 func _sync_grip() -> void:
 	if not visible or not is_inside_tree():
+		return
+	if _solved:
+		_light_root.position = transform * Vector3(0.0, 0.0, LENS_Z)
 		return
 	var wrist := _skeleton.get_bone_global_pose(_wrist).origin
 	var grip := wrist

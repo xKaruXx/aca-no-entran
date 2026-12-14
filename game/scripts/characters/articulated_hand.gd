@@ -2,6 +2,7 @@ extends RefCounted
 ## Los ejes de flexión se miden en el reposo del modelo. Cada falange tiene su
 ## propio eje local, incluso entre las dos manos de una misma persona.
 const DIGITS := ["Thumb","Index","Middle","Ring","Little"]
+var physics := preload("res://scripts/characters/finger_physics.gd").new()
 # Cierre por dedo desde extensión a puño, y separación lateral.
 const SHAPES := {
 	"relax":[.26,.21,.27,.32,.37,.055],
@@ -182,7 +183,10 @@ func contact(sk: Skeleton3D, solver, data: Dictionary) -> void:
 		var inverse := sk.global_basis.orthonormalized().transposed()
 		var bar: Vector3 = inverse*Vector3(data.get("axis",Vector3.ZERO))
 		var normal: Vector3 = inverse*Vector3(data.get("normal",Vector3.ZERO))
-		reach(sk,solver,sk.to_local(data.target),bar,normal,key,amount)
+		var at := sk.to_local(data.target)
+		if key=="box" and data.has("solid"):
+			at -= normal.normalized()*length*.3
+		reach(sk,solver,at,bar,normal,key,amount)
 	pose(sk,key,amount)
 	if amount>.7 and data.has("target") and key in ["pinch","pen"] and mini(joints[2],joints[5])>=0:
 		# Centrar la pieza entre las falanges distales reales del pulgar y el

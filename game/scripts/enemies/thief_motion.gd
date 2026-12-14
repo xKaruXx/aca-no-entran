@@ -1,11 +1,30 @@
 extends RefCounted
 ## Los contactos se calculan en el mundo a partir de la pose actual del objeto.
 const Net := preload("res://scripts/traps/elastic_net.gd")
+const Solid := preload("res://scripts/characters/grip_solid.gd")
 const SACK_START := Vector3(-.064,.58,-.395)
+# Semiancho a la altura de los ojos, medido en cada malla en reposo.
+const HEAD_RADIUS := {
+	"ladron_novato_1":.073, "ladron_novato_2":.076, "ladron_salame_1":.084,
+	"ladron_fuerte_1":.068, "ladron_acrobata":.055, "ladron_cerebro":.061, "ladron_jefe":.070,
+}
 
 
-static func _contact(point: Vector3, weight: float, grip: String, axis: Vector3, normal: Vector3) -> Dictionary:
-	return {"target":point,"weight":weight,"grip":grip,"axis":axis,"normal":normal}
+static func _contact(point: Vector3, weight: float, grip: String, axis: Vector3, normal: Vector3, solid: Solid = null) -> Dictionary:
+	var result := {"target":point,"weight":weight,"grip":grip,"axis":axis,"normal":normal}
+	if solid:
+		result.solid = solid
+	return result
+
+
+static func _tube(node: Node3D, start: Vector3, end: Vector3, radius: float) -> Solid:
+	return Solid.capsule(node.to_global(start),node.to_global(end),radius*node.global_basis.y.length())
+
+
+static func _box_edge(box: Solid, direction: Vector3) -> Vector3:
+	var local := box.pose.basis.transposed()*direction
+	var ratio := local.abs()/box.half
+	return box.pose*(local/maxf(.001,ratio[ratio.max_axis_index()]))
 
 
 static func _hands(t: ThiefNovato, cfg: Dictionary, grips: Dictionary) -> void:
@@ -52,9 +71,14 @@ static func carry(t: ThiefNovato, cfg: Dictionary) -> void:
 	var twin := t._carried_twin
 	var side := -t.visual_root.global_basis.x
 	var normal := t.visual_root.global_basis.z
-	var target := twin.global_position + Vector3.UP*.61
+	# La sección del torso de ambos gemelos mide .232 x .158 en reposo.
+	# Seguir también la torsión del pecho mientras el gemelo se resiste.
+	var chest := Transform3D(twin.visual_root.global_basis,twin.global_position+Vector3.UP*.61)
 	if twin._skeleton and twin._bone_indices.has("Spine2"):
-		target = twin._skeleton.to_global(twin._skeleton.get_bone_global_pose(twin._bone_indices.Spine2).origin)
+		var bone: int = twin._bone_indices.Spine2
+		chest = twin._skeleton.global_transform*twin._skeleton.get_bone_global_pose(bone)
+		chest.basis *= twin._skeleton.get_bone_global_rest(bone).basis.inverse()
+	var torso := Solid.box(chest.translated_local(Vector3.DOWN*.03),Vector3(.232,.156,.158))
 	var reach := smoothstep(.01,.16,t._lift_elapsed)
 	var scoop := 1.-smoothstep(.15,.49,t._lift_elapsed)
 	cfg.spine_lean_add = .09 + .17*scoop
@@ -63,8 +87,8 @@ static func carry(t: ThiefNovato, cfg: Dictionary) -> void:
 	var grips := {}
 	for arm in ["Left","Right"]:
 		var out := side if arm == "Left" else -side
-		var at := target+normal*.083+out*.15-Vector3.UP*.037
-		grips[arm] = _contact(at,reach,"box",Vector3.UP,-out)
+		var at := _box_edge(torso,out+normal*.55)
+		grips[arm] = _contact(at,reach,"box",torso.pose.basis.y,-torso.normal(at),torso)
 	if t._seating and is_instance_valid(twin._seat):
 		var p := t._seat_progress
 		var bind := smoothstep(.29,.51,p)
@@ -78,22 +102,30 @@ static func carry(t: ThiefNovato, cfg: Dictionary) -> void:
 		for loop in loops:
 			if loop.position.y > ring.position.y:
 				ring = loop
-		var radius := ((ring.mesh as TorusMesh).inner_radius+(ring.mesh as TorusMesh).outer_radius)*.5
+		var torus := ring.mesh as TorusMesh
+		var radius := (torus.inner_radius+torus.outer_radius)*.5
+		var cord := (torus.outer_radius-torus.inner_radius)*.5
 		var plane := twin._seat.global_basis.orthonormalized().transposed()
 		for arm in grips:
 			var s := 1. if arm == "Left" else -1.
 			var angle := s*(.65-.30*sin(wrap*TAU+s*.42))
 			var radial := normal*cos(angle)+side*sin(angle)
 			var tangent := side*cos(angle)-normal*sin(angle)
-			var at := ring.to_global(plane*radial*radius)
-			at.y = maxf(at.y,twin._seat.global_position.y+.405)
+			var center := plane*radial*radius
+			var at := ring.to_global(center)+radial*cord
+			if ring.position.y<=.37:
+				at.y = twin._seat.global_position.y+.405
 			var hand: Dictionary = grips[arm]
 			hand.target = hand.target.lerp(at,bind)
 			hand.weight *= 1.-smoothstep(.90,1.,p)
-			if bind > .5:
+			if bind > .5 and ring.visible and ring.position.y>.37:
+				# Sólo el tramo de cuerda que rodean los dedos, no el hueco del aro.
+				var span := plane*tangent*.046
 				hand.grip = "rope"
 				hand.axis = ring.global_basis*(plane*tangent)
 				hand.normal = -radial
+				hand.solid = _tube(ring,center-span,center+span,cord)
+				hand.obstacles = [torso]
 	_hands(t,cfg,grips)
 
 
@@ -146,56 +178,108 @@ static func _lift_loot(t: ThiefNovato, prop: MeshInstance3D, lift: float) -> voi
 	prop.global_transform = Transform3D(orient,path-orient*center)
 
 
+static func _loot_box(prop: MeshInstance3D, out: Vector3, near: Vector3, weight: float, search: float) -> Dictionary:
+	# Cada medida corresponde al cuerpo que se sujeta en muebles_blender.py.
+	# La tapa vertical del joyero y la antena del autito no agrandan el agarre.
+	var bounds := prop.get_aabb()
+	var center := bounds.get_center()
+	var size := bounds.size
+	var y := center.y
+	var rotation := Basis.IDENTITY
+	var obstacle: Solid
+	match String(prop.name):
+		"Joyero":
+			center = Vector3(0,.092,0)
+			size = Vector3(.487,.184,.325)
+			y = .096
+			obstacle = Solid.box(prop.global_transform*Transform3D(Basis(Vector3.RIGHT,deg_to_rad(-16.)),Vector3(0,.342,-.191)),Vector3(.483,.309,.060))
+		"AutoRC":
+			center = Vector3(0,.237,-.021)
+			size = Vector3(.282,.157,.337)
+			y = .282
+		"Cafetera":
+			center = Vector3(0,.442,.013)
+			size = Vector3(.397,.184,.389)
+			y = .405
+		"Album":
+			center = Vector3(0,.173,0)
+			size = Vector3(.598,.108,.415)
+			y = .17
+			rotation = Basis(Vector3.UP,deg_to_rad(-4.))
+			obstacle = Solid.box(prop.global_transform*Transform3D(Basis(Vector3.UP,deg_to_rad(9.)),Vector3(0,.060,0)),Vector3(.641,.106,.467))
+		"Consola":
+			center = Vector3(0,.197,0)
+			size = Vector3(.62,.052,.449)
+			y = .204
+			obstacle = Solid.box(prop.global_transform.translated_local(Vector3.UP*.103),Vector3(.589,.16,.421))
+	var box := Solid.box(prop.global_transform*Transform3D(rotation,center),size)
+	# Las palmas se enfrentan en los laterales. La cara frontal deja libre
+	# el recorrido de los dedos y los dos pulgares asoman por encima.
+	var local := box.pose.basis.transposed()*out
+	var front := box.pose.basis.transposed()*near
+	var edge := 0 if absf(local.x)>=absf(local.z) else 2
+	var normal := Vector3.ZERO
+	normal[edge] = signf(local[edge])
+	var at := normal*box.half
+	# Si la tapa se inclina hacia el ladrón durante el alzado, deslizar el
+	# pulgar hacia el centro del lateral para librar la bisagra.
+	var inset := .65
+	if prop.name==&"Joyero" and edge==0 and front.z<0.:
+		var tilt := smoothstep(.0,.16,absf(front.y))
+		inset -= .25*tilt
+		search *= 1.-tilt
+	at[2-edge] = signf(front[2-edge])*(inset+search*.54)*box.half[2-edge]
+	at.y = (y-center.y)*prop.global_basis.y.length()
+	var hand := _contact(box.pose*at,weight,"box",box.pose.basis.y,-(box.pose.basis*normal),box)
+	if obstacle:
+		hand.obstacles = [obstacle]
+	return hand
+
+
 static func _loot_contact(prop: MeshInstance3D, out: Vector3, near: Vector3, weight: float, search: float) -> Dictionary:
-	# Anclas locales en las piezas de muebles_blender.py. Elegir el extremo
-	# hacia cada hombro también cuando la aproximación es desde un costado.
 	var basis := prop.global_basis.orthonormalized()
 	var lateral := basis.transposed()*out
-	var front := basis.transposed()*near
-	var direction := lateral+front*(.87+search)
-	var bounds := prop.get_aabb()
-	var half := bounds.size*.5
-	var axis := Vector3.UP
-	var grip := "box"
-	var normal := -direction.normalized()
-	var point := bounds.get_center()
+	var direction := lateral+basis.transposed()*near*(.87+search)
+	direction.y = 0.
+	direction = direction.normalized()
 	var s := 1. if lateral.x>=0. else -1.
 	match String(prop.name):
-		"Herramientas","Camping":
-			var tools := prop.name == &"Herramientas"
-			point = Vector3(s*(.091 if tools else .153),.486 if tools else .241,0)
-			axis = Vector3.RIGHT
-			normal = Vector3.DOWN
-			grip = "handle" if tools else "hold"
+		"Herramientas":
+			var crossbar := Vector3.RIGHT*.139
+			var center := Vector3.UP*.486
+			var handle := _tube(prop,center-crossbar,center+crossbar,.031)
+			var at := prop.to_global(center+Vector3.RIGHT*s*.091+Vector3.UP*.031)
+			var hand := _contact(at,weight,"handle",basis.x,-basis.y,handle)
+			hand.obstacles = [Solid.box(prop.global_transform.translated_local(Vector3.UP*.3555),Vector3(.788,.0711,.459))]
+			return hand
+		"Camping":
+			# Los dedos se apoyan sobre la colchoneta enrollada, por fuera de las dos correas.
+			var roll := _tube(prop,Vector3(-.162,.241,0),Vector3(.177,.241,0),.091)
+			var at := prop.to_global(Vector3(s*.153,.332,0))
+			return _contact(at,weight,"hold",basis.x,-basis.y,roll)
 		"Bici":
-			grip = "handle"
-			normal = Vector3.DOWN
-			if absf(lateral.x) < .5:
-				point = Vector3(.303,.846,signf(lateral.z)*.202)
-				axis = Vector3.BACK
-			else:
-				point = Vector3(.064+s*.183,.636+s*.027,0)
-				axis = Vector3(1.,.146,0)
-		"Vajilla","Canasto":
-			var rim := prop.name == &"Canasto"
-			point = direction.normalized()*Vector3(.345 if rim else .232,0,.243 if rim else .232)
-			point.y = .343 if rim else .092
-			axis = Vector3.UP.cross(normal)
-			grip = "ledge" if rim else "support"
-		_:
-			# Buscar el borde próximo de la caja, no el centro del volumen.
-			match String(prop.name):
-				"Joyero":
-					point = Vector3(0,.132,0)
-					half.z = .162
-				"AutoRC":
-					point = Vector3(0,.292,-.021)
-					half = Vector3(.141,0,.168)
-				"Cafetera": point.y = .405
-				"Album": half = Vector3(.312,0,.218)
-				"Consola": point.y = .204
-			point += direction*minf(half.x/maxf(.001,absf(direction.x)),half.z/maxf(.001,absf(direction.z)))
-	return _contact(prop.to_global(point),weight,grip,basis*axis,basis*normal)
+			var a := Vector3(-.151,.605,0)
+			var b := Vector3(.309,.672,0)
+			var t := .47+s*.39
+			if absf(lateral.x)<.5:
+				# De frente se toman los puños, de costado el caño superior.
+				a = Vector3(.316,.84,signf(lateral.z)*.156)
+				b = Vector3(.286,.857,signf(lateral.z)*.249)
+				t = .5
+			return _contact(prop.to_global(a.lerp(b,t)),weight,"handle",basis*(b-a),-basis.y,_tube(prop,a,b,.022))
+		"Canasto":
+			var center := direction*Vector3(.345,0,.243)+Vector3.UP*.343
+			var tangent := Vector3(.345*direction.z,0,-.243*direction.x).normalized()
+			var rim := _tube(prop,center-tangent*.054,center+tangent*.054,.026)
+			return _contact(prop.to_global(center),weight,"ledge",basis*tangent,basis*Vector3.UP.cross(tangent),rim)
+		"Vajilla":
+			# Sección de la pila de platos en el borde que toca cada mano.
+			var tangent := Vector3.UP.cross(direction)
+			var edge := Transform3D(Basis(tangent,Vector3.UP,direction),direction*.184+Vector3.UP*.09)
+			var plates := Solid.box(prop.global_transform*edge,Vector3(.147,.105,.086))
+			var at := prop.to_global(direction*.227+Vector3.UP*.089)
+			return _contact(at,weight,"support",basis*tangent,-(basis*direction),plates)
+	return _loot_box(prop,out,near,weight,search)
 
 
 static func pack(t: ThiefNovato, cfg: Dictionary) -> void:
@@ -237,12 +321,15 @@ static func sack(t: ThiefNovato, cfg: Dictionary, delta: float, walking: bool) -
 	if walking:
 		# La derecha acompaña el fondo sólo al alzar. La izquierda conserva el nudo.
 		var axis := t._bag.global_basis.orthonormalized()
-		var knot := t._bag.to_global(Vector3(-.063,.295,.012))
-		var grips := {"Left":_contact(knot,1.,"rope",axis.y,axis.x)}
+		# La palma rodea el cuello de la bolsa con sus tres vueltas de cordón.
+		var knot := t._bag.to_global(Vector3(-.115,.295,.012))
+		var neck := _tube(t._bag,Vector3.UP*.269,Vector3.UP*.314,.115)
+		var grips := {"Left":_contact(knot,1.,"rope",axis.y,axis.x,neck)}
 		var brace := 1.-smoothstep(.04,.31,p)
 		if brace > .0:
-			var at := t._bag.to_global(Vector3(.246,-.13,.096))
-			grips.Right = _contact(at,brace,"support",axis.y,-axis.x)
+			var body := Solid.ball(t._bag.to_global(Vector3.DOWN*.088),t._bag.global_basis.y.length()*.284)
+			var at := t._bag.to_global(Vector3(.264,-.13,.096))
+			grips.Right = _contact(at,brace,"support",axis.y,-body.normal(at),body)
 		_hands(t,cfg,grips)
 		cfg.spine_lean_add = .132
 
@@ -292,8 +379,35 @@ static func _net_grip(net: Net, dir: Vector3, pull: float, weight: float) -> Dic
 	var i := Net.N*(Net.ROWS-3)+posmod(j,Net.N)
 	var low := net.to_global(net.points[i])
 	var high := net.to_global(net.points[i+Net.N])
-	var at := low.lerp(high,.71+.13*pull)
-	return _contact(at,weight,"rope",high-low,dir)
+	var at := low.lerp(high,.71+.13*pull)-dir*.011
+	return _contact(at,weight,"rope",high-low,dir,Solid.capsule(low,high,.011))
+
+
+static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary:
+	var sk := t._skeleton
+	var idx: int = t._bone_indices.Head
+	var pose := sk.global_transform*sk.get_bone_global_pose(idx)
+	var frame := pose*sk.get_bone_global_rest(idx).affine_inverse()
+	var basis := frame.basis.orthonormalized()
+	# Usar los ojos y la boca de las propias muecas como referencia. El hueso
+	# de la cabeza nace cerca de la mandíbula y no en el centro de la cara.
+	var profile: Array = t._face.PROFILE[t._face.id]
+	var radius: float = HEAD_RADIUS[t._face.id]
+	var y := lerpf(profile[2],profile[4],.31)
+	var center := frame*Vector3(profile[0],y,profile[6]-radius)
+	var skull := Solid.ball(center,radius*frame.basis.x.length())
+	var radial := basis.x*s
+	if t._toy_reaction == "harina":
+		var wipe := sin(t._hop_elapsed*7.8+s)
+		radial = (basis.z+basis.x*s*(.54+.33*wipe)+basis.y*(.28+.23*wipe)).normalized()
+	elif t._toy_reaction == "gas":
+		var mouth := frame*Vector3(profile[0],profile[4],profile[6])
+		radial = center.direction_to(mouth)
+	var at := center+radial*skull.radius
+	var grip := _contact(at,weight,"support",basis.y,-radial,skull)
+	grip.follow_bone = "Head"
+	grip.follow_offset = at-pose.origin
+	return grip
 
 
 static func react(t: ThiefNovato, cfg: Dictionary) -> void:
@@ -315,24 +429,9 @@ static func react(t: ThiefNovato, cfg: Dictionary) -> void:
 			"alarma","ruido","harina","gas":
 				# La alarma tapa ambos oídos, el ruido sólo uno. La otra
 				# mano aparta el humo mientras se cubre la boca.
-				if s < 0. and t._toy_reaction in ["ruido","gas"]:
-					grips[arm] = grip
-					continue
-				var offset := out*.164+Vector3.UP*.096
-				var normal := -out
-				if t._toy_reaction == "harina":
-					var wipe := sin(time*7.8+s)
-					offset = front*.182+out*(.089+.043*wipe)+Vector3.UP*(.115+.038*wipe)
-					normal = -front
-				elif t._toy_reaction == "gas":
-					offset = front*.172+Vector3.UP*.012
-					normal = -front
-				var height: float = t.collision_shape.shape.height
-				offset *= height/1.72
-				var head := t._skeleton.get_bone_global_pose(t._bone_indices.Head).origin
-				grip = _contact(t._skeleton.to_global(head)+offset,weight,"support",Vector3.UP,normal)
-				grip.follow_bone = "Head"
-				grip.follow_offset = offset
+				var free := s<0. and t._toy_reaction in ["ruido","gas"]
+				if not free and HEAD_RADIUS.has(t._face.id) and t._bone_indices.has("Head"):
+					grip = _face_contact(t,s,weight)
 			"escape","silla":
 				if time > .38:
 					grip = {"grip":"fist","weight":weight*smoothstep(.38,.72,time)}
@@ -375,7 +474,8 @@ static func toss(t: ThiefNovato, cfg: Dictionary, delta: float) -> void:
 		t._slice.global_position = t._release_point
 		var edge := t._slice.to_global(Vector3(-.064,0,0))
 		var axis := t._slice.global_basis.orthonormalized()
-		_hands(t,cfg,{"Left":_contact(edge,smoothstep(0.,.11,time),"pinch",axis.z,axis.y)})
+		var disk := Solid.box(t._slice.global_transform.translated_local(Vector3.LEFT*.021),Vector3(.132,.016,.114))
+		_hands(t,cfg,{"Left":_contact(edge,smoothstep(0.,.11,time),"pinch",axis.z,axis.y,disk)})
 	elif time < 2.6:
 		var p := clampf((time-.26)/.63,0.,1.)
 		if p < .34 and t._holds_torch() and not t._has_loot:

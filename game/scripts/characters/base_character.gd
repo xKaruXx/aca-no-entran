@@ -1090,6 +1090,8 @@ func _process_timed_action(delta: float) -> void:
 			velocity.z = move.z / maxf(delta,.001)
 			to_target = focus.focus_position() - global_position - move
 		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
+		if focus is InteractiveSnack:
+			to_target = -focus.global_basis.z*(1. if focus.snack_kind=="pizza" else -1.)
 		to_target.y = 0.0
 		var distance := to_target.length()
 		if distance > 0.01:
@@ -1100,14 +1102,21 @@ func _process_timed_action(delta: float) -> void:
 			var to_dial: Vector3 = focus.dial.global_position+focus.dial.global_basis.z.normalized()*.278-global_position
 			to_dial.y = 0.
 			velocity = (to_dial*17.).limit_length(_walk_speed) if progress < .58 else Vector3.ZERO
+		elif focus is InteractiveSnack:
+			var to_table: Vector3 = focus.approach_position()-global_position
+			to_table.y = 0.
+			velocity = (to_table*18.).limit_length(_walk_speed) if progress < .33 else Vector3.ZERO
 		elif focus is InteractiveContainer and (focus.slider or focus.drawer):
 			# Acercarse de frente para que la mano alcance el tirador.
-			var approach := focus.to_global(Vector3(0.,0.,.645 if focus.drawer else .535))-global_position
+			var follow: float = -.145*sin(PI*smoothstep(.12,.62,progress)) if focus.slider else 0.
+			var approach := focus.to_global(Vector3(follow,0.,.56 if focus.drawer else .468))-global_position
 			approach.y = 0.
-			velocity = (approach*12.).limit_length(_walk_speed) if progress < .43 else Vector3.ZERO
+			velocity = (approach*15.).limit_length(_walk_speed) if progress < .64 else Vector3.ZERO
 		elif not using_leaf and progress < 0.38 and (_rescue_target != null or focus is InteractiveBackpack or focus is InteractiveEntry or focus is InteractiveChair or focus.is_in_group("remnants") or _small_pickup()):
 			var stop := .88 if is_carrying_chair else (.59 if focus is InteractiveEntry else .48)
-			if focus is InteractiveTiimoItem:
+			if _rescue_target:
+				stop = .466
+			elif focus is InteractiveTiimoItem:
 				stop = .306
 			elif focus is InteractiveBackpack or focus is InteractiveBattery:
 				stop = .383

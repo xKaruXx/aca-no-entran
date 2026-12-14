@@ -45,12 +45,24 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 	var ground := _visual.get_parent_node_3d().global_transform * _rest
 	var arc := Vector3(0.32 * sin(PI * swing), 0.57 + 0.19 * sin(PI * swing), lerpf(-0.29, 0.16, swing))
 	var target := actor.visual_root.to_global(arc)
-	if actor._backpack_prop != null:
-		target = target.lerp(actor._backpack_prop.global_position, smoothstep(0.8, 1.0, progress))
+	_visual.transform = _rest
 	_visual.global_position = ground.origin.lerp(target, lift)
 	_visual.rotation.y = lerp_angle(_rest.basis.get_euler().y, actor.visual_root.rotation.y, lift)
 	_visual.rotation.z = -0.38 * sin(PI * swing)
 	_visual.scale = _rest.basis.get_scale() * lerpf(1.0, 0.64, lift)
+	if progress>.8 and actor._backpack_prop != null:
+		# Llegar con la misma orientación y escala que el modelo del torso.
+		var bag := _visual.get_node_or_null("StyledVisual/Mochila") as Node3D
+		var worn := actor._backpack_prop.get_child(0) as Node3D if actor._backpack_prop.get_child_count() else null
+		var blend := smoothstep(.8,1.,progress)
+		if bag and worn:
+			# Interpolar el modelo antes de compensar el giro de su contenedor.
+			# La escala de las correas difiere en los tres ejes.
+			var offset := bag.global_transform.affine_inverse()*_visual.global_transform
+			var fitted := bag.global_transform.interpolate_with(worn.global_transform,blend)
+			_visual.global_transform = fitted*offset
+		else:
+			_visual.global_position = _visual.global_position.lerp(actor._backpack_prop.global_position,blend)
 
 
 func cancel_use(actor: BaseCharacter) -> void:

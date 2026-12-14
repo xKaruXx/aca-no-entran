@@ -24,7 +24,9 @@ func build(model: Node3D, count: int) -> void:
 			if _battery:
 				piece.position = Vector3(.084+.042*i,.021,.018)
 			else:
-				piece.position = Vector3(-.051,.097,.031) if i==0 else Vector3(.032,.13+.025*(i-1),-.048)
+				# Apilar hacia el borde próximo del plato para que ambos gemelos
+				# lleguen a la pieza superior sin pisar el comedero al agacharse.
+				piece.position = Vector3(-.028,.097,.031) if i==0 else Vector3(.024,.13+.032*(i-1),.054)
 				piece.rotation.y = deg_to_rad(18. if i==0 else -15.)
 			_pieces.append(piece)
 	for piece in _pieces:

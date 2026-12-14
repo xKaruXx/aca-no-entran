@@ -35,6 +35,7 @@ func present(t: float, lens: Camera3D) -> void:
 
 
 class PhonePose extends HumanoidOverlayModifier:
+	const Solid := preload("res://scripts/characters/grip_solid.gd")
 	var time := 0.
 	var mobile := false
 	var phone := Phone.new()
@@ -65,8 +66,13 @@ class PhonePose extends HumanoidOverlayModifier:
 		_rotate_global(sk,head,(look*rest.basis*current.basis.inverse()).orthonormalized().get_rotation_quaternion())
 		if mobile:
 			_cell(sk,t,glance,listen)
+			var surface := Solid.box(phone.global_transform,Vector3(.078,.143,.013))
+			for hand in hands.values():
+				hand.physics.resolve(sk,hand,self,{"solid":surface})
 		else:
 			_receiver(sk,t,sk.get_bone_global_pose(head)*rest.affine_inverse())
+			var grip := Solid.capsule(phone.to_global(Vector3.UP*.059),phone.to_global(Vector3.DOWN*.059),.018*phone.global_basis.x.length())
+			hands.Right.physics.resolve(sk,hands.Right,self,{"solid":grip})
 
 
 	func _receiver(sk: Skeleton3D, t: float, face: Transform3D) -> void:

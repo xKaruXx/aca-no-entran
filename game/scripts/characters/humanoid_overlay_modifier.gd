@@ -58,6 +58,7 @@ const Hand := preload("res://scripts/characters/articulated_hand.gd")
 var hands: Dictionary[String,Hand] = {}
 var contacts: Dictionary = {}
 var holding_torch := false
+var hand_light: Node3D
 ## Eje del hueso (hacia su hijo) en espacio local del hueso.
 var _bone_axis: Dictionary = {}
 
@@ -238,8 +239,11 @@ func _process_modification_with_delta(delta: float) -> void:
 		var lift := smoothstep(0.22, 0.57, pack_progress)
 		var swing := smoothstep(0.48, 0.91, pack_progress)
 		var grip := smoothstep(0.11, 0.27, pack_progress) * (1.0 - smoothstep(0.85, 1.0, pack_progress))
-		_aim(skel, "RightUpperArm", F * (1.0 - 1.6 * swing) - L * sin(PI * swing) + U * (lift - 1.08), grip)
-		_aim(skel, "RightLowerArm", F * (1.0 - swing) + U * (lift * 1.24 - 0.5) + L * 0.23, grip)
+		var release := smoothstep(.74,.86,pack_progress)
+		var upper := F*(1.-1.6*swing)-L*sin(PI*swing)+U*(lift-1.08)
+		var lower := F*(1.-swing)+U*(lift*1.24-.5)+L*.23
+		_aim(skel,"RightUpperArm",upper.lerp(-U-L*.68+F*.22,release),grip)
+		_aim(skel,"RightLowerArm",lower.lerp(F+U*.37-L*.12,release),grip)
 		_aim(skel, "LeftUpperArm", F - U * (1.1 - lift * 0.6), grip)
 		_aim(skel, "LeftLowerArm", F + U * (lift - 0.45) - L * 0.45, grip)
 	if jump_bend>.001 or jump_lift>.001:
@@ -343,7 +347,10 @@ func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
 		if c.has("follow_bone") and _bones.has(c.follow_bone):
 			# Un apoyo en la cara acompaña el último giro de cabeza. Evitar
 			# que la compensación de alcance mueva su propio objetivo.
-			c.target = sk.to_global(sk.get_bone_global_pose(_bones[c.follow_bone]).origin) + c.get("follow_offset",Vector3.ZERO)
+			var point: Vector3 = sk.to_global(sk.get_bone_global_pose(_bones[c.follow_bone]).origin) + c.get("follow_offset",Vector3.ZERO)
+			if c.has("solid"):
+				c.solid.pose.origin += point-c.target
+			c.target = point
 			continue
 		if not c.has("target") or not hands.has(arm):
 			continue
@@ -382,6 +389,12 @@ func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
 		if contacts.has(side):
 			hand.contact(sk,self,contacts[side])
 		hand.guide(sk,self,delta,contacts.has(side) and contacts[side].has("target") and contacts[side].get("weight",1.)>.01)
+		if contacts.has(side) and contacts[side].has("solid"):
+			hand.physics.resolve(sk,hand,self,contacts[side])
+		elif right and is_instance_valid(hand_light) and hand_light.visible:
+			hand_light.fit_handle(hand,self)
+		else:
+			hand.physics.clear()
 
 
 ## Gira el hueso (en espacio del esqueleto) para que su eje apunte a `dir`, mezclado por `weight`.
