@@ -445,7 +445,7 @@ func _style_furniture() -> void:
 		a_vis.rotation_degrees.y = 22.0
 		HOME_ART.spawn(a_vis,"Butaca",Vector3.DOWN*.375)
 
-	# CoffeeTable (-3.8, 0.225, -0.8) — keep center (0, 0) clear for RemoteBatteries!
+	# Dejar libre el borde de la mesa para alcanzar las pilas.
 	var coffee: Node3D = get_node_or_null("Furniture/CoffeeTable") as Node3D
 	if coffee != null:
 		var c_old: MeshInstance3D = coffee.get_node_or_null("Mesh") as MeshInstance3D
@@ -548,6 +548,9 @@ func _style_pickups() -> void:
 		var part := HOME_ART.spawn(_get_styled_container(original),model,at)
 		if key == "SchoolBackpack":
 			part.rotation.y = .39
+		elif not Engine.is_editor_hint():
+			var item := original.get_node("../BatteryInteractable" if key=="RemoteBatteries" else "../TiimoItemInteractable")
+			item.pieces.build(part,item._max_uses)
 
 
 func _style_exterior() -> void:

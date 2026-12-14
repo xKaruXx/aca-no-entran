@@ -22,7 +22,6 @@ var pack_progress := 0.0
 var jump_bend := 0.
 var jump_lift := 0.
 var vault := 0.0
-var lay := 0.0
 var precise := false
 var hyperfocus: float = 0.0
 var panic: float = 0.0
@@ -32,7 +31,6 @@ var head_yaw: float = 0.0
 var head_pitch: float = 0.0
 var crawl := 0.0
 var hop := 0.0
-var chair_pose := Transform3D.IDENTITY
 var chair_weight := 0.
 var pickup := 0.
 var pickup_height := 0.
@@ -49,7 +47,6 @@ var guarding := 0.
 var look_ahead := 0.
 var gait: RefCounted
 var taunt := 0.
-var pack_item := ""
 
 var stride := 0.0
 var spine_lean: float = 0.0
@@ -57,11 +54,17 @@ var spine_lean: float = 0.0
 var turn_lean: float = 0.0
 
 var _bones: Dictionary = {}
+const Hand := preload("res://scripts/characters/articulated_hand.gd")
+var hands: Dictionary[String,Hand] = {}
+var contacts: Dictionary = {}
+var holding_torch := false
 ## Eje del hueso (hacia su hijo) en espacio local del hueso.
 var _bone_axis: Dictionary = {}
 
 
 func setup_from_skeleton(skel: Skeleton3D) -> void:
+	for side in ["Left","Right"]:
+		hands[side] = Hand.new(skel,side)
 	for b: String in ["Hips", "Spine", "Chest", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand",
 			"RightUpperArm", "RightLowerArm", "RightHand", "RightMiddleProximal",
 			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]:
@@ -86,6 +89,8 @@ func setup_from_skeleton(skel: Skeleton3D) -> void:
 
 
 func apply_config(delta: float, cfg: Dictionary) -> void:
+	contacts = cfg.get("contacts",{})
+	holding_torch = cfg.get("holding_torch",false)
 	var a: float = clampf(12.0 * delta, 0.0, 1.0)
 	flashlight = lerpf(flashlight, float(cfg.get("flashlight_blend", 0.0)), a)
 	carry = lerpf(carry, maxf(float(cfg.get("carry_chair_blend", 0.0)), float(cfg.get("carry_twin_blend", 0.0))), a)
@@ -100,13 +105,11 @@ func apply_config(delta: float, cfg: Dictionary) -> void:
 	jump_bend = cfg.get("jump_bend",0.)
 	jump_lift = cfg.get("jump_lift",0.)
 	vault = float(cfg.get("vault", 0.0))
-	lay = float(cfg.get("lay", 0.0))
 	precise = cfg.get("precise", false)
 	hyperfocus = lerpf(hyperfocus, float(cfg.get("hyperfocus_blend", 0.0)), a)
 	panic = lerpf(panic, float(cfg.get("panic_arms_blend", 0.0)), a)
 	sketch_osc = float(cfg.get("sketch_osc", 0.0))
 	panic_wave = float(cfg.get("panic_wave", 0.0))
-	chair_pose = cfg.get("chair_pose",Transform3D.IDENTITY)
 	chair_weight = cfg.get("chair_weight",0.)
 	pickup = cfg.get("pickup",0.)
 	pickup_height = cfg.get("pickup_height",0.)
@@ -124,7 +127,6 @@ func apply_config(delta: float, cfg: Dictionary) -> void:
 	guarding = lerpf(guarding,float(cfg.get("guarding",0.)),a)
 	look_ahead = lerpf(look_ahead,float(cfg.get("look_ahead",0.)),a)
 	taunt = lerpf(taunt,float(cfg.get("taunt",0.)),a)
-	pack_item = cfg.get("pack_item","")
 	hop = lerpf(hop, float(cfg.get("hop",0)), a)
 	crawl = lerpf(crawl, float(cfg.get("crawl", 0.0)), a)
 	stride = lerpf(stride, float(cfg.get("stride", 0.0)), a)
@@ -133,7 +135,7 @@ func apply_config(delta: float, cfg: Dictionary) -> void:
 	spine_lean = lerpf(spine_lean, float(cfg.get("spine_lean_add", 0.0)), a)
 
 
-func _process_modification_with_delta(_delta: float) -> void:
+func _process_modification_with_delta(delta: float) -> void:
 	var skel: Skeleton3D = get_skeleton()
 	if skel == null:
 		return
@@ -182,7 +184,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		skel.set_bone_global_pose(hips, hip)
 		var back := skel.get_bone_global_pose(_bones.Head).origin - hip.origin
 		var angle := atan2(back.dot(F), back.dot(U))
-		_rotate_global(skel, hips, Quaternion(L, (1.40 - angle) * crawl))
+		_rotate_global(skel, hips, Quaternion(L, (1.49 - angle) * crawl))
 		_rotate_global(skel, _bones.Head, Quaternion(L, -0.72 * crawl))
 		for side in ["Left", "Right"]:
 			var s := 1.0 if side == "Left" else -1.0
@@ -240,29 +242,6 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_aim(skel, "RightLowerArm", F * (1.0 - swing) + U * (lift * 1.24 - 0.5) + L * 0.23, grip)
 		_aim(skel, "LeftUpperArm", F - U * (1.1 - lift * 0.6), grip)
 		_aim(skel, "LeftLowerArm", F + U * (lift - 0.45) - L * 0.45, grip)
-	if lay > 0.0:
-		var bend := sin(PI * lay)
-		var sweep := sin(lay * TAU * (2.0 if precise else 1.0))
-		if pack_item == "red":
-			var stretch := smoothstep(.2,.83,lay)
-			for arm in ["Left","Right"]:
-				var s := 1. if arm=="Left" else -1.
-				_aim(skel,arm+"UpperArm",F*.6-U*.88+L*s*stretch,bend)
-				_aim(skel,arm+"LowerArm",F+L*s*(stretch-.32)-U*.4,bend)
-			bend = 0.
-		elif pack_item in ["alarma","harina"]:
-			sweep = cos(lay*TAU*3.)*.31
-			_aim(skel,"LeftUpperArm",F-U*.77,bend)
-			_aim(skel,"LeftLowerArm",F-U*.42-L*.22,bend)
-		elif pack_item == "detergente":
-			sweep = sin(lay*TAU-.8)*.66
-		var side := sweep * (0.23 if precise else 0.92)
-		if _bones.has("Chest"):
-			_rotate_global(skel, _bones["Chest"], Quaternion(U, side * 0.36) * Quaternion(L, 0.24 * bend))
-		_aim(skel, "RightUpperArm", F - U * 0.82 + L * side, bend)
-		_aim(skel, "RightLowerArm", F - U * (0.52 + sweep * 0.27) + L * side, bend)
-		_aim(skel, "LeftUpperArm", F * (0.85 if precise else -0.35) + L * 0.54 - U * 0.76, bend)
-		_aim(skel, "LeftLowerArm", F - U * 0.41 - L * side, bend)
 	if jump_bend>.001 or jump_lift>.001:
 		var weight := maxf(jump_lift,jump_bend)
 		if _bones.has("Hips"):
@@ -313,9 +292,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_aim(skel,"RightUpperArm",F*.84+U*(pickup_height-.37)-L*.16,pickup)
 		_aim(skel,"RightLowerArm",F+U*(pickup_height+.12)+L*.27,pickup)
 		_aim(skel,"LeftUpperArm",-U+L*.24-F*.25,pickup)
-	if lid_reach > .01:
+	if lid_reach > .01 and not contacts.has("Left"):
 		_grip(skel,"Left",lid_grip,L-U*.86,lid_reach)
-	if take_reach > .01:
+	if take_reach > .01 and not contacts.has("Right"):
 		_grip(skel,"Right",take_grip,-L-U*.62,take_reach)
 	if taunt > .01:
 		_aim(skel,"LeftUpperArm",L*.71+F*.56+U*.18,taunt)
@@ -343,14 +322,6 @@ func _process_modification_with_delta(_delta: float) -> void:
 			var turn := Quaternion(wrist.direction_to(knuckle),desired)
 			_rotate_global(skel,_bones.RightHand,Quaternion.IDENTITY.slerp(turn,fl))
 
-	if chair_weight > .005:
-		for arm in ["Left","Right"]:
-			var s := 1. if arm=="Left" else -1.
-			var local := chair_pose * Vector3(s*.215,0,.131)
-			var alt := chair_pose * Vector3(-s*.215,0,.131)
-			if (alt-local).dot(L)*s > 0:
-				local = alt
-			_grip(skel,arm,local,L*s-U*.8,chair_weight)
 	var pitch: float = head_pitch + hyperfocus * 0.32
 	if look_ahead > .01 and _bones.has("Head"):
 		# Compensar la inclinación que ya traen la carrera y el agachado del clip.
@@ -359,6 +330,58 @@ func _process_modification_with_delta(_delta: float) -> void:
 		pitch += (.075-.88*tilt)*look_ahead
 	if _bones.has("Head") and (absf(head_yaw) > 0.001 or absf(pitch) > 0.001):
 		_rotate_global(skel, int(_bones["Head"]), Quaternion(U, head_yaw) * Quaternion(L, pitch))
+	_pose_hands(skel,1. if holding_torch else fl,delta)
+
+
+func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
+	# El alcance se reparte entre ambas clavículas antes de resolver los brazos.
+	# Inclinar el torso sólo si la mano y el brazo no alcanzan por sí solos.
+	var reach := Vector3.ZERO
+	var total := .0
+	for arm in contacts:
+		var c: Dictionary = contacts[arm]
+		if c.has("follow_bone") and _bones.has(c.follow_bone):
+			# Un apoyo en la cara acompaña el último giro de cabeza. Evitar
+			# que la compensación de alcance mueva su propio objetivo.
+			c.target = sk.to_global(sk.get_bone_global_pose(_bones[c.follow_bone]).origin) + c.get("follow_offset",Vector3.ZERO)
+			continue
+		if not c.has("target") or not hands.has(arm):
+			continue
+		var hand := hands[arm]
+		var start := sk.get_bone_global_pose(_bones[arm+"UpperArm"]).origin
+		var elbow := sk.get_bone_global_pose(_bones[arm+"LowerArm"]).origin
+		var wrist := sk.get_bone_global_pose(hand.wrist).origin
+		var toward := sk.to_local(c.target)-start
+		var gap := toward.length()-start.distance_to(elbow)-elbow.distance_to(wrist)-hand.length*.72
+		if gap>0.:
+			var w := clampf(c.get("weight",1.),0.,1.)
+			reach += toward.normalized()*minf(gap,.109)*w
+			total += w
+	if total>.01 and _bones.has("Spine"):
+		reach /= maxf(total,1.)
+		var lean := clampf((reach.dot(axis_front)-reach.dot(axis_up)*.64)*3.3,-.23,.36)
+		var tilt := clampf(-reach.dot(axis_left)*3.,-.26,.26)
+		_rotate_global(sk,_bones.Spine,Quaternion(axis_left,lean)*Quaternion(axis_front,tilt))
+		if _bones.has("Head"):
+			_rotate_global(sk,_bones.Head,Quaternion(axis_left,-lean*.48))
+	for side in hands:
+		var hand := hands[side]
+		var right := side=="Right"
+		if not gait or contacts.has(side):
+			hand.pose(sk,"relax",1.)
+		if right and light>.01:
+			hand.pose(sk,"torch",light)
+		if hyperfocus>.01:
+			hand.pose(sk,"pen" if right else "hold",hyperfocus)
+		if not right and taunt>.01:
+			hand.pose(sk,"wave",taunt)
+		if maxf(panic,crawl)>.01:
+			hand.pose(sk,"open",maxf(panic,crawl))
+		if held>.01:
+			hand.pose(sk,"fist",held*(.75+.22*sin(held_time*7.)))
+		if contacts.has(side):
+			hand.contact(sk,self,contacts[side])
+		hand.guide(sk,self,delta,contacts.has(side) and contacts[side].has("target") and contacts[side].get("weight",1.)>.01)
 
 
 ## Gira el hueso (en espacio del esqueleto) para que su eje apunte a `dir`, mezclado por `weight`.

@@ -2,6 +2,9 @@ extends InteractableBase
 ## Una trampa agotada aporta su propio mecanismo. Para cambiar de diseño
 ## hace falta, además, una pieza recuperada de otro mecanismo.
 const ART := preload("res://scripts/world/home_furniture.gd")
+const TrapContacts := preload("res://scripts/characters/trap_contacts.gd")
+var assembly: TrapContacts
+var contacts := {}
 var source_id: String
 var option := ""
 var parts: MeshInstance3D
@@ -37,7 +40,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if GameState.is_notebook_open:
+	if GameState.is_notebook_open or not contacts.is_empty():
 		return
 	delay -= delta
 	parts.scale = Vector3.ONE*maxf(.001,1.38*smoothstep(0.,.45,-delay))
@@ -81,25 +84,30 @@ func get_use_seconds(actor: BaseCharacter) -> float:
 	return maxf(1.36,actor.trap_place_seconds(option)) + (.52 if option != source_id else 0.)
 
 
-func update_use(_actor: BaseCharacter, progress: float) -> void:
+func update_use(actor: BaseCharacter, progress: float) -> void:
 	sparkle.hide()
-	parts.rotation.y = progress*PI*1.3
-	parts.position.y = .16*sin(progress*PI)
-	parts.visible = progress < .72
+	var split := 1. if option=="parts" else .42
+	contacts = TrapContacts.recover(actor,parts,clampf(progress/split,0.,1.))
+	parts.get_node("Contacto").hide()
 	if option != "parts":
 		if not preview:
 			preview = preload("res://scripts/traps/scatter.gd").new()
 			add_child(preview)
 			preview.build(option,float(ConfigLoader.get_trap_config(option).trigger_radius),true)
-		preview.set_progress(smoothstep(.19,1.,progress))
+			assembly = TrapContacts.new(preview,option,true,false)
+		assembly.advance(preview,actor,clampf((progress-.29)/.71,0.,1.))
+		if progress>.39:
+			contacts = assembly.contacts
 
 
 func cancel_use(_actor: BaseCharacter) -> void:
 	if preview:
 		preview.queue_free()
 		preview = null
-	parts.rotation.y = 0.
-	parts.position.y = 0.
+		assembly = null
+	contacts = {}
+	parts.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*1.38),Vector3.ZERO)
+	parts.get_node("Contacto").show()
 	parts.visible = true
 	sparkle.show()
 

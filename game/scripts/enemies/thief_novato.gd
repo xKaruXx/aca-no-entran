@@ -59,6 +59,8 @@ var _hop_elapsed := 0.0
 var _distraction_cd := 0.0
 var _has_loot := false
 var _bag: MeshInstance3D
+var _lifted_prop: MeshInstance3D
+var _prop_rest := Transform3D.IDENTITY
 var _path := PackedVector3Array()
 var _path_goal := Vector3.INF
 var _repath := 0.0
@@ -546,7 +548,8 @@ func _process_breaching(delta: float) -> void:
 func _entry_stance(normal: Vector3) -> Vector3:
 	var stance := _assigned_entry.global_position + normal * ((collision_shape.shape as CapsuleShape3D).radius + .13)
 	if _assigned_entry.is_door:
-		stance += _assigned_entry.global_basis.x * .22
+		# Dejar lugar para el antebrazo entre el pecho y el pomo saliente.
+		stance += _assigned_entry.thief_stance_offset()+normal*.082
 	return stance
 
 
@@ -653,9 +656,10 @@ func _seek_loot(delta: float) -> void:
 		_stealing = 0.0
 		_steer_toward(_resolve_nav_waypoint(loot.global_position), _walk_speed, delta)
 		return
-	velocity = Vector3.ZERO
 	var look := loot.global_position - global_position
 	_face_yaw(atan2(-look.x,-look.z),delta)
+	look.y = .0
+	velocity = look.normalized()*clampf((look.length()-Motion.pack_distance(self))*10.,.0,_walk_speed)
 	_stealing += delta
 	if _stealing >= PACK_SECONDS:
 		_has_loot = true
@@ -1010,6 +1014,7 @@ func _process_fleeing(delta: float) -> void:
 
 func _enter_fleeing() -> void:
 	_clear_toy()
+	Motion.restore_loot(self)
 	if _has_loot:
 		_has_loot = false
 		_stealing = 0.
@@ -1031,6 +1036,7 @@ func _enter_fleeing() -> void:
 
 
 func _exit_tree() -> void:
+	Motion.restore_loot(self)
 	if _crossing and is_instance_valid(_assigned_entry):
 		_assigned_entry.end_passage(self)
 	# Un reinicio ya devolvió al gemelo a su posición inicial.
@@ -1487,6 +1493,8 @@ func _pose_bone_chain(key: String, parent_world_q: Quaternion, add_world_q: Quat
 
 
 func _update_thief_skeleton_anim(delta: float) -> void:
+	if _lifted_prop and not _packing():
+		Motion.restore_loot(self)
 	var fl_on := torch_lit()
 	if state == State.TRAPPED_SLIP or state == State.FLEEING or (_toy_reaction == "alarma" and state == State.TRAPPED_BLOCKED):
 		_face.update(delta,0)
@@ -1574,6 +1582,8 @@ func _update_thief_skeleton_anim(delta: float) -> void:
 		var patrolling := state in [State.PATROL,State.INVESTIGATE,State.BREACHING,State.ENTERING] and not working and not _crossing
 		if _crossing or _is_at_entry_breaching:
 			Motion.entry(self,overlay_cfg)
+		elif reacting or state == State.TRAPPED_SLIP:
+			Motion.react(self,overlay_cfg)
 		elif is_instance_valid(_carried_twin):
 			Motion.carry(self,overlay_cfg)
 		elif packing:
@@ -1585,9 +1595,12 @@ func _update_thief_skeleton_anim(delta: float) -> void:
 			overlay_cfg.head_pitch_add = .04
 			overlay_cfg.guarding = 1.
 		if _has_loot and is_instance_valid(_bag):
-			Motion.sack(self,overlay_cfg,delta,patrolling)
+			Motion.sack(self,overlay_cfg,delta,patrolling or state == State.CHASE)
 		if is_instance_valid(_slice):
 			Motion.toss(self,overlay_cfg,delta)
+		if _holds_torch() and not fl_on:
+			# Aun sin batería conserva la linterna, pero apuntando al suelo.
+			overlay_cfg.get_or_add("contacts",{}).Right = {"grip":"torch"}
 		_retarget_animator.apply_overlay(delta, overlay_cfg)
 		return
 

@@ -22,8 +22,27 @@ func frames(n: int) -> void:
 
 
 func record_pose(sk: Skeleton3D) -> void:
-	for bone in ["LeftHand","RightHand"]:
-		hands[bone] = sk.to_global(sk.get_bone_global_pose(sk.find_bone(bone)).origin)
+	for side in ["Left","Right"]:
+		for joint in ["Hand","MiddleProximal","MiddleDistal"]:
+			var bone: String = side+joint
+			hands[bone] = sk.to_global(sk.get_bone_global_pose(sk.find_bone(bone)).origin)
+
+
+func palm(side: String) -> Vector3:
+	return hands[side+"Hand"].lerp(hands[side+"MiddleProximal"],.81)
+
+
+func curl(side: String) -> float:
+	var knuckle: Vector3 = hands[side+"MiddleProximal"]
+	return (knuckle-hands[side+"Hand"]).angle_to(hands[side+"MiddleDistal"]-knuckle)
+
+
+func touching(overlay, grip: String, tolerance := .075) -> bool:
+	for side in ["Left","Right"]:
+		var contact: Dictionary = overlay.contacts.get(side,{})
+		if contact.get("grip","") != grip or palm(side).distance_to(contact.target)>tolerance:
+			return false
+	return true
 
 
 func shot(id: String, focus: Vector3, yaw: float = 46.) -> void:
@@ -99,8 +118,9 @@ func _ready() -> void:
 		await frames(40)
 		var overlay := t._retarget_animator.overlay
 		check(overlay.lid_reach>.97 and overlay.take_reach>.97,"apoyar ambos brazos "+t.enemy_id)
-		var exterior := door._door_leaf.to_global(Vector3(.48,-.1,-.14))
-		check(hands.LeftHand.distance_to(exterior)<.095,"alcanzar el picaporte "+t.enemy_id)
+		# La muñeca queda detrás de la palma. En el Jefe son hasta 13 cm.
+		check(palm("Left").distance_to(door._knob(-1.))<.065,"alcanzar el picaporte "+t.enemy_id)
+		check(curl("Left")>1. and curl("Right")<.7,"cerrar dedos en el pomo, palma abierta sobre la hoja "+t.enemy_id)
 		check(not t._hand_flashlight.visible and not t.torch_lit(),"guardar linterna "+t.enemy_id)
 		await shot("entrada_"+str(i),t.global_position,121.)
 		door.reset_interactable()
@@ -108,6 +128,7 @@ func _ready() -> void:
 		t.setup_entry(window,[],Vector3.ZERO,28.)
 		await frames(42)
 		check(hands.LeftHand.x > hands.RightHand.x and overlay.lid_reach>.92,"manos descruzadas en ventana "+t.enemy_id)
+		check(touching(overlay,"ledge"),"dos manos sobre los bordes de ventana "+t.enemy_id)
 		await shot("ventana_"+str(i),t.global_position,119.)
 		window.reset_interactable()
 		t.global_position = Vector3(-2.3,0,-3.9)
@@ -115,6 +136,7 @@ func _ready() -> void:
 		t.state = State.PATROL
 		await frames(30)
 		check(overlay.guarding>.25 and t.torch_lit(),"retoma la marcha "+t.enemy_id)
+		check(curl("Right")>1. and curl("Left")<1.,"envuelve la linterna y relaja la otra mano "+t.enemy_id)
 		await shot("paso_"+str(i),t.global_position)
 		if i == 0:
 			await capture_test(t,m)
@@ -156,6 +178,7 @@ func capture_test(t: ThiefNovato, m: BaseCharacter) -> void:
 	t._begin_carrying_twin()
 	await frames(55)
 	check(t._seating and m._sitting_down and overlay.take_reach>.95,"ajuste junto al asiento")
+	check(touching(overlay,"rope") and curl("Right")>1.,"dedos en el lazo de la silla")
 	await shot("sentar",t.global_position,82.)
 	await frames(43)
 	check(m.is_captured and overlay.take_reach<.01,"soltar al terminar")
@@ -175,6 +198,11 @@ func reactions(t: ThiefNovato) -> void:
 		check(overlay.slip_progress>0. if id=="detergente" else overlay.reaction == id and overlay.reaction_strength>.8,"gesto "+id)
 		check(hands.LeftHand.is_finite() and hands.RightHand.is_finite(),"brazos "+id)
 		await shot("gesto_"+id,t.global_position)
+		if id in ["alarma","harina"]:
+			check(touching(overlay,"support"),"apoyar manos sobre la cabeza "+id)
+		if id == "red":
+			await frames(25)
+			check(touching(overlay,"rope",.09) and curl("Left")>1.,"manos prendidas a la red")
 		t._state_timer = .15
 		await frames(30)
 		check(t.state==State.PATROL and overlay.reaction_strength<.05,"recuperación "+id)
@@ -188,21 +216,26 @@ func pack_test(t: ThiefNovato, house: Node3D) -> void:
 	t.velocity = Vector3.ZERO
 	t.visual_root.rotation.y = PI
 	prop.global_position = t.global_position+Vector3.BACK*.65
-	preload("res://scripts/world/home_furniture.gd").spawn(prop,"Joyero",Vector3.UP*.565)
+	var jewel := preload("res://scripts/world/home_furniture.gd").spawn(prop,"Joyero",Vector3.UP*.565)
+	jewel.rotation.y = .31
+	var original := jewel.transform
 	var stool := preload("res://scripts/world/home_furniture.gd").spawn(house,"Banquito",prop.global_position)
 	t.house = house
 	t._stealing = t.PACK_SECONDS-.98
 	t._state_timer = 0.
 	await frames(24)
 	check(t._packing() and not t._hand_flashlight.visible and not t.vision_cone_mesh.visible,"ambas manos en el botín")
+	var overlay := t._retarget_animator.overlay
+	check(touching(overlay,"box") and not jewel.transform.is_equal_approx(original),"el joyero sigue a las dos manos")
 	await shot("carga_"+t.enemy_id,t.global_position,76.)
 	await frames(38)
 	check(t._has_loot and t._bag and not prop.visible,"reemplazar botín por la bolsa")
 	await frames(49)
 	check(t._bag.position.z>0. and t._sack_lift==1.,"bolsa al hombro")
+	check(overlay.contacts.Left.grip=="rope" and palm("Left").distance_to(t._bag.to_global(Vector3(-.063,.295,.012)))<.10,"sostener el nudo de la bolsa")
 	await shot("bolsa_"+t.enemy_id,t.global_position,-34.)
 	t._enter_fleeing()
 	t.house = null
-	check(not t._has_loot and prop.visible,"recuperar botín")
+	check(not t._has_loot and prop.visible and jewel.transform.is_equal_approx(original),"recuperar botín en su lugar")
 	prop.queue_free()
 	stool.queue_free()

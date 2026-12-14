@@ -2,6 +2,7 @@ extends Node
 ## Prueba las acciones locales y el efecto real por solapamiento físico.
 var errors := 0
 var checks := 0
+var grips := {}
 
 
 func check(ok: bool, label: String) -> void:
@@ -23,6 +24,29 @@ func tap(action: String) -> void:
 	await wait_frames(3)
 
 
+func measure_grip(twin: BaseCharacter) -> void:
+	# Godot restaura la pose después de aplicar los modificadores. Medir aquí,
+	# cuando los nudillos todavía reflejan el agarre de este fotograma.
+	var assembly := twin._assembly
+	if not assembly or twin.get_busy_progress()<.36:
+		return
+	var key := twin.character_id+"/"+assembly.kind
+	if grips.has(key):
+		return
+	grips[key] = true
+	var hands := assembly.contacts
+	check(hands.has_all(["Left","Right"]),"dos apoyos en "+key)
+	var sk := twin._skeleton
+	for side in hands:
+		var target: Vector3 = hands[side].target
+		check(target.is_finite() and hands[side].weight>.0,"contacto activo "+key+" "+side)
+		if hands[side].weight>.9:
+			var knuckle := sk.get_bone_global_pose(sk.find_bone(side+"MiddleProximal")).origin
+			check(sk.to_global(knuckle).distance_to(target)<.092,"mano cerca del objeto "+key+" "+side)
+	if assembly.kind=="detergente":
+		check(assembly.stream.visible_instance_count>0,"chorro al inclinar la botella")
+
+
 func _ready() -> void:
 	await get_tree().process_frame
 	GameState.progress_file = ""
@@ -41,6 +65,9 @@ func _ready() -> void:
 		GameState.act = act
 		EventBus.start_game_requested.emit()
 		await wait_frames(5)
+		if act==2:
+			for twin in [m,c]:
+				twin._retarget_animator.overlay.modification_processed.connect(measure_grip.bind(twin))
 		m.global_position = Vector3(-1.2,0,3.99)
 		c.global_position = Vector3(4,0,4.7)
 		await wait_frames(4)
@@ -55,7 +82,7 @@ func _ready() -> void:
 		await tap("p2_interact")
 		check(m.is_busy and c.is_busy and m._laying != null and c._laying != null,"armado en simultáneo")
 		m.cancel_timed_action()
-		check(m.pocket_items.size() == 2 and not m._laying,"interrupción sin consumo")
+		check(m.pocket_items.size() == 2 and not m._laying and not m._assembly,"interrupción sin consumo ni agarre")
 		await tap("interact")
 		await wait_frames(158)
 		check(w._traps_container.get_child_count()==2,"colocación de ambas trampas")
@@ -65,6 +92,15 @@ func _ready() -> void:
 		check(GameState.knows_trap("red") == (act>=5),"recetas disponibles según el acto")
 		for obj in w._traps_container.get_children():
 			obj.queue_free()
+	await wait_frames(2)
+	await tap("interact")
+	await tap("p2_interact")
+	await wait_frames(22)
+	for twin in [m,c]:
+		twin.cancel_timed_action()
+		twin._retarget_animator.overlay.modification_processed.disconnect(measure_grip.bind(twin))
+		check(not twin._assembly and twin.pocket_items.size()==1,"soltar el recipiente sin gastar")
+	check(grips.has_all(["maximo/bloques","constantino/alarma","maximo/harina","constantino/red","maximo/bolitas","constantino/detergente"]),"agarres de las seis trampas")
 
 	# El segundo jugador también ve su sombra fuera del living.
 	m.global_position = Vector3(2,0,3)
@@ -227,8 +263,11 @@ func _ready() -> void:
 		if not fixed_once:
 			await tap("interact")
 			check(m.is_busy,"reparación con demora")
+			await wait_frames(12)
+			check(remains.contacts.has_all(["Left","Right"]) and remains.parts.position.y>.02,"recoger las piezas con ambas manos")
 			m.cancel_timed_action()
 			check(not remains.used and m.spare_parts==0,"cancelar no gasta")
+			check(remains.contacts.is_empty() and remains.parts.position.is_zero_approx() and not remains.preview,"soltar y devolver las piezas")
 			fixed_once = true
 		elif m.spare_parts == 0:
 			await tap("cycle_trap")

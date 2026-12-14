@@ -12,6 +12,7 @@ var _bond_gain: int = 50
 var _max_uses: int = 2
 var _cooldown_seconds: float = 8.0
 var _glow_mesh: MeshInstance3D = null
+var pieces := preload("res://scripts/world/pickup_pieces.gd").new()
 
 
 func _ready() -> void:
@@ -34,7 +35,7 @@ func _process(delta: float) -> void:
 
 
 func can_interact(actor: BaseCharacter) -> bool:
-	if actor.is_captured or actor.is_hidden:
+	if actor.is_captured or actor.is_hidden or not pieces.available(actor):
 		return false
 	if _cooldown_remaining > 0.0:
 		return false
@@ -47,8 +48,16 @@ func get_prompt_text(_actor: BaseCharacter) -> String:
 	return tr(prompt_key)
 
 
+func update_use(actor: BaseCharacter, progress: float) -> void:
+	pieces.update(actor,_uses_remaining,progress)
+
+
+func cancel_use(actor: BaseCharacter) -> void:
+	pieces.release(actor,_uses_remaining)
+
+
 func interact(_actor: BaseCharacter) -> bool:
-	if _cooldown_remaining > 0.0:
+	if _cooldown_remaining > 0.0 or not pieces.available(_actor):
 		return false
 	if item_type == "biscuit":
 		if _uses_remaining <= 0:
@@ -58,6 +67,7 @@ func interact(_actor: BaseCharacter) -> bool:
 			_glow_mesh.visible = false
 	else:
 		_cooldown_remaining = _cooldown_seconds
+	pieces.release(null,_uses_remaining)
 
 	if EventBus != null:
 		EventBus.tiimo_lured.emit(global_position, _bond_gain, item_type)
@@ -67,6 +77,7 @@ func interact(_actor: BaseCharacter) -> bool:
 func reset_interactable() -> void:
 	_cooldown_remaining = 0.0
 	_uses_remaining = _max_uses if item_type == "biscuit" else -1
+	pieces.release(null,_uses_remaining)
 	if _glow_mesh != null:
 		_glow_mesh.visible = true
 

@@ -148,12 +148,16 @@ func _transfer(x: float, z: float, yaw: float) -> void:
 
 func _process_modification_with_delta(_dt: float) -> void:
 	var sk := get_skeleton()
+	for hand in hands.values():
+		hand.pose(sk,"relax",1.)
 	if standing<=0.:
 		_ride(sk)
 	else:
 		_step(sk)
 	if reach>0. or pull>0.:
 		_grasp(sk)
+	for hand in hands.values():
+		hand.guide(sk,self,_dt,reach>0. or pull>0. or (driver and standing<=0.))
 
 
 func _grasp(sk: Skeleton3D) -> void:
@@ -186,7 +190,15 @@ func _grasp(sk: Skeleton3D) -> void:
 	var aim := palm.direction_to(sk.get_bone_global_pose(finger).origin)
 	var grip := (toward-axis_up*.19).normalized()
 	_rotate_global(sk,wrist,Quaternion.IDENTITY.slerp(Quaternion(aim,grip),amount))
-	_fingers(sk,arm,.43*amount)
+	# Alinear la línea de nudillos con la manija y cerrar las falanges al hacer contacto.
+	var hinge_axis := sk.global_basis.inverse()*door.global_basis.z
+	var bar := hinge_axis.slide(grip).normalized()
+	var current := hands[arm].frame(sk).x.slide(grip).normalized()
+	if not bar.is_zero_approx() and not current.is_zero_approx():
+		if bar.dot(current)<0.:
+			bar = -bar
+		_rotate_global(sk,wrist,Quaternion.IDENTITY.slerp(Quaternion(current,bar),amount*.82))
+	hands[arm].pose(sk,"push" if van and external else "handle",amount)
 
 
 func _step(sk: Skeleton3D) -> void:
@@ -206,7 +218,6 @@ func _step(sk: Skeleton3D) -> void:
 		if settle>0.:
 			_aim(sk,limb+"UpperArm",axis_front*(.34+.33*duck)-axis_up,settle)
 			_aim(sk,limb+"LowerArm",axis_front-axis_left*side*.46-axis_up*.28,settle)
-			_fingers(sk,limb,.54*settle)
 			_foot(sk,limb,side,settle)
 		if settle<1.:
 			_sidestep(sk,limb,side,1.-settle)
@@ -285,12 +296,7 @@ func _ride(sk: Skeleton3D) -> void:
 			var point := smoothstep(3.44,4.16,t)*(1.-smoothstep(5.41,6.02,t))
 			_aim(sk,"LeftUpperArm",axis_front*(.23+.63*point)-axis_up*(1.-1.04*point),1.)
 			_aim(sk,"LeftLowerArm",axis_front+axis_up*(1.13*point-.38)+axis_left*(.19+.21*point),1.)
-			_fingers(sk,"Left",.49*(1.-point))
-			for joint in ["Proximal","Intermediate","Distal"]:
-				var i := sk.find_bone("LeftIndex"+joint)
-				if i>=0:
-					var rest := sk.get_bone_rest(i).basis.get_rotation_quaternion()
-					sk.set_bone_pose_rotation(i,sk.get_bone_pose_rotation(i).slerp(rest,point))
+			hands.Left.pose(sk,"point",point)
 			var tip := sk.find_bone("LeftIndexDistal")
 			var base := sk.find_bone("LeftIndexProximal")
 			if point>0. and tip>=0 and base>=0:
@@ -300,11 +306,11 @@ func _ride(sk: Skeleton3D) -> void:
 		else:
 			_aim(sk,side+"UpperArm",axis_front*.34-axis_up,1.)
 			_aim(sk,side+"LowerArm",axis_front-axis_left*s*.46-axis_up*.28,1.)
-			_fingers(sk,side,.54)
 		if driver:
 			var offset := Vector3(s*.154,.104,.037) if van else Vector3(-s*.163,.112,-.035)
-			_grip(sk,side,sk.to_local(wheel*offset),axis_left*s-axis_up,(1.-absf(facing))*(1.-pull))
-			_fingers(sk,side,.36*(1.-absf(facing))*(1.-pull))
+			var tangent := Vector3(-s*.104,.154,.055) if van else Vector3(s*.112,.163,-.051)
+			var weight := (1.-absf(facing))*(1.-pull)
+			hands[side].contact(sk,self,{"target":wheel*offset,"weight":weight,"grip":"wheel","axis":wheel.basis*tangent})
 	if not van and local_time>=DEPART-LEAD-.55:
 		var beat := sin(7.15*t+(0. if driver else 1.2))
 		_wave(sk,"Right" if driver else "Left",beat,minf(1.,absf(facing)*1.25)*(1.-smoothstep(1.25,1.96,t)),-facing*2.5,.53)

@@ -43,7 +43,7 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 	var lift := smoothstep(0.24, 0.56, progress)
 	var swing := smoothstep(0.50, 0.93, progress)
 	var ground := _visual.get_parent_node_3d().global_transform * _rest
-	var arc := Vector3(0.32 * sin(PI * swing), 0.57 + 0.19 * sin(PI * swing), lerpf(-0.34, 0.16, swing))
+	var arc := Vector3(0.32 * sin(PI * swing), 0.57 + 0.19 * sin(PI * swing), lerpf(-0.29, 0.16, swing))
 	var target := actor.visual_root.to_global(arc)
 	if actor._backpack_prop != null:
 		target = target.lerp(actor._backpack_prop.global_position, smoothstep(0.8, 1.0, progress))

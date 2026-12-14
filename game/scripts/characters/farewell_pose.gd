@@ -25,9 +25,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_rotate_global(sk,sk.find_bone("Chest"),Quaternion(axis_left,.07+.032*sin(t*2.)))
 		# El reposo compartido con los actores del juego cierra los puños.
 		var relaxed := smoothstep(3.68,4.08,t) if mother else 1.-speaking
-		_fingers(sk,"Left",relaxed*.57)
-		_fingers(sk,"Right",relaxed*.57)
+		_fingers(sk,"Left",relaxed)
+		_fingers(sk,"Right",relaxed)
 	else:
+		_fingers(sk,"Left",1.)
+		_fingers(sk,"Right",1.)
 		var response := smoothstep(3.1,4.2,t)
 		look = lerpf(.18,-.28,response)
 		pitch = -.19-.055*cos(4.4*t)
@@ -41,12 +43,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 
 
 func _fingers(sk: Skeleton3D, side: String, amount: float) -> void:
-	for finger in ["Thumb","Index","Middle","Ring","Little"]:
-		for joint in ["Metacarpal","Proximal","Intermediate","Distal"]:
-			var i := sk.find_bone(side+finger+joint)
-			if i>=0:
-				var rest := sk.get_bone_rest(i).basis.get_rotation_quaternion()
-				sk.set_bone_pose_rotation(i,sk.get_bone_pose_rotation(i).slerp(rest,amount))
+	hands[side].pose(sk,"relax",amount)
 
 
 func _wave(sk: Skeleton3D, side: String, wave: float, amount: float, yaw := 0., lift := 0.) -> void:
@@ -54,7 +51,7 @@ func _wave(sk: Skeleton3D, side: String, wave: float, amount: float, yaw := 0., 
 	var toward := axis_front.rotated(axis_up,yaw)
 	_aim(sk,side+"UpperArm",outward*.74+axis_up*(lift-.43)+toward*.42,amount)
 	_aim(sk,side+"LowerArm",axis_up+toward*.26+outward*(.14*wave-.06),amount)
-	_fingers(sk,side,.92*amount)
+	hands[side].pose(sk,"wave",amount)
 	var wrist := sk.find_bone(side+"Hand")
 	var palm := sk.get_bone_global_pose(wrist).origin
 	var y := palm.direction_to(sk.get_bone_global_pose(sk.find_bone(side+"MiddleProximal")).origin)

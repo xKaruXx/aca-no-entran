@@ -163,13 +163,14 @@ var _load_step := 0.
 const LOAD_SPEED := .54
 
 var _laying: Node3D
-var _bottle: Node3D
+const TrapContacts := preload("res://scripts/characters/trap_contacts.gd")
+var _assembly: TrapContacts
 var _rescue_target: BaseCharacter
 const CaptureSeat := preload("res://scripts/characters/capture_seat.gd")
+const ObjectContacts := preload("res://scripts/characters/object_contacts.gd")
 var _seat: CaptureSeat
 var _sitting_down := false
 var _pencil_ear_pivot: Node3D = null
-var _pencil_hand_pivot: Node3D = null
 var _pencil_prop: Node3D = null
 var _pencil_scale: float = 0.78
 var _pencil_ear_offset: Vector3 = Vector3.ZERO
@@ -179,7 +180,6 @@ var _pencil_hand_rot_deg: Vector3 = Vector3.ZERO
 var _hand_flashlight: HandFlashlight
 var _backpack_spine_pivot: Node3D = null
 var _backpack_prop: Node3D = null
-var _notebook_hand_pivot: Node3D = null
 var _notebook_prop: Node3D = null
 var _grab_immunity_timer: float = 0.0
 var _carrier_thief: Node3D = null
@@ -988,26 +988,8 @@ func _handle_interact_action(secondary := false) -> void:
 			_laying.top_level = true
 			_laying.global_position = place_pos
 			_laying.build(trap_id, float(ConfigLoader.get_trap_config(trap_id).trigger_radius), precise)
-			_laying.set_progress(0.0)
-			if trap_id == "detergente":
-				_show_soap_bottle()
-
-
-func _show_soap_bottle() -> void:
-	_bottle = Node3D.new()
-	visual_root.add_child(_bottle)
-	for i in 3:
-		var part := MeshInstance3D.new()
-		var cylinder := CylinderMesh.new()
-		cylinder.bottom_radius = [0.068, 0.071, 0.032][i]
-		cylinder.top_radius = [0.07, 0.03, 0.032][i]
-		cylinder.height = [0.16, 0.064, 0.04][i]
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(["#3fb4cb", "#ffebd2", "#ed5898"][i])
-		part.mesh = cylinder
-		part.material_override = mat
-		part.position.y = [0.0, 0.112, 0.164][i]
-		_bottle.add_child(part)
+			_assembly = TrapContacts.new(_laying,trap_id,precise,crafting)
+			_assembly.advance(_laying,self,0.)
 
 
 func trap_place_seconds(trap_id: String) -> float:
@@ -1069,9 +1051,7 @@ func _release_busy_target() -> void:
 	if _laying:
 		_laying.queue_free()
 		_laying = null
-	if _bottle:
-		_bottle.queue_free()
-		_bottle = null
+		_assembly = null
 	if is_instance_valid(_busy_item):
 		_busy_item.cancel_use(self)
 	_busy_item = null
@@ -1087,12 +1067,8 @@ func _process_timed_action(delta: float) -> void:
 	_busy_timer -= delta
 	var progress := get_busy_progress()
 	var focus: Node3D = _rescue_target if _rescue_target != null else _busy_item
-	if _laying:
-		_laying.set_progress(progress)
-		if _bottle:
-			var pour := sin(PI * progress)
-			_bottle.position = Vector3(0.1 + 0.1*sin(TAU*progress), 0.56 - 0.22*pour, -0.25 - 0.19*pour)
-			_bottle.rotation.x = -2.12 * pour
+	if _assembly:
+		_assembly.advance(_laying,self,progress)
 	if _rescue_target != null and _find_captured_sibling_in_range() != _rescue_target:
 		cancel_timed_action()
 		return
@@ -1102,20 +1078,24 @@ func _process_timed_action(delta: float) -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
 	var on_stair := focus != null and focus.is_in_group("stairs")
+	var using_leaf: bool = focus is InteractiveEntry and (not focus.is_door or focus.is_open)
 	if focus != null and not on_stair:
-		var closing_door: bool = focus is InteractiveEntry and focus.is_door and focus.is_open
-		var to_target: Vector3 = (focus.handle_position() if closing_door else focus.global_position) - global_position
+		var to_target := focus.global_position - global_position
+		if using_leaf:
+			focus.update_use(self,progress)
+			var move: Vector3 = focus.use_stance(self) - global_position
+			move.y = 0.
+			move = move.limit_length(_walk_speed*delta)
+			velocity.x = move.x / maxf(delta,.001)
+			velocity.z = move.z / maxf(delta,.001)
+			to_target = focus.focus_position() - global_position - move
 		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
 		to_target.y = 0.0
 		var distance := to_target.length()
 		if distance > 0.01:
-			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, atan2(-to_target.x, -to_target.z), minf(1.0, delta * 16.0))
-		if closing_door and focus.to_local(global_position).z > 0.0:
-			var move: Vector3 = (focus.door_stance(progress) - global_position) * 16.0
-			move = move.limit_length(_walk_speed)
-			velocity.x = move.x
-			velocity.z = move.z
-		elif focus is InteractiveRadio and focus.dial:
+			var turn := 26. if using_leaf else 16.
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, atan2(-to_target.x, -to_target.z), minf(1.0, delta * turn))
+		if focus is InteractiveRadio and focus.dial:
 			# El eje permanece quieto mientras la mano sigue la manivela.
 			var to_dial: Vector3 = focus.dial.global_position+focus.dial.global_basis.z.normalized()*.278-global_position
 			to_dial.y = 0.
@@ -1125,8 +1105,12 @@ func _process_timed_action(delta: float) -> void:
 			var approach := focus.to_global(Vector3(0.,0.,.645 if focus.drawer else .535))-global_position
 			approach.y = 0.
 			velocity = (approach*12.).limit_length(_walk_speed) if progress < .43 else Vector3.ZERO
-		elif progress < 0.38 and (_rescue_target != null or focus is InteractiveBackpack or focus is InteractiveEntry or focus is InteractiveChair or focus.is_in_group("remnants") or _small_pickup()):
+		elif not using_leaf and progress < 0.38 and (_rescue_target != null or focus is InteractiveBackpack or focus is InteractiveEntry or focus is InteractiveChair or focus.is_in_group("remnants") or _small_pickup()):
 			var stop := .88 if is_carrying_chair else (.59 if focus is InteractiveEntry else .48)
+			if focus is InteractiveTiimoItem:
+				stop = .306
+			elif focus is InteractiveBackpack or focus is InteractiveBattery:
+				stop = .383
 			var step := to_target.normalized() * clampf((distance - stop) * 9.0, 0.0, _walk_speed)
 			velocity.x = step.x
 			velocity.z = step.z
@@ -1137,7 +1121,7 @@ func _process_timed_action(delta: float) -> void:
 		return
 	if _rescue_target != null:
 		_rescue_target._seat.set_loops(1.0 - smoothstep(0.22, 0.96, progress))
-	elif _busy_item != null:
+	elif _busy_item != null and not using_leaf:
 		_busy_item.update_use(self, progress)
 	if _is_prompt_owner() and EventBus != null:
 		var pct: int = int(round(get_busy_progress() * 100.0))
@@ -1601,7 +1585,6 @@ func _setup_pencil_prop(cfg: Dictionary) -> void:
 	_pencil_hand_rot_deg = Vector3(float(hand_rot_arr[0]), float(hand_rot_arr[1]), float(hand_rot_arr[2]))
 
 	_pencil_ear_pivot = _create_aligned_bone_socket("Head", "EarPencilSocket")
-	_pencil_hand_pivot = _create_aligned_bone_socket("RightHand", "HandPencilSocket")
 
 	var p_inst: Node3D = packed.instantiate() as Node3D
 	if p_inst == null:
@@ -1636,9 +1619,6 @@ func _setup_backpack_socket_prop(cfg: Dictionary) -> void:
 func _setup_notebook_socket_prop() -> void:
 	if character_id != InputRouter.CHAR_MAXIMO:
 		return
-	_notebook_hand_pivot = _create_aligned_bone_socket("LeftHand", "HandNotebookSocket")
-	if _notebook_hand_pivot == null:
-		return
 
 	var nb_root: Node3D = Node3D.new()
 	nb_root.name = "SketchbookProp"
@@ -1668,7 +1648,7 @@ func _setup_notebook_socket_prop() -> void:
 	nb_root.add_child(pages)
 
 	nb_root.visible = false
-	_notebook_hand_pivot.add_child(nb_root)
+	visual_root.add_child(nb_root)
 	_notebook_prop = nb_root
 
 
@@ -1689,7 +1669,7 @@ func _upgrade_carried_chair_visual(cfg: Dictionary) -> void:
 func _set_pencil_in_hand(in_hand: bool) -> void:
 	if _pencil_prop == null or not is_instance_valid(_pencil_prop):
 		return
-	var target_pivot: Node3D = _pencil_hand_pivot if (in_hand and _pencil_hand_pivot != null) else _pencil_ear_pivot
+	var target_pivot: Node3D = visual_root if in_hand else _pencil_ear_pivot
 	if target_pivot == null:
 		return
 	if _pencil_prop.get_parent() != target_pivot:
@@ -1793,6 +1773,10 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 		elif is_busy:
 			if _busy_item != null and _busy_item.is_in_group("stairs"):
 				_retarget_animator.set_locomotion(1.72,.07,.08)
+			elif _busy_item is InteractiveEntry and not is_carrying_chair:
+				_retarget_animator.set_locomotion(minf(h_speed,1.45),0.,.1)
+			elif _busy_item is InteractiveTiimoItem:
+				_retarget_animator.play_clip("Fixing_Kneeling",.09,1.35)
 			elif h_speed > 0.5:
 				_retarget_animator.set_locomotion(h_speed, 0.0)
 			elif eating:
@@ -1805,6 +1789,8 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 					bend = .76*smoothstep(.08,.31,progress)*(1.-smoothstep(.32,.68,progress))
 				if setting:
 					bend = smoothstep(.3,.77,progress)*(1.-smoothstep(.80,1.,progress))
+				if _busy_item is InteractiveBattery:
+					bend *= .64
 				if searching:
 					bend = smoothstep(.04,.31,progress)*(1.-smoothstep(.504,.834,progress))
 					if _busy_item.drawer:
@@ -1826,12 +1812,12 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			"crawl": hide_motion.crawl if hide_motion else 0.0,
 			"stride": sin(hide_motion.stride) if hide_motion and hide_motion.moving else 0.0,
 			"flashlight_blend": _flashlight_pose_blend,
+			"holding_torch": _hand_flashlight != null and _hand_flashlight.visible,
 			"held": is_being_carried and not _sitting_down,
-			"working": (_rescue_target != null and h_speed <= 0.5) or (_busy_item is InteractiveEntry and progress > 0.19),
-			"work_wave": sin(progress * TAU * 3.0) * (0.25 if _busy_item is InteractiveEntry else 1.0),
-			"reach_height": 0.58 if _busy_item is InteractiveEntry else -0.08,
-			"lay": progress if _laying else 0.0,
-			"pack_item": selected_trap_id,
+			"working": _rescue_target != null and h_speed <= 0.5,
+			"work_wave": sin(progress * TAU * 3.0),
+			"reach_height": -.08,
+			"look_ahead": .61 if _laying or (_busy_item and _busy_item.is_in_group("remnants")) else 0.,
 			"taunt": 1. if _action_anim_type == "taunt" and _action_anim_timer > 0. else 0.,
 			"precise": character_id == InputRouter.CHAR_MAXIMO,
 			"pack_progress": progress if packing else 0.0,
@@ -1839,13 +1825,10 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			"carry_chair_blend": _carry_blend,
 			"chair_weight": grasp,
 			"head_pitch_add": .18*grasp*(1.-smoothstep(.36,.73,progress)) if lifting else (.1*sin(progress*PI) if searching else .0),
-			"chair_pose": _skeleton.global_transform.affine_inverse() * chair.global_transform if grasp > 0 else Transform3D.IDENTITY,
 			"pickup": sin(progress*PI) if _small_pickup() and not eating else 0.,
 			"pickup_height": (-.27+.48*smoothstep(.49,.88,progress)) if searching else (clampf(_busy_item.global_position.y-.65,-.6,.3) if _small_pickup() else 0.),
 			"lid_reach": _busy_item.handle_weight(progress) if searching else 0.,
-			"lid_grip": _skeleton.to_local(_busy_item.grip_position()) if searching else Vector3.ZERO,
 			"take_reach": smoothstep(.12,.42,progress)*(1.-smoothstep(.77,.98,progress)) if tuning else (smoothstep(.273,.522,progress)*(1.-smoothstep(.852,1.,progress)) if searching else snack_weight),
-			"take_grip": _skeleton.to_local(_busy_item.grip_position()) if tuning else (_skeleton.to_local(_busy_item.stash.global_position+Vector3.UP*.096) if searching else (_skeleton.to_local(_busy_item.grip) if eating else Vector3.ZERO)),
 			"hyperfocus_blend": _hyperfocus_blend,
 			"sketch_osc": sin(Time.get_ticks_msec() * 0.016),
 			"head_yaw_add": sin(Time.get_ticks_msec() * 0.025) * 0.22 if is_paralyzed else 0.0,
@@ -1853,6 +1836,16 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			"panic_arms_blend": clampf((fear_level - 70.0) / 25.0, 0.0, 1.0) if (not is_carrying_chair and not is_hyperfocused and not is_captured and Vector2(velocity.x, velocity.z).length() > 1.0) else 0.0,
 			"panic_wave": sin(Time.get_ticks_msec() * 0.02),
 		}
+		if _busy_item is InteractiveEntry and not is_carrying_chair:
+			overlay_cfg.contacts = _busy_item.hand_contacts(self,progress,"player")
+		elif _assembly:
+			overlay_cfg.contacts = _assembly.contacts
+		elif _busy_item is InteractiveRug:
+			overlay_cfg.contacts = TrapContacts.rug(self,_busy_item,progress)
+		elif _busy_item and _busy_item.is_in_group("remnants"):
+			overlay_cfg.contacts = _busy_item.get("contacts")
+		else:
+			ObjectContacts.apply(self,overlay_cfg,progress,chair)
 		_retarget_animator.apply_overlay(delta, overlay_cfg)
 		if _notebook_prop != null and is_instance_valid(_notebook_prop):
 			_notebook_prop.visible = is_hyperfocused

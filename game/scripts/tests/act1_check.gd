@@ -217,8 +217,58 @@ func _ready():
 	c._set_flashlight_enabled(false)
 	await frames(8)
 	check(not m.is_hyperfocused and not t.is_sketched, "perder de vista cancela el retrato")
+	EventBus.restart_act_requested.emit()
+	await frames(5)
+	InputRouter.set_coop_mode("2p_local")
+	for twin: BaseCharacter in [m,c]:
+		await close_entry(twin,door)
+		await close_entry(twin,win)
+		twin.global_position = Vector3(0,0,2)
 	print("CHECKS ERRORS ", errors)
 	get_tree().quit(errors)
+
+
+func close_entry(twin: BaseCharacter, entry: InteractiveEntry) -> void:
+	entry.reset_interactable()
+	entry.advance_breach(null,4.)
+	twin.global_position = entry.get_inside_position()
+	await frames(2)
+	twin._handle_interact_action()
+	var samples := {"frames":0,"miss":0.,"travel":0.,"start":Vector3.ZERO}
+	var sk := twin._skeleton
+	# Tomar la pose después de los modificadores, antes de que el motor la restaure.
+	var measure := func() -> void:
+		if twin._busy_item!=entry or twin.get_busy_progress()<.53 or twin.get_busy_progress()>.8:
+			return
+		var contacts: Dictionary = twin._retarget_animator.overlay.contacts
+		for side in ["Left","Right"]:
+			if contacts.get(side,{}).get("weight",0.)<.95:
+				return
+			if side=="Right":
+				var handle: Vector3 = entry.handle_position() if entry.is_door else entry._grips[1].global_position
+				if samples.frames==0:
+					samples.start = handle
+				samples.travel = maxf(samples.travel,handle.distance_to(samples.start))
+				samples.miss = maxf(samples.miss,handle.distance_to(contacts[side].target))
+			var bone := sk.find_bone(side+"MiddleProximal")
+			var knuckle := sk.to_global(sk.get_bone_global_pose(bone).origin)
+			samples.miss = maxf(samples.miss,knuckle.distance_to(contacts[side].target))
+		samples.frames += 1
+	sk.skeleton_updated.connect(measure)
+	await frames(90)
+	sk.skeleton_updated.disconnect(measure)
+	var label := twin.character_id+" "+entry.entry_id
+	check(not entry.is_open and not twin.is_busy,"cierre "+label)
+	check(samples.frames>=10 and samples.miss<.087 and samples.travel>.06,"contacto de ambas manos en movimiento "+label)
+	if not entry.is_door:
+		var start := entry._grips[1].global_position
+		twin._handle_interact_action()
+		await frames(38)
+		twin.cancel_timed_action()
+		check(not entry.is_latched and entry._grips[1].global_position.is_equal_approx(start),"interrumpir la traba "+label)
+		twin._handle_interact_action()
+		await frames(65)
+		check(entry.is_latched and entry._grips[1].global_position.distance_to(start)>.03,"giro de manivela "+label)
 
 
 func frames(count: int):

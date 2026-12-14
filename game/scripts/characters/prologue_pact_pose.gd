@@ -1,6 +1,6 @@
 extends HumanoidOverlayModifier
-## Las dos manos se dirigen al mismo plano de escritura. Los dedos conservan
-## la flexión del clip de reposo salvo los que se apoyan sobre la tapa.
+## Las dos manos se dirigen al mismo plano de escritura. Los dedos se adaptan
+## al espesor de la tapa, al lápiz o al mango de la linterna.
 var time := 0.
 var draws := false
 var book: Node3D
@@ -59,12 +59,7 @@ func _hold(sk: Skeleton3D, side: String, center: Vector3, axis: Vector3, forward
 	var across := (index-little).slide(middle).normalized()
 	var q := Basis(x,y,z) * Basis(across,middle,across.cross(middle)).inverse()
 	_rotate_global(sk, hand, q.orthonormalized().get_rotation_quaternion())
-	if left:
-		for finger in ["Index","Middle","Ring","Little"]:
-			for joint in ["Proximal","Intermediate","Distal"]:
-				var i := sk.find_bone(side+finger+joint)
-				var rest := sk.get_bone_rest(i).basis.get_rotation_quaternion()
-				sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i).slerp(rest, .73))
+	hands[side].pose(sk,("box" if left else "pen") if draws else "torch",1.)
 	return hand_pos + y * (.051 if draws else .06) + curl * .013
 
 
@@ -82,6 +77,7 @@ func _write(sk: Skeleton3D, focus: float, turn: float) -> void:
 
 
 func _light(sk: Skeleton3D, turn: float) -> void:
+	hands.Left.pose(sk,"relax",1.)
 	var up := smoothstep(1.95, 2.64, time)
 	var sweep := sin(PI * smoothstep(2.39, 3.44, time))
 	var angle := 1.16 - .37 * up + .19*sweep + .035*sin(time*4.)

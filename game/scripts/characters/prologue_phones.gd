@@ -82,7 +82,7 @@ class PhonePose extends HumanoidOverlayModifier:
 		var away := Transform3D(Basis.from_euler(tilt),Vector3(-.086,.633-.036*sink,.16+.006*cos(t*3.3)))
 		phone.transform = contact.interpolate_with(away,lower+.45*raise)
 		phone.position.x -= .038*sin(PI*lower)
-		_hand(sk,"Right",Vector3(-.031,.004,.019),Vector3(.12,.23,1.),Vector3(-.67,-1.,.55),.56)
+		_hand(sk,"Right",Vector3(-.031,.004,.019),Vector3(.12,.23,1.),Vector3(-.67,-1.,.55))
 		phone.hang(t)
 
 
@@ -96,12 +96,12 @@ class PhonePose extends HumanoidOverlayModifier:
 		for side in ["Right","Left"]:
 			var s := -1. if side=="Right" else 1.
 			var offset := Vector3(s*.042,-.022-s*.004,.014)
-			_hand(sk,side,offset,Vector3(-s*.36,.48,.86),Vector3(s*.51,-1.,-.12),.69)
+			_hand(sk,side,offset,Vector3(-s*.36,.48,.86),Vector3(s*.51,-1.,-.12))
 			if s<0.:
 				_rotate_global(sk,sk.find_bone("RightThumbMetacarpal"),Quaternion(phone.basis.x,.3*tap))
 
 
-	func _hand(sk: Skeleton3D, side: String, offset: Vector3, aim: Vector3, pole: Vector3, curl: float) -> void:
+	func _hand(sk: Skeleton3D, side: String, offset: Vector3, aim: Vector3, pole: Vector3) -> void:
 		# La dirección del metacarpo y el eje meñique-índice fijan la muñeca.
 		# La solución del codo mantiene el largo de los dos segmentos del brazo.
 		var palm: int = _bones[side+"Hand"]
@@ -117,10 +117,4 @@ class PhonePose extends HumanoidOverlayModifier:
 		var x := (sk.get_bone_global_pose(index).origin-sk.get_bone_global_pose(little).origin).slide(y).normalized()
 		var turn := Basis(target_x,target_y,target_x.cross(target_y))*Basis(x,y,x.cross(y)).inverse()
 		_rotate_global(sk,palm,turn.orthonormalized().get_rotation_quaternion())
-		for finger in ["Thumb","Index","Middle","Ring","Little"]:
-			for joint in ["Metacarpal","Proximal","Intermediate","Distal"]:
-				var i := sk.find_bone(side+finger+joint)
-				if i>=0:
-					var rest := sk.get_bone_rest(i).basis.get_rotation_quaternion()
-					var bend := .51 if finger=="Thumb" else curl
-					sk.set_bone_pose_rotation(i,rest.slerp(sk.get_bone_pose_rotation(i),bend))
+		hands[side].pose(sk,"phone" if mobile else "hold",1.)

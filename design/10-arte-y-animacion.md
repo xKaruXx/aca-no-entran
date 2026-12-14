@@ -80,6 +80,19 @@ La [capa de gestos](../game/scripts/characters/facial_performance.gd) construye 
 
 Si se incorporan primeros planos con diálogo hablado, conviene trabajar párpados, labios y mandíbula en Blender antes de animar fonemas. El cómic actual usa texto. No hace falta sustituir todos los cuerpos para mejorar una cara.
 
+## Contacto de manos
+
+La animación base sigue marcando el paso, el peso y la postura. Para los once personajes humanos, [ArticulatedHand](../game/scripts/characters/articulated_hand.gd) mide las dos palmas y las quince articulaciones de cada mano en reposo. El modificador del esqueleto resuelve hombro y codo, reparte la rotación entre antebrazo y muñeca y cierra los dedos con un pequeño desfase. El pulgar se opone al índice. La pinza usa la posición de las dos falanges distales. Las manos usan poses de agarre, sin colisiones físicas por dedo.
+
+Cada acción entrega un diccionario `contacts` con las claves `Left` y `Right` que necesite. `target` es el punto de contacto en el mundo, `axis` indica el eje del mango, `normal` apunta a la superficie y `weight` controla el acercamiento y la suelta. Si solo cambia la expresión de los dedos, se puede omitir `target`. Los apoyos en la cara también pueden seguir un hueso después de animar el torso. Para sumar un objeto, calculá su contacto después de mover la pieza en `update_use`. Al cancelar, devolvé la pieza y liberá la reserva del jugador.
+
+- En la entrada, los ladrones giran el pomo o abren las hojas del ventanal. Los gemelos alcanzan las manivelas desde el interior, cierran y traban. La puerta del garaje y la del balcón se deslizan para salvar los muebles. Comprobá ambos lados de la hoja y la cancelación a mitad del recorrido.
+- En el living, probá la silla, la mochila, la radio y el control remoto con los dos hermanos. En Blender, `PilaControl` y `Galletita` son piezas independientes con el origen en el agarre. En el hiperfoco, Máximo apoya el lápiz sobre el plano de la hoja. Al rescatar al hermano sostiene una vuelta de cuerda mientras afloja la siguiente.
+- En las seis trampas, [TrapContacts](../game/scripts/characters/trap_contacts.gd) mueve las piezas de montaje y entrega sus apoyos. [ThiefMotion](../game/scripts/enemies/thief_motion.gd) toma los apoyos del botín, las aberturas, el asiento y la simulación de la red.
+- En el prólogo, revisá el saludo, la manija exterior y el tirador interior de cada vehículo, el volante, el celular, el auricular y el pacto final.
+
+Ejecutá `godot --headless --path game --fixed-fps 60 res://scenes/tests/hand_contacts_check.tscn` para comprobar dedos, continuidad de las muñecas, agarres, interrupciones, dibujo y rescate. Las escenas `act1_check`, `traps_check`, `thief_motion_check` y `prologue_check` cubren los recorridos en contexto. Las mediciones se hacen durante la modificación del esqueleto porque Godot restaura la pose original al final del cuadro.
+
 ## Muebles
 
 El [generador de Blender](muebles_blender.py) exporta [hogar.glb](../game/assets/models/props/hogar.glb). Se puede regenerar desde la raíz con `blender --background --factory-startup --python-exit-code 1 --python design/muebles_blender.py`. La exportación se probó con Blender 5.2.3. Godot importa la biblioteca y [comparte las mallas](../game/scripts/world/home_furniture.gd) entre instancias. Las maderas y los tejidos reciben acabados de veta y trama. Los colores se exportan desde la entrada Base Color de cada material.

@@ -1118,7 +1118,7 @@ visual_path = NodePath("../Mesh")
 glow_mesh_path = NodePath("../Glow")
 
 [node name="RemoteBatteries" type="Node3D" parent="Furniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.48, -0.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.48, -0.49)
 
 [node name="Mesh" type="MeshInstance3D" parent="Furniture/RemoteBatteries"]
 material_override = SubResource("Mat_wood_dark")

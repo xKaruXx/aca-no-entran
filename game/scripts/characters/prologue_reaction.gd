@@ -31,4 +31,5 @@ func _process_modification_with_delta(_dt: float) -> void:
 		var lift := shock*(1. if (side=="Left")==m else .65)
 		_aim(sk,side+"UpperArm",Vector3(spread*(.37+.24*lift),-.81+.33*lift,.41),.85)
 		_aim(sk,side+"LowerArm",Vector3(-spread*.14,-.53+1.49*lift,.79),.91)
-		_fingers(sk,side,.7+.25*lift)
+		_fingers(sk,side,1.)
+		hands[side].pose(sk,"open",lift)
