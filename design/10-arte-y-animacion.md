@@ -32,7 +32,22 @@ Los dos archivos se copian con el mismo nombre a `game/assets/models/characters/
 
 ## Calle y vehículos
 
-El [taller de vehículos](prologue_street.py) genera el familiar cereza, el furgón, las ruedas y las fachadas. Desde la raíz ejecutá `blender -b --factory-startup --python-exit-code 1 -P design/prologue_street.py` y luego `godot --headless --path game --import`. En [la calle](../game/scripts/world/prologue_street.gd) cada rueda gira según la distancia recorrida. La cabina tiene vidrios transparentes y los ocupantes conservan sus propios esqueletos.
+El prólogo usa el [familiar rojo](vehiculos/Familiar.blend) y el [furgón de los novatos](vehiculos/Furgon.blend). En Blender, los fotogramas 1 a 4 cambian la cámara entre el frente, el tablero, el equipaje o la carga y la parte trasera. Los mapas de 2048 × 2048 están dentro de cada archivo. La colección Estudio contiene las luces y las cámaras de revisión.
+
+- El [familiar](vestir_familiar.py) parte de [la versión con pintura](auto_familia%20%281%29.glb). Recorta el parabrisas, seis ventanillas y la luneta sobre la malla original. El [interior](interior_familia.py) incluye las dos filas de asientos, instrumental, paneles, volante a la izquierda y equipaje.
+- El [furgón](vestir_furgon.py) conserva los mapas de color, normales y rugosidad con metalicidad de [la versión con texturas](rusty%20van%203d%20model.glb). El parabrisas curvo permite ver el gesto del acompañante. Detrás de las butacas hay una zona de carga con cajas, rejillas, mantas y correas.
+
+Para reconstruir los GLB y crear copias editables con Blender 5.2, ejecutá desde la raíz los siguientes comandos. Elegí una carpeta de salida nueva para conservar tus cambios manuales en los archivos de Blender. La reconstrucción vuelve a escribir los GLB de `game/assets/models/props`.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P design/taller_vehiculos.py -- salida
+godot --headless --path game --import
+godot --headless --path game --fixed-fps 60 res://scenes/tests/prologue_check.tscn
+```
+
+Para exportar cambios manuales, seleccioná las mallas del vehículo sin la colección Estudio y exportá a `auto_familia.glb` o `furgon_novatos.glb` con Y hacia arriba, sin animaciones. Conservá los orígenes de las cuatro ruedas y el material `Cristal`. [La calle](../game/scripts/world/prologue_street.gd) separa las ruedas de la suspensión, las hace girar según el recorrido y aplica [reflejos del cielo](../game/shaders/vehicle_glass.gdshader) a los vidrios. Los ocupantes mantienen sus esqueletos y ajustan el agarre al volante de cada vehículo.
+
+El [modelo de la cuadra](prologue_street.py) sigue aportando las fachadas y el auto que pasa durante la partida.
 
 Los modelos estacionados se copian sin reexportar desde [el compacto](car%203d%20model.glb) y [la minivan](compact%20minivan%203d%20model.glb) a `game/assets/models/props/barrio_compacto.glb` y `barrio_minivan.glb`. El [barrio](../game/scripts/world/neighborhood_car.gd) y el garaje los usan con distintas pinturas. El auto que pasa durante la partida usa la carrocería animada con una pintura azul y los faros encendidos.
 

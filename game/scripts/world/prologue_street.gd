@@ -3,7 +3,11 @@ extends Node3D
 const HOME := preload("res://scripts/world/home_furniture.gd")
 const Car := preload("res://scripts/world/neighborhood_car.gd")
 const STREET := preload("res://assets/models/props/prologue_street.glb")
+const FAMILY := preload("res://assets/models/props/auto_familia.glb")
+const VAN := preload("res://assets/models/props/furgon_novatos.glb")
+const GLASS := preload("res://shaders/vehicle_glass.gdshader")
 const Face := preload("res://scripts/characters/facial_performance.gd")
+const ROAD_Y := -.27
 const CAST := {
 	"mama": preload("res://assets/models/characters/mama.glb"),
 	"papa": preload("res://assets/models/characters/papa.glb"),
@@ -15,7 +19,7 @@ var van := false
 var vehicle := Node3D.new()
 var chassis := Node3D.new()
 var wheels: Array[Node3D] = []
-var meshes := {}
+var facade: Mesh
 var players: Array[AnimationPlayer] = []
 var faces: Array[Face] = []
 var poses: Array[Passenger] = []
@@ -26,7 +30,7 @@ var last := 0.
 class Passenger extends "res://scripts/characters/farewell_pose.gd":
 	var van := false
 	var driver := false
-	var wheel := Vector3.ZERO
+	var wheel := Transform3D.IDENTITY
 	var facing := .0
 
 	func _process_modification_with_delta(_dt: float) -> void:
@@ -37,22 +41,21 @@ class Passenger extends "res://scripts/characters/farewell_pose.gd":
 		var nod := .062*sin(4.9*t)
 		var yaw := (.62*turn-.11) if not driver else -.52*glance
 		if not van:
-			yaw = (.13 if driver else -.12)*sin(t*1.88)-facing*.69
-			_rotate_global(sk,sk.find_bone("Chest"),Quaternion(axis_up,-facing*.31))
+			yaw = (.13 if driver else -.12)*sin(t*1.88)-facing*1.22
+			_rotate_global(sk,sk.find_bone("Spine"),Quaternion(axis_up,-facing*.43))
+			_rotate_global(sk,sk.find_bone("Chest"),Quaternion(axis_up,-facing*.59))
 		var pitch := -.104+nod*(1. if not driver else .46)
 		_rotate_global(sk,sk.find_bone("Head"),Quaternion(axis_up,yaw)*Quaternion(axis_left,pitch))
+		var forward := axis_front.rotated(axis_up,facing*.61)
 		for side in ["Left","Right"]:
 			var s := 1. if side=="Left" else -1.
-			_aim(sk,side+"UpperLeg",axis_front-axis_up*.12,1.)
-			_aim(sk,side+"LowerLeg",-axis_up+axis_front*.21,1.)
-			if driver and van:
-				var grip := sk.to_local(wheel+Vector3(s*.174,.124,.058))
-				_grip(sk,side,grip,axis_left*s-axis_up,1.)
-			elif van and side=="Left":
+			_aim(sk,side+"UpperLeg",forward-axis_up*.12,1.)
+			_aim(sk,side+"LowerLeg",-axis_up+forward*.21,1.)
+			if van and not driver and side=="Left":
 				# El acompañante señala la casa por encima del tablero.
 				var point := smoothstep(3.44,4.16,t)*(1.-smoothstep(5.41,6.02,t))
-				_aim(sk,"LeftUpperArm",axis_front*(.23+.63*point)-axis_up,1.)
-				_aim(sk,"LeftLowerArm",axis_front+axis_up*(1.42*point-.38)-axis_left*(.19+.24*point),1.)
+				_aim(sk,"LeftUpperArm",axis_front*(.23+.63*point)-axis_up*(1.-1.04*point),1.)
+				_aim(sk,"LeftLowerArm",axis_front+axis_up*(1.13*point-.38)+axis_left*(.19+.21*point),1.)
 				_fingers(sk,"Left",.49*(1.-point))
 				for joint in ["Proximal","Intermediate","Distal"]:
 					var i := sk.find_bone("LeftIndex"+joint)
@@ -63,55 +66,47 @@ class Passenger extends "res://scripts/characters/farewell_pose.gd":
 				var base := sk.find_bone("LeftIndexProximal")
 				if point>0. and tip>=0 and base>=0:
 					var current := sk.get_bone_global_pose(base).origin.direction_to(sk.get_bone_global_pose(tip).origin)
-					var toward := (axis_front-axis_left*.85+axis_up*.51).normalized()
+					var toward := (axis_front+axis_left*.72+axis_up*.4).normalized()
 					_rotate_global(sk,sk.find_bone("LeftHand"),Quaternion.IDENTITY.slerp(Quaternion(current,toward),point))
 			else:
 				_aim(sk,side+"UpperArm",axis_front*.34-axis_up,1.)
 				_aim(sk,side+"LowerArm",axis_front-axis_left*s*.46-axis_up*.28,1.)
 				_fingers(sk,side,.54)
+			if driver:
+				var offset := Vector3(s*.154,.104,.037) if van else Vector3(-s*.163,.112,-.035)
+				_grip(sk,side,sk.to_local(wheel*offset),axis_left*s-axis_up,1.-absf(facing))
+				_fingers(sk,side,.36*(1.-absf(facing)))
 		if not van:
 			var beat := sin(7.15*t+(0. if driver else 1.2))
-			_wave(sk,"Right" if driver else "Left",beat,1.-smoothstep(1.5,2.5,t))
+			_wave(sk,"Right" if driver else "Left",beat,1.-smoothstep(1.25,1.96,t),-facing*2.5,.53)
 
 
 func _ready() -> void:
 	van = panel == 4
 	var source := STREET.instantiate()
-	for obj in source.find_children("*","MeshInstance3D",true,false):
-		meshes[obj.name] = obj.mesh
+	facade = source.find_child("Vecino",true,false).mesh
 	source.free()
 	_build_street()
 	_build_vehicle()
 
 
-func _asset(parent: Node3D, id: String, pos: Vector3) -> MeshInstance3D:
+func _house(pos: Vector3) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
-	item.name = id
-	item.mesh = meshes[id]
+	item.name = "Vecino"
+	item.mesh = facade
 	item.position = pos
-	parent.add_child(item)
-	for i in item.mesh.get_surface_count():
-		var mat := item.mesh.surface_get_material(i) as StandardMaterial3D
-		match mat.resource_name:
-			"Glass":
-				var paint := mat.duplicate() as StandardMaterial3D
-				paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				paint.albedo_color = Color(.28,.48,.65,.047)
-				paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				item.set_surface_override_material(i,paint)
-			"Tail","Window":
-				var paint := mat.duplicate() as StandardMaterial3D
-				if not van:
-					paint.emission_enabled = true
-					paint.emission = paint.albedo_color
-					paint.emission_energy_multiplier = 4.7 if id=="Familiar" else 1.14
-				else:
-					paint.albedo_color = Color("#2b4562")
-				item.set_surface_override_material(i,paint)
-			"Enamel":
-				var worn := ShaderMaterial.new()
-				worn.shader = preload("res://shaders/prologue_street.gdshader")
-				item.set_surface_override_material(i,worn)
+	add_child(item)
+	for i in facade.get_surface_count():
+		var mat := facade.surface_get_material(i) as StandardMaterial3D
+		if mat.resource_name=="Window":
+			var paint := mat.duplicate() as StandardMaterial3D
+			if not van:
+				paint.emission_enabled = true
+				paint.emission = paint.albedo_color
+				paint.emission_energy_multiplier = 1.14
+			else:
+				paint.albedo_color = Color("#2b4562")
+			item.set_surface_override_material(i,paint)
 	return item
 
 
@@ -145,7 +140,13 @@ func _bed(at: Vector3, size: Vector3, tint: String) -> void:
 
 
 func _build_street() -> void:
-	var y := 0. if van else .937
+	var y := 0. if van else ROAD_Y
+	if not van:
+		# Plano desde la ventana. Girar la calle alrededor del lente deja ver
+		# la primera fila de asientos por encima de la banqueta trasera.
+		var eye := Vector3(0,1.3,3.3)
+		rotation.x = .132
+		position = eye-basis*eye
 	# El plano visto por la ventana termina fuera de la casa, detrás del alféizar.
 	var length := 37. if van else 30.45
 	var middle := -30.5 + length*.5
@@ -156,7 +157,7 @@ func _build_street() -> void:
 	var card := QuadMesh.new()
 	card.size = Vector2(46,36)
 	sky.mesh = card
-	sky.position = Vector3(-1.43,.65 if van else -2.04,-29.9)
+	sky.position = Vector3(-1.43,.65 if van else 1.23,-29.9)
 	var night := ShaderMaterial.new()
 	night.shader = preload("res://shaders/farewell_neighborhood.gdshader")
 	night.set_shader_parameter("power",0. if van else 1.)
@@ -167,7 +168,7 @@ func _build_street() -> void:
 		_bed(Vector3(6.3*s,y-.024,middle),Vector3(5.6,.221,length),"#8188a1")
 		for i in 3:
 			var z := -5.68-i*8.4
-			var home := _asset(self,"Vecino",Vector3(7.23*s,y+.09,z))
+			var home := _house(Vector3(7.23*s,y+.09,z))
 			home.rotation.y = -s*1.35
 			var tree := HOME.spawn(self,"Naranjo",Vector3(4.46*s,y+.09,z+1.68))
 			tree.scale = Vector3.ONE*(1.65 if i%2 else 1.88)
@@ -185,7 +186,7 @@ func _build_street() -> void:
 				_light(self,pos+Vector3.UP*3.29,"#ffbd6c",1.67,6.2)
 				_glow(self,pos+Vector3.UP*3.29,2.,Color(1.,.57,.2,.45))
 	if van:
-		var home := _asset(self,"Vecino",Vector3(2.92,0,-7.35))
+		var home := _house(Vector3(2.92,0,-7.35))
 		home.rotation.y = -.25
 		HOME.spawn(self,"Naranjo",Vector3(-1.46,0,-5.7)).scale = Vector3.ONE*2.
 		HOME.spawn(self,"Jardinera",Vector3(-2.645,.04,2.87)).scale = Vector3.ONE*.93
@@ -227,23 +228,42 @@ func _glow(parent: Node3D, pos: Vector3, diameter: float, tint: Color) -> void:
 func _build_vehicle() -> void:
 	add_child(vehicle)
 	vehicle.add_child(chassis)
-	_asset(chassis,"Furgon" if van else "Familiar",Vector3.ZERO)
+	var model := (VAN if van else FAMILY).instantiate() as Node3D
+	chassis.add_child(model)
+	var glass := ShaderMaterial.new()
+	glass.shader = GLASS
+	glass.set_shader_parameter("tint",.036 if van else .082)
+	for node in model.find_children("*","MeshInstance3D",true,false):
+		var part := node as MeshInstance3D
+		if part.name.begins_with("Rueda"):
+			# El origen de cada rueda está en su eje. La suspensión sólo inclina la carrocería.
+			part.reparent(vehicle,false)
+			wheels.append(part)
+			continue
+		for i in part.mesh.get_surface_count():
+			var mat := part.mesh.surface_get_material(i) as StandardMaterial3D
+			match mat.resource_name:
+				"Cristal":
+					part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					part.set_surface_override_material(i,glass)
+				"Piloto":
+					var lens := mat.duplicate() as StandardMaterial3D
+					lens.emission_enabled = true
+					lens.emission = Color("#ff3524")
+					lens.emission_energy_multiplier = 4.2
+					part.set_surface_override_material(i,lens)
 	HOME.contact(vehicle,Vector3.ZERO,Vector2(3.19,6.85))
-	for s: float in [-1.,1.]:
-		for z: float in ([-1.702,1.454] if van else [-1.414,1.418]):
-			var tire := _asset(vehicle,"Rueda",Vector3(s*1.03,.383,z))
-			tire.rotation.y = PI if s<0 else .0
-			wheels.append(tire)
-		if not van:
-			_light(chassis,Vector3(.81*s,.467,2.463),"#ff3c32",.39,1.86)
-			_glow(chassis,Vector3(.816*s,.782,2.15),.739,Color(1.,.14,.08,.44))
+	if not van:
+		for s: float in [-1.,1.]:
+			_light(chassis,Vector3(.914*s,.467,2.39),"#ff3c32",.39,1.86)
+			_glow(chassis,Vector3(.914*s,.845,2.04),.572,Color(1.,.14,.08,.39))
 	if van:
 		_light(chassis,Vector3(-.74,2.64,3.7),"#b5daff",2.24,5.24)
-		_light(chassis,Vector3(-.12,1.49,1.48),"#ffb472",.36,1.45)
+		_light(chassis,Vector3(-.12,1.55,1.44),"#ffb472",.36,1.45)
 		_passenger("ladron_novato_1",false)
 		_passenger("ladron_novato_2",true)
 	else:
-		_light(chassis,Vector3(-.08,1.61,1.88),"#ffd597",.82,1.71)
+		_light(chassis,Vector3(-.03,1.53,.66),"#ffdfb6",1.09,1.55)
 		_light(chassis,Vector3(.23,1.28,3.51),"#fff1d4",1.17,2.9)
 		_passenger("mama",false)
 		_passenger("papa",true)
@@ -252,8 +272,8 @@ func _build_vehicle() -> void:
 func _passenger(id: String, driver: bool) -> void:
 	var actor: Node3D = CAST[id].instantiate()
 	var side := 1. if driver else -1.
-	actor.position = Vector3(.415*side,.259,1.026 if driver else .877) if van else Vector3(.394*side,.107,1.037)
-	actor.scale = Vector3.ONE*(1.792 if van else 1.561)
+	actor.position = Vector3(.417*side,.345,.85 if driver else .75) if van else Vector3(-.362*side,.058,-.177)
+	actor.scale = Vector3.ONE*(1.736 if van else 1.597)
 	chassis.add_child(actor)
 	actors.append(actor)
 	var sk := actor.find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
@@ -295,17 +315,17 @@ func present(t: float, lens: Camera3D) -> void:
 		distance = -.12*t-.571*pow(maxf(.0,t-1.72),2.)
 		# Mantener los dos espejos dentro del carril al pasar entre los estacionados.
 		var correction := exp(.41*distance)
-		vehicle.position = Vector3(.072*(1.-correction),.937,-5.56+distance)
+		vehicle.position = Vector3(.072*(1.-correction),ROAD_Y,-6.0+distance)
 		vehicle.rotation.y = atan(-.02952*correction)
 		lens.position = Vector3(0,1.3,3.3)
 		lens.look_at(Vector3(0,1.3,0))
 		lens.fov = 34.
 	for tire in wheels:
-		tire.rotation.x = distance/.385*signf(tire.position.x)
+		tire.rotation.x = distance/(.382 if van else .354)
 	for i in players.size():
 		var dt := t-last
 		poses[i].time = t
-		poses[i].wheel = chassis.to_global(Vector3(.419,1.411,1.296))
+		poses[i].wheel = chassis.global_transform.translated_local(Vector3(.418,1.455,1.185) if van else Vector3(-.389,1.016,-.511))
 		players[i].advance(dt)
 		if van:
 			var speaks := smoothstep(2.89,3.08,t)*(1.-smoothstep(5.89,6.12,t))
@@ -313,9 +333,10 @@ func present(t: float, lens: Camera3D) -> void:
 			var mood := Vector3(0.,0.,.57) if i==0 else Vector3(0.,.26,.37)
 			faces[i].speak(dt,speaks*phrase if i==0 else 0.,mood)
 		else:
-			var turn := smoothstep(1.91-i*.17,3.22-i*.17,t)
-			var side := 1. if i==0 else -1.
-			poses[i].facing = side*.58*(1.-turn)
-			actors[i].rotation.y = poses[i].facing+side*PI*turn
+			var turn := smoothstep(1.49-i*.22,2.69-i*.36,t)
+			var side := -1. if i==0 else 1.
+			poses[i].facing = side*(1.-turn)
+			actors[i].rotation.y = side*PI-poses[i].facing*.61
+			actors[i].position.x = -side*(.409-.123*(1.-turn))
 			faces[i].speak(dt,0.)
 	last = t

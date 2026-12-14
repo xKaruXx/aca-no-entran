@@ -49,10 +49,11 @@ func _fingers(sk: Skeleton3D, side: String, amount: float) -> void:
 				sk.set_bone_pose_rotation(i,sk.get_bone_pose_rotation(i).slerp(rest,amount))
 
 
-func _wave(sk: Skeleton3D, side: String, wave: float, amount: float) -> void:
-	var outward := axis_left if side=="Left" else -axis_left
-	_aim(sk,side+"UpperArm",outward*.74-axis_up*.43+axis_front*.42,amount)
-	_aim(sk,side+"LowerArm",axis_up+axis_front*.26+outward*(.14*wave-.06),amount)
+func _wave(sk: Skeleton3D, side: String, wave: float, amount: float, yaw := 0., lift := 0.) -> void:
+	var outward := (axis_left if side=="Left" else -axis_left).rotated(axis_up,yaw)
+	var toward := axis_front.rotated(axis_up,yaw)
+	_aim(sk,side+"UpperArm",outward*.74+axis_up*(lift-.43)+toward*.42,amount)
+	_aim(sk,side+"LowerArm",axis_up+toward*.26+outward*(.14*wave-.06),amount)
 	_fingers(sk,side,.92*amount)
 	var wrist := sk.find_bone(side+"Hand")
 	var palm := sk.get_bone_global_pose(wrist).origin
@@ -60,7 +61,7 @@ func _wave(sk: Skeleton3D, side: String, wave: float, amount: float) -> void:
 	var index := sk.get_bone_global_pose(sk.find_bone(side+"IndexProximal")).origin
 	var little := sk.get_bone_global_pose(sk.find_bone(side+"LittleProximal")).origin
 	var x := (index-little).slide(y).normalized()
-	var target_y := (axis_up+outward*(.34*wave)+axis_front*.1).normalized()
+	var target_y := (axis_up+outward*(.34*wave)+toward*.1).normalized()
 	var target_x := (-outward).slide(target_y).normalized()
 	var rotation := Basis(target_x,target_y,target_x.cross(target_y))*Basis(x,y,x.cross(y)).inverse()
 	_rotate_global(sk,wrist,Quaternion.IDENTITY.slerp(rotation.orthonormalized().get_rotation_quaternion(),amount))
