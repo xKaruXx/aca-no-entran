@@ -1,0 +1,61 @@
+# Qué podés jugar y qué falta
+
+Revisión del 14 de diciembre de 2026. La [guía de la defensa](09-acto-1-y-defensa.md) explica los controles actuales. Los documentos 01 a 07 describen también objetivos de producción. Para resolver diferencias entre ellos, esta revisión contrasta el plano, la configuración que carga Godot, el código y las escenas de prueba.
+
+## Las diez jugadas del equipo
+
+| Jugada de [02](02-personajes-y-enemigos.md) | Estado en solitario y cooperativo local | Comprobación o pendiente |
+| --- | --- | --- |
+| Caballito | Parcial. Ya hay una invitación y trabajo de a dos para los baúles. | Falta hacer pie y trepar a las alacenas. Ver `team_check`. |
+| Campana anti-hiperfoco | Parcial. Tiimo ladra y Máximo puede interrumpir un dibujo en peligro. | Falta asignar al otro hermano como vigía al armar. |
+| Chamuyo y emboscada | Jugable. El señuelo de Constantino conduce a una trampa de Máximo. Se admite un remate durante la recarga con línea de visión. | `campaign_check`, `traps_check`. Falta una polea de disparo manual. |
+| Linterna y armado | Jugable. El haz de Máximo sobre las manos de Constantino reduce el tiempo mientras lo alumbra. | `pair_synergy_check` comprueba iluminación parcial y obstrucción. |
+| Walkie en tándem | Parcial. Constantino puede proyectar el señuelo y existe el conducto exclusivo. | Falta transportar el walkie con Tiimo y hacerlo sonar en otra planta. |
+| Rescate | Jugable. Desde vínculo 2, llamá a Tiimo junto al cautivo y desatá las cuerdas. Puede interceptar al ladrón si llega a tiempo. | `rescue_cover_check` comprueba paredes, interrupción, llamada y recompensa única. |
+| Equipo Completo | Jugable con red, rastro, Chamuyo y contacto de Tiimo. El perro decide cuándo marcar. | `trio_check` comprueba que un ruido cualquiera no sustituya a Chamuyo. El control directo de Tiimo queda pendiente. |
+| Corriente Letal | Jugable con el ventilador de harina de Máximo y la nube de Constantino. | `pair_synergy_check` cubre la distancia y el límite de la habitación. |
+| Ducha canina | Pendiente. | Faltan la marca, el charco y el encadenamiento con bolitas o red. |
+| Conexión de Gemelos | Jugable desde el acto 2. Dibujo en la mano y en la interfaz, búsqueda física, decisión y regreso. | `twin_request_check` y `partner_travel_check`. Hay un pedido por acto. El acierto inicial da 200 EXP base por partida y acto. |
+
+En 1P, el control pasa a Constantino al terminar el dibujo. En 2P, el nombre del material se muestra sólo del lado de Máximo mientras dibuja. Ambos jugadores comparten monitor y pueden ver la otra mitad. Las muestras salen de los muebles ya instalados. Son independientes del espacio en la mochila. El pedido es opcional y no desbloquea ni adelanta oleadas.
+
+## Revisión por documento
+
+| Referencia | Implementado | Falta o difiere de la propuesta |
+| --- | --- | --- |
+| [01 · Historia](01-historia-y-mundo.md) | Seis viñetas 3D, salida de los padres, apagón, llegada de la banda y seis actos. | Transiciones entre actos, epílogo familiar y lluvia del último acto. |
+| [02 · Personajes](02-personajes-y-enemigos.md) | Dos gemelos intercambiables, perro aliado, dos novatos distintos y cinco incorporaciones. | Completar las acciones parciales de la tabla. Ampliar la autonomía del perro y su repertorio. |
+| [03 · Modalidades](03-modalidades-y-mecanicas.md) | Solitario con compañero, cooperativo local, pantalla dividida, cuaderno y pausa por jugador. | Tercer jugador, cola de órdenes y sesión de red completa. La LAN actual interpola posiciones de gemelos. Faltan enemigos, inventario, eventos, trampas y resultados sincronizados. |
+| [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. | Unificar el orden narrativo. Faltan balde con polea, manguera, silueta de papá, auto manejable y susto propio del sótano. El auto a control remoto actual es botín. |
+| [05 · Progresión](05-progresion-y-habilidades.md) | Compras por personaje, cuatro archivos de campaña, vínculo, piezas y recetas habilitadas por acto. | Manuales, recuerdos, aprendizaje por fallos, álbum y recompensas específicas. Revisar el tope de puntos antes de agregar más EXP. El vínculo mínimo depende del acto desbloqueado. |
+| [06 · Economía y eventos](06-economia-eventos-y-ux.md) | Falsa alarma de auto, regreso breve de luz, limpieza, nota y controles por dispositivo. | Los dos eventos están programados en cada asedio. Faltan variantes como vecino y repartidor, evento de pilas y logros. La nota S usa limpieza, robos, capturas y expulsiones. |
+| [07 · Arquitectura](07-arquitectura-tecnica.md) | Godot 4.7, configuración en JSON, escenas separadas, navegación con AStarGrid2D por planta. | Validar red y publicación. Quedan pendientes salas, plataformas y pruebas con otras máquinas. |
+| [08 · Plano](08-plano-casa.html) y [09 · Defensa](09-acto-1-y-defensa.md) | [Plano cargado por el juego](../game/config/house_plan.json), accesos, escalera compartida y conducto. El compañero de 1P puede reencontrarse por la escalera. | Seguir midiendo los recorridos entre pisos y la legibilidad de avisos con jugadores humanos. |
+| [10 · Arte](10-arte-y-animacion.md), [11 · Herramientas](11-herramientas-para-el-juego.md) y [Effekseer](effekseer/README.md) | Biblioteca de 170 mallas, personajes articulados, contactos de manos, vehículos, fuentes y atlas de efectos. | La detección de dedos usa volúmenes aproximados. Se reproducen atlas y shaders. El plugin de Effekseer y PartPacker no son dependencias de ejecución. Revisar rutas locales en las herramientas de autoría. |
+
+## Pruebas de Normal con reloj a 1×
+
+Resultados del 14 de diciembre con Godot 4.7.1, `ANE_DIFF=banda_del_barrio`, piloto `player` y semilla 1703. Cada celda indica la calificación y los robos sobre el límite de derrota. Se dejó correr el prólogo, los 19 pasos de práctica, la preparación, el asedio y la limpieza cuando correspondía. La tabla muestra la última ejecución de cada acto iniciado por separado tras corregir el garaje y el aparador. Cada defensa conservó sus tiempos y la semilla no fija todas las decisiones de la física.
+
+| Acto | Preparación 1P / 2P | Solitario | Cooperativo local |
+| --- | --- | --- | --- |
+| 1 | 50 / 45 s | Victoria S · 0/1 | Victoria S · 0/1 |
+| 2 | 61 / 55 s | Victoria S · 0/2 | Victoria S · 0/2 |
+| 3 | 72 / 65 s | Victoria A · 1/2 | Victoria A · 1/2 |
+| 4 | 83 / 75 s | Victoria A · 2/3 | Derrota C · 3/3 |
+| 5 | 94 / 85 s | Victoria A · 1/3 | Victoria S · 0/3 |
+| 6 | 105 / 95 s | Victoria A · 2/3 | Victoria A · 2/3 |
+
+En la primera tanda, el acto 6 cooperativo terminó con tres robos. En la primera repetición después de mover el auto se perdió un solo objeto. La pasada de control desde el prólogo con semilla 7615 dio seis victorias en 1P y cinco en 2P, con derrota en el acto 6. Esa campaña se inició antes de terminar la revisión del garaje y las ayudas de Tiimo. Se verificaron por separado los pedidos, las acciones conjuntas y los rescates. Las defensas automáticas no usan todas las sinergias ni compran mejoras.
+
+El piloto se quedó entre el auto y la pared durante una limpieza. Se movieron el auto y el aparador 25 cm cada uno, junto con sus colisiones, para dejar una celda de navegación libre de cada lado del muro. La prueba de ida y vuelta cruzó la puerta del comedor en ambos sentidos y en la primera repetición solitaria del acto 3 con el auto corregido se completaron las tres tareas de limpieza.
+
+Con la semilla 7615 también se probó enviar a Constantino a cubrir avisos de otra planta en el acto 6. En esa comparación anterior al ajuste del aparador, los dos recorridos cooperativos terminaron con tres robos. Cambiar el reparto entre pisos redujo los escapes de 15 a 3. El piloto puede insistir en ir derecho cuando un objetivo está a menos de 1,15 m detrás de una pared. La prueba específica del pasillo verifica el trayecto pasando por la puerta.
+
+## Prioridades para la próxima prueba con jugadores
+
+1. Pedir a una pareja que resuelva el primer dibujo sin mostrarle la guía. Anotar si distingue el botón para tomar una muestra del que llena la mochila y si entiende que tiene que regresar.
+2. Comparar en el garaje y el sótano cuántas veces llegan al aviso a tiempo, pierden el botín o dejan al hermano atrás. Separar errores de orientación de falta de tiempo.
+3. Probar el rescate y el trío sin explicar la solución. Si nadie reconoce la señal de Tiimo, mejorar la pista antes de sumar otra acción.
+
+Las escenas de prueba se ejecutan desde la raíz con `godot --headless --path game --max-fps 60 res://scenes/tests/NOMBRE.tscn`. Para jugar una defensa completa con mandos simulados, usá [el procedimiento de reloj normal](09-acto-1-y-defensa.md#partidas-completas-con-reloj-normal) y la dificultad `banda_del_barrio`. Los pilotos ven posiciones internas y leen el indicador de escape. Una victoria del piloto no estima la tasa de éxito de personas que juegan a oscuras.

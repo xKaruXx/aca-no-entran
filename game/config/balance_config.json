@@ -374,6 +374,8 @@
   },
   "capture_escape": {
     "qte_duration_seconds": 2.2,
+    "solo_window_padding": 0.025,
+    "solo_immunity_extra": 0.55,
     "qte_cursor_speed": 1.15,
     "qte_sweet_spot_min": 0.36,
     "qte_sweet_spot_max": 0.64,
@@ -504,6 +506,8 @@
     "prep_seconds": 60.0,
     "spawn_interval_seconds": 3.5,
     "rescue_seconds": 28.0,
+    "solo_prep_multiplier": 1.10,
+    "solo_rescue_extra": 4.0,
     "rescue_interact_range": 1.8,
     "interact_range": 1.85,
     "entry_open_seconds": 2.4,

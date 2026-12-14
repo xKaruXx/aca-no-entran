@@ -26,6 +26,7 @@ var precise := false
 var hyperfocus: float = 0.0
 var panic: float = 0.0
 var sketch_osc: float = 0.0
+var show_page := 0.
 var panic_wave: float = 0.0
 var head_yaw: float = 0.0
 var head_pitch: float = 0.0
@@ -115,6 +116,7 @@ func apply_config(delta: float, cfg: Dictionary) -> void:
 	hyperfocus = lerpf(hyperfocus, float(cfg.get("hyperfocus_blend", 0.0)), a)
 	panic = lerpf(panic, float(cfg.get("panic_arms_blend", 0.0)), a)
 	sketch_osc = float(cfg.get("sketch_osc", 0.0))
+	show_page = lerpf(show_page,float(cfg.get("show_page",0.)),a)
 	panic_wave = float(cfg.get("panic_wave", 0.0))
 	chair_weight = cfg.get("chair_weight",0.)
 	pickup = cfg.get("pickup",0.)
@@ -213,10 +215,10 @@ func _process_modification_with_delta(delta: float) -> void:
 		_aim(skel, "RightUpperArm", F * 0.75 - U * 0.6 - L * 0.12, carry)
 		_aim(skel, "RightLowerArm", F + U * 0.25 + L * 0.3, carry)
 	if hyperfocus > 0.01:
-		_aim(skel, "LeftUpperArm", F * 0.45 - U * 0.85 + L * 0.15, hyperfocus)
-		_aim(skel, "LeftLowerArm", F * 0.9 + U * 0.15 - L * 0.5, hyperfocus)
+		_aim(skel, "LeftUpperArm", F * (0.45 + show_page * .43) - U * (.85 - show_page * .53) + L * 0.15, hyperfocus)
+		_aim(skel, "LeftLowerArm", F * 0.9 + U * (0.15 + show_page * .48) - L * (0.5 - show_page * .31), hyperfocus)
 		_aim(skel, "RightUpperArm", F * 0.45 - U * 0.85 - L * 0.15, hyperfocus)
-		_aim(skel, "RightLowerArm", F * 0.8 + U * 0.1 + L * (0.45 + sketch_osc * 0.18), hyperfocus)
+		_aim(skel, "RightLowerArm", F * 0.8 + U * 0.1 + L * (0.45 + sketch_osc * 0.18 - show_page * .72), hyperfocus)
 	if panic > 0.01:
 		_aim(skel, "LeftUpperArm", U * 0.75 + L * (0.65 + panic_wave * 0.2) + F * 0.1, panic)
 		_aim(skel, "LeftLowerArm", U + L * 0.15, panic)
@@ -331,7 +333,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			var turn := Quaternion(wrist.direction_to(knuckle),desired)
 			_rotate_global(skel,_bones.RightHand,Quaternion.IDENTITY.slerp(turn,fl))
 
-	var pitch: float = head_pitch + hyperfocus * 0.32
+	var pitch: float = head_pitch + hyperfocus * 0.32 * (1.-show_page)
 	if look_ahead > .01 and _bones.has("Head"):
 		# Compensar la inclinación que ya traen la carrera y el agachado del clip.
 		var facing := skel.get_bone_global_pose(_bones.Head).basis.orthonormalized().z

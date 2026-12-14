@@ -503,7 +503,7 @@ func _style_furniture() -> void:
 			ch_old.visible = false
 		_build_chair_geometry(_get_styled_container(ch), warm_wood, sofa_fabric, float(chair_yaws[ch_name]))
 
-	# Sideboard (6.9, 0.5, -3.6)
+	# El aparador deja libre la ruta de regreso junto al muro del garaje.
 	var sideboard: Node3D = get_node_or_null("Furniture/Sideboard") as Node3D
 	if sideboard != null:
 		var sb_old: MeshInstance3D = sideboard.get_node_or_null("Mesh") as MeshInstance3D

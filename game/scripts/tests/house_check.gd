@@ -193,6 +193,7 @@ func _ready() -> void:
 		await frames(5)
 		check(GameState.act == act and GameState.phase == GameState.PHASE_PREP, "avance %d" % act)
 		var seconds := int(ConfigLoader.get_difficulty(GameState.selected_difficulty).prep_seconds) + 10*(act-1)
+		if solo: seconds = roundi(seconds*1.10)
 		var banner = hud.get_node("DesignLayer")
 		check(banner._arrival.is_visible_in_tree() and w._prep_duration == seconds and w._prep_remaining < seconds and banner._arrival_clock.text == banner._fmt_time(w._prep_remaining), "cuenta según dificultad y acto %d" % act)
 		check(w.house.rooms.size() == [2,6,9,15,18,21][act-1], "ambientes %d" % act)

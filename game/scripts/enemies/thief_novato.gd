@@ -112,6 +112,7 @@ var _lose_sight_timer: float = 0.0
 var _state_timer: float = 0.0
 var _investigate_target: Vector3 = Vector3.ZERO
 var _lured_by := ""
+var _lure_frame := -1
 var _investigate_wait: float = 0.0
 var _slide_velocity: Vector3 = Vector3.ZERO
 var _slip_duration: float = 0.0
@@ -1113,14 +1114,18 @@ func _process_fleeing(delta: float) -> void:
 		_finish_flee()
 
 
-func _enter_fleeing() -> void:
-	_clear_toy()
+func drop_loot() -> void:
 	Motion.restore_loot(self)
 	if _has_loot:
 		_has_loot = false
 		_stealing = 0.
 		loot.show()
 		_bag.queue_free()
+
+
+func _enter_fleeing() -> void:
+	_clear_toy()
+	drop_loot()
 	_drop_carried_twin(true, "fleeing")
 	state = State.FLEEING
 	_target_twin = null
@@ -1211,12 +1216,23 @@ func hear_ambient(at: Vector3, radius: float) -> void:
 	state = State.INVESTIGATE
 
 
-func _on_decoy_noise_emitted(world_pos: Vector3, radius: float, lure_owner := "") -> void:
-	if _crossing:
-		return
+func can_follow_decoy() -> bool:
+	if _crossing or state not in [State.PATROL, State.ENTERING, State.INVESTIGATE]:
+		return false
 	if house and (_distraction_cd > 0 or (state == State.INVESTIGATE and not _following_noise)):
-		return
-	if state != State.PATROL and state != State.ENTERING and state != State.INVESTIGATE:
+		return false
+	return true
+
+
+func follows_chamuyo(frame: int) -> bool:
+	if _lured_by != InputRouter.CHAR_CONSTANTINO or _lure_frame != frame or _crossing:
+		return false
+	# Si lo ve al acercarse a la red, la persecución conserva el mismo cebo.
+	return state == State.INVESTIGATE or (state == State.CHASE and is_instance_valid(_target_twin) and _target_twin.character_id == InputRouter.CHAR_CONSTANTINO)
+
+
+func _on_decoy_noise_emitted(world_pos: Vector3, radius: float, lure_owner := "") -> void:
+	if not can_follow_decoy():
 		return
 	var dist: float = Vector2(world_pos.x - global_position.x, world_pos.z - global_position.z).length()
 	if dist <= radius:
@@ -1229,6 +1245,7 @@ func _on_decoy_noise_emitted(world_pos: Vector3, radius: float, lure_owner := ""
 			_packing_bark_used = true
 		var bark := guard or lure_owner == "tiimo"
 		_lured_by = "" if bark else lure_owner
+		_lure_frame = Engine.get_physics_frames()
 		_following_noise = false
 		_distraction_cd = 9.0
 		_investigate_target = Vector3(world_pos.x, 0.0, world_pos.z)
@@ -1239,15 +1256,19 @@ func _on_decoy_noise_emitted(world_pos: Vector3, radius: float, lure_owner := ""
 		state = State.INVESTIGATE
 
 
-func stumble_over_tiimo() -> bool:
-	# Finta breve sin daño, ruido, premios ni liberación de una captura.
+func can_stumble_over_tiimo() -> bool:
 	if state not in [State.ENTERING,State.PATROL,State.INVESTIGATE,State.CHASE]:
 		return false
-	if _crossing or _packing() or _has_loot or _net:
+	return not (_crossing or _packing() or _has_loot or _net)
+
+
+func stumble_over_tiimo(guarding := false) -> bool:
+	# Ni la finta ni la cobertura otorgan daño, premios o un rescate automático.
+	if not can_stumble_over_tiimo():
 		return false
 	_clear_toy()
-	_toy_reaction = "bloques"
-	_state_timer = .85
+	_toy_reaction = "tiimo" if guarding else "bloques"
+	_state_timer = TiimoDog.GRIP_SECONDS if guarding else .85
 	_slide_velocity = Vector3.ZERO
 	velocity = Vector3.ZERO
 	_target_twin = null
@@ -1499,9 +1520,13 @@ func _load_stats(cfg: Dictionary) -> void:
 		_qte_sweet_max = float(ce.get("qte_sweet_spot_max", 0.64))
 		var difficulty := ConfigLoader.get_difficulty(GameState.selected_difficulty)
 		var pad := float(difficulty.get("escape_window_padding",0.))
+		if InputRouter.coop_mode == InputRouter.MODE_1P:
+			pad += float(ce.get("solo_window_padding",0.))
 		_qte_sweet_min = maxf(0.,_qte_sweet_min-pad)
 		_qte_sweet_max = minf(1.,_qte_sweet_max+pad)
 		_escape_immunity_seconds = float(difficulty.get("escape_immunity_seconds",ce.get("escape_immunity_seconds",2.2)))
+		if InputRouter.coop_mode == InputRouter.MODE_1P:
+			_escape_immunity_seconds += float(ce.get("solo_immunity_extra",0.))
 		_escape_push_distance = float(ce.get("escape_push_distance", 1.45))
 		_escape_enrage_speed_mult = float(ce.get("escape_enrage_speed_mult", 1.32))
 		_escape_enrage_seconds = float(ce.get("escape_enrage_seconds", 5.5))

@@ -33,6 +33,8 @@
 
 ## Cómo jugar los seis actos del prototipo
 
+[Estado del juego y mecánicas pendientes](design/12-estado-del-juego.md) · [Cómo combinar las habilidades de los tres](design/09-acto-1-y-defensa.md#jugadas-en-equipo)
+
 [Plano de la casa por acto](design/08-plano-casa.html) · [Pruebas, controles y habilidades en equipo](design/09-acto-1-y-defensa.md) · [Prólogo, gestos y muebles](design/10-arte-y-animacion.md)
 
 Al principio solo se puede jugar el Acto 1. El prólogo avanza solo y también podés pasar de viñeta con **A / Enter** o saltarlo con **B / Esc**. El primer acto enseña las acciones con dos novatos. Al ganar se guarda el desbloqueo del siguiente acto en el equipo. Cada acto siguiente conserva los ambientes anteriores y suma un ladrón. El último abre los 21 espacios de la casa, con 11 accesos posibles y 7 intrusos. Después de ganar avanzás con **Y** o **F4**. Si perdés, el mismo botón reinicia ese acto.
@@ -53,6 +55,7 @@ Elegí **Coop Local 2P** en el menú. Con dos mandos, el primero controla a Máx
 | Mirar por el ventanal | Mantener LT | Mantener H | Mantener J |
 | Cuaderno de habilidades | View o Start en 2P, View en 1P | N | P |
 | Llamar a Tiimo con vínculo | Cruceta arriba | V | — |
+| Mostrar el dibujo, tomar la muestra o entregarla | Cruceta izquierda | T | 9 |
 | Iniciar la oleada | Cruceta derecha | G | G |
 | Cambiar de personaje en 1P | LB | Tab | — |
 | Ver mapa y controles en 2P | Mantener LB | Mantener Tab | Mantener Tab |
@@ -81,8 +84,10 @@ En el tutorial entran únicamente dos novatos. El primero prueba el ventanal y e
 
 El mismo botón inicia el rescate de tu hermano (2 segundos) o te permite ponerte la mochila (1,5 segundos). Si te interrumpen, tenés que volver a empezar.
 
+Desde el segundo acto, juntá a los gemelos y pulsá **cruceta izquierda** con Máximo. Cuando termine de dibujar, buscá con Constantino el material del garabato. Usá la misma dirección frente a un mueble y de nuevo al volver junto a Máximo. En solitario el control pasa a Constantino y la tecla sigue siendo **T**. Si acertás a la primera ganás **200 EXP base**. Las dos piezas sirven para fabricar una trampa aprendida aunque ya no queden unidades en el bolsillo.
+
 ## Hoja de Ruta
 
 - **Fase 1 (Completa):** Historia, personajes, modalidades, niveles, catálogo de trampas, progresión limitada y economía/UX (`design/01` a `06`).
-- **Fase 2 (En curso — Setup y Arquitectura):** Godot 4.7.2 portable + `godot-ai` + arquitectura técnica ([07-arquitectura-tecnica.md](design/07-arquitectura-tecnica.md)) + proyecto base en `game/` con un prototipo jugable de los seis actos.
+- **Fase 2 (En curso — Setup y Arquitectura):** Godot 4.7 portable + `godot-ai` + arquitectura técnica ([07-arquitectura-tecnica.md](design/07-arquitectura-tecnica.md)) + proyecto base en `game/` con un prototipo jugable de los seis actos.
 - **Fase 3:** Producción completa de los 6 actos, `GodotSteam` (Logros, Lobbies, Remote Play), audio/VFX cómicos y lanzamiento en Steam.

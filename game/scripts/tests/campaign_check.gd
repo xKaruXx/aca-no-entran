@@ -272,11 +272,14 @@ func _check_recovery(main: Node, c: BaseCharacter) -> void:
 	carrier._has_loot = true
 	var stolen := GameState.stolen
 	c._ability1_cd = 0.
+	c._trigger_ability_1()
+	check(c._can_finish_lure and c._ability1_cd>0.,"Chamuyo reserva el remate al caer en la trampa")
 	check(carrier.apply_gas_hit(5.,1.) and carrier._has_loot and c.can_recover_with_taunt(),"alcanza con la burla sólo cuando lleva la bolsa")
 	carrier._crossing = true
 	check(not carrier.can_be_taunted() and not c.can_recover_with_taunt(),"no recuperar un botín en pleno cruce")
 	carrier._crossing = false
 	c._trigger_ability_1()
+	check(not c._can_finish_lure and c._ability1_cd>0.,"el remate no deja repetir el señuelo")
 	check(carrier.is_fleeing() and not carrier._has_loot and carrier.loot.visible,"la burla recupera el objeto")
 	check(GameState.stolen==stolen and not carrier.can_be_taunted(),"recuperar una sola vez antes de salir")
 

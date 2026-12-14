@@ -226,10 +226,18 @@ static func _sketch(actor: BaseCharacter, cfg: Dictionary) -> void:
 	var blend := actor._hyperfocus_blend
 	var t := actor._retarget_animator.overlay.beat
 	var page := Transform3D(Basis.from_euler(Vector3(.59,-.19,.06)),Vector3(-.026,.633+.012*sin(t*3.),-.245))
+	# Girar la hoja hacia el hermano en el último medio segundo.
+	# Las dos manos siguen usando el mismo volumen para los dedos.
+	var show_page: float = cfg.get("show_page",0.)
+	if show_page > 0.:
+		page.basis = page.basis.slerp(Basis.from_euler(Vector3(-1.25,.09,.04)),show_page)
+		page.origin += Vector3(-.035,.136,-.12)*show_page
 	page.origin += Vector3(-.09,-.168,.093)*(1.-blend)
 	actor._notebook_prop.transform = page
 	var tip := page*Vector3(.024+.028*sin(14.*t),.018+.006*maxf(0.,sin(7.*t)),.021*cos(21.*t))
 	var axis := (page.basis.y+page.basis.x*.72+page.basis.z*.45).normalized()
+	tip = tip.lerp(Vector3(.114,.73,-.25),show_page)
+	axis = axis.lerp(Vector3(.62,.72,.31),show_page).normalized()
 	if actor._pencil_prop and actor._pencil_prop.get_parent()==actor.visual_root:
 		var nib := Vector3(-.03174,.04077,.09131)
 		var basis := Basis(Quaternion(nib.normalized(),-axis)).scaled(Vector3.ONE*actor._pencil_scale)

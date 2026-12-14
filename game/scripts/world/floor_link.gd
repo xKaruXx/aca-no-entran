@@ -136,13 +136,29 @@ func interact(actor: BaseCharacter) -> bool:
 	_release_trip(actor)
 	actor.global_position = arrival
 	actor.velocity = Vector3.ZERO
-	if InputRouter.coop_mode == InputRouter.MODE_1P and InputRouter.partner_mode == InputRouter.PARTNER_FOLLOW:
-		for twin in get_tree().get_nodes_in_group("twins"):
-			if twin != actor and absf(twin.global_position.x-start.x) < 32 and not chute:
-				if twin.is_busy or twin.is_captured or twin.is_being_carried or twin.hide_motion or twin.is_paralyzed:
-					continue
-				twin.global_position = arrival + Vector3.RIGHT * 0.62
-				twin.velocity = Vector3.ZERO
+	# Por el conducto sólo pasa Constantino. Tiimo puede llegar más tarde por la escalera.
+	if chute:
+		return true
+	var follow := InputRouter.coop_mode == InputRouter.MODE_1P and InputRouter.partner_mode == InputRouter.PARTNER_FOLLOW
+	if InputRouter.coop_mode == InputRouter.MODE_1P and actor.character_id != InputRouter.active_character_id:
+		# El acompañante llega solo: ni arrastra a Tiimo ni ocupa el lugar
+		# del jugador si lo está esperando justo al pie de la escalera.
+		for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+			if twin != actor and twin.global_position.distance_to(arrival) < .62:
+				actor.global_position.x += .62 if twin.global_position.x <= arrival.x else -.62
+		return true
+	if follow:
+		for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+			if twin == actor or absf(twin.global_position.x-start.x) >= 32:
+				continue
+			if twin.is_busy or twin.is_captured or twin.is_being_carried or twin.hide_motion or twin.is_paralyzed:
+				continue
+			if twin.is_carrying_chair:
+				# Al seguir también necesita ambas manos libres. Dejar la misma
+				# silla recuperable en el piso de origen antes de cambiar de planta.
+				twin._drop_chair()
+			twin.global_position = arrival + Vector3.RIGHT * 0.62
+			twin.velocity = Vector3.ZERO
 	var dog = get_tree().get_first_node_in_group("tiimo")
 	if dog and dog.global_position.distance_to(start) < 3.0 and GameState.tiimo_bond_level > 0:
 		dog.global_position = arrival + Vector3.LEFT * 0.55

@@ -112,6 +112,7 @@ func _ready() -> void:
 	_build_belts()
 	_build_pause_tab()
 	_build_skills_panel()
+	add_child(preload("res://scripts/ui/twin_note.gd").new())
 	_layout(false)
 	EventBus.phase_changed.connect(_reset_guide)
 	EventBus.coop_mode_changed.connect(_reset_guide)
@@ -712,7 +713,7 @@ func _build_skills_panel() -> void:
 	_skills_header = _label("", 17)
 	vb.add_child(_skills_header)
 
-	for i: int in range(11):
+	for i: int in range(12):
 		var row: PanelContainer = PanelContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var rsb: StyleBoxFlat = _box(COL_PANEL_DARK, COL_BORDER_SOFT, 1, 5)
@@ -1132,6 +1133,8 @@ func _refresh_skills(active_id: String) -> void:
 			rows[7] = ["I", tr("TUT_CALL")]
 		elif not coop and not InputRouter.uses_pad(active_id):
 			rows.append(["V / I", tr("TUT_CALL")])
+	if GameState.act >= 2:
+		rows.append([InputRouter.shared_hint("T","9",tr("DPAD_LEFT")),tr("TWINS_ACTION")])
 	var p1_jump := ProgressionManager.knows_jump(active_id)
 	var p2_jump := coop and ProgressionManager.knows_jump(InputRouter.CHAR_CONSTANTINO)
 	if p1_jump or p2_jump:

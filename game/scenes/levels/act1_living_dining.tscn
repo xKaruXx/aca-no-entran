@@ -880,7 +880,7 @@ chair_root_path = NodePath("..")
 collision_shape_path = NodePath("../Collision")
 
 [node name="Sideboard" type="StaticBody3D" parent="Furniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.9, 0.5, -3.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.65, 0.5, -3.6)
 
 [node name="Mesh" type="MeshInstance3D" parent="Furniture/Sideboard"]
 material_override = SubResource("Mat_wood_dark")

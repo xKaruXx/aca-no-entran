@@ -20,6 +20,8 @@ var phase: String = PHASE_MENU
 var power_on := false
 var act := 1
 var unlocked_act := 1
+# Un bit por acto. Los reintentos permiten armar la trampa, sin duplicar EXP.
+var used_drawing_bonuses := 0
 var in_prologue := false
 const SLOT_COUNT := 4
 var active_slot := 1
@@ -173,6 +175,8 @@ func _restore_campaign(data: ConfigFile) -> void:
 	_comic_practice_paid = practice is bool and practice
 	var tutorial = data.get_value("campaign","tutorial_enabled",_default_tutorial)
 	ConfigLoader.game_config.tutorial.enabled = tutorial if tutorial is bool else _default_tutorial
+	var used = data.get_value("campaign","drawing_bonuses",0)
+	used_drawing_bonuses = used if used is int else 0
 	var difficulty = data.get_value("campaign","difficulty",_default_difficulty)
 	selected_difficulty = difficulty if difficulty is String and difficulty in ConfigLoader.get_difficulty_keys() else _default_difficulty
 	# El formato original sólo guardaba el acto. Cada acto abierto acredita
@@ -208,6 +212,7 @@ func save_campaign() -> bool:
 	var data := ConfigFile.new()
 	data.set_value("campaign","version",SAVE_VERSION)
 	data.set_value("campaign","unlocked",unlocked_act)
+	data.set_value("campaign","drawing_bonuses",used_drawing_bonuses)
 	data.set_value("campaign","exp",session_exp)
 	data.set_value("campaign","comic_practice",_comic_practice_paid)
 	data.set_value("campaign","tiimo",tiimo_bond_points)
@@ -501,7 +506,10 @@ func finish_act(victory: bool, reason_key: String) -> void:
 func preparation_seconds(for_act: int) -> float:
 	var difficulty := ConfigLoader.get_difficulty(selected_difficulty)
 	var base := float(difficulty.get("prep_seconds", ConfigLoader.get_act1_wave_config().get("prep_seconds", 60.)))
-	return base + (for_act - 1) * 10.
+	var seconds := base + (for_act - 1) * 10.
+	if InputRouter.coop_mode == InputRouter.MODE_1P:
+		seconds = roundf(seconds * float(ConfigLoader.get_act1_wave_config().get("solo_prep_multiplier",1.)))
+	return seconds
 
 
 func preparation_locked() -> bool:

@@ -37,6 +37,7 @@ El [mando Xbox](https://learn.microsoft.com/en-us/windows/apps/develop/input/gam
 | Linterna | RT | F / Enter | Clic izquierdo |
 | Mirar por la ventana | Mantener LT | H / J | Teclado |
 | Llamar a Tiimo | Cruceta arriba | V | Teclado |
+| Compartir el dibujo, tomar la muestra o entregarla | Cruceta izquierda | T / 9 | Teclado |
 | Cuaderno | View, también Start en 2P | N / P | Teclado |
 | Iniciar asedio | Cruceta derecha | G | Teclado |
 | Cambiar de gemelo / tiempo lento en 1P | LB / Menu | Tab / Espacio | Teclado |
@@ -79,7 +80,7 @@ Cada espacio guarda el acto desbloqueado, la dificultad, el tutorial, la EXP, la
 
 **Pisos.** Hay una sola escalera por planta conectada. Si hay dos destinos, A sube y X baja. En teclado se usan E y Z para J1, L y K para J2. Si hay un solo destino alcanza con A, E o L. Cada recorrido dura 1,48 s. En solitario, la orden de seguir lleva al compañero disponible por la escalera. El conducto es exclusivo de Constantino. En 2P la cámara se divide si se alejan o están en distintos pisos. El plano marca a los gemelos en azul y rojo, los accesos en dorado y las escaleras en blanco. Los intrusos quedan fuera del mapa. El aviso dorado señala el acceso que se escucha o la escalera de cada gemelo si hay que subir o bajar. El círculo indica el tiempo que falta. Al llegar al exterior, la marca cambia a naranja y dura 3,1 segundos. El cuaderno detiene el aviso mientras está abierto. Al terminar el acto, el resumen de robos identifica los objetos perdidos y las salidas que usaron los ladrones.
 
-**Preparación y asedio.** El tutorial conserva la carga de las linternas. Durante la preparación, usarlas todo el tiempo consume hasta una quinta parte de la batería. En Fácil, el tramo válido para soltarse ocupa el 40 % de la barra y tenés 3,1 segundos de protección tras zafar. En las demás dificultades ocupa el 28 % y la protección dura 2,2 segundos. El primer acto termina la defensa al ahuyentar a los dos novatos o resistir 105 segundos. Desde el segundo, los ruidos avisan por dónde vienen los ladrones. El intervalo entre llegadas y la anticipación del aviso aumentan al cambiar de planta. En solitario hay más tiempo para cruzar la casa.
+**Preparación y asedio.** El tutorial conserva la carga de las linternas. Durante la preparación, usarlas todo el tiempo consume hasta una quinta parte de la batería. En 2P, el tramo válido para soltarse ocupa el 40 % de la barra en Fácil y el 28 % en las demás dificultades. La protección tras zafar dura 3,1 y 2,2 segundos respectivamente. En 1P sumá cinco puntos porcentuales de margen y 0,55 s de protección. Volver a escapar en menos de 7 s da 1,25 s extra en ambos modos sin acumularlos. El rescate tiene un plazo de 32 s en 1P y 28 s en 2P. La preparación individual suma un 10 % redondeado al segundo. El primer acto termina la defensa al ahuyentar a los dos novatos o resistir 105 segundos. Desde el segundo, los ruidos avisan por dónde vienen los ladrones. El intervalo entre llegadas y la anticipación del aviso aumentan al cambiar de planta. En solitario hay más tiempo para cruzar la casa.
 
 **Robos.** Desde el segundo acto, cada intruso busca un objeto y regresa por donde entró. La pérdida cuenta al cruzar hacia afuera. Una trampa efectiva le hace soltar el botín. También podés interrumpir la carga con la nube de cualquiera de los gemelos. Si ya lleva la bolsa, usá la nube y rematá con la burla de Constantino dentro de los tres segundos siguientes, antes de que empiece a cruzar. La tarjeta de Constantino indica el botón cuando está a distancia y su habilidad está lista.
 
@@ -92,6 +93,26 @@ En Fácil, los límites de robos para los actos 2 a 6 son 2, 2, 3, 3 y 4. En Nor
 **Alcance del prototipo.** Hay siete modelos de ladrones distintos. La aparición de los arquetipos se rige por el acto. La dificultad y la economía de los señuelos requieren evaluación en partidas completas.
 
 Los diez usos en conjunto están detallados en la [guía de personajes](02-personajes-y-enemigos.md). Las combinaciones futuras se plantean como acciones de cada participante sobre el mismo objetivo o en secuencia. En 1P la orden de quedarse permite posicionar al compañero.
+
+## Jugadas en equipo
+
+**Conexión de Gemelos.** Desde el acto 2, acercá los hermanos a menos de 2,25 m sin una pared en el medio. Pulsá la cruceta izquierda con Máximo y quedate quieto 1,65 s. Alejarse o interrumpir el dibujo antes de mostrarlo permite empezar de nuevo. En 2P, P1 ve el nombre del material durante el trazo. P2 recibe el dibujo sin la respuesta. En 1P, la pista es visual y pasás a Constantino automáticamente.
+
+Con Constantino, interpretá el garabato y buscá el mueble correcto. Tocá **cruceta izquierda** frente al mueble para llevar una muestra y repetí el gesto al volver junto a Máximo. Con un teclado usá **T** en 1P, **T** para P1 y **9** para P2. **A** sigue recogiendo las provisiones habituales. La muestra funciona incluso con los bolsillos llenos o el mueble ya revisado. Hay 50 a 70 s según el acto. Abrir el cuaderno de habilidades detiene la cuenta. El asedio sigue su curso si llega la hora.
+
+- Una entrega correcta deja dos piezas para fabricar una trampa aprendida. Se puede resolver una vez por defensa. Al equivocarte podés buscar otra muestra antes de que venza la cuenta.
+- El primer acierto sin errores otorga 200 EXP base en total y divide el aporte entre los hermanos. Se aplican los multiplicadores habituales. El bono se gasta al acertar, entregar algo incorrecto o agotar el tiempo. Se guarda por acto en la partida seleccionada.
+- Si Constantino usa el conducto en modo Seguir, Máximo puede alcanzarlo por la escalera. El compañero deja la silla en la planta de origen. En Esperar se queda donde está.
+
+**Linterna y armado.** Apuntá con Máximo al punto donde Constantino trabaja. Si lo iluminás durante toda la colocación, termina un 20 % antes. Una pared corta la ayuda. También puede aprovechar el breve regreso de la electricidad.
+
+**Chamuyo y emboscada.** Atraé a un ladrón a una trampa de Máximo con **Y**. Cuando tropiece, podés rematar la jugada con **Y** aunque siga recargando Chamuyo. Necesitás línea de visión. Si lleva una bolsa podés recuperar lo que se estaba llevando.
+
+**Corriente Letal.** Usá la nube de Constantino a menos de 1,85 m del ventilador de harina de Máximo. El impulso se extiende hasta 6,5 m dentro del ambiente, pierde fuerza a distancia y no atraviesa paredes. Hay un impulso por montaje. La harina queda disponible.
+
+**Equipo Completo.** En los actos 5 y 6, con vínculo 2 o más, colocá una red con Máximo. Cuando Tiimo avise que hay rastro, usá Chamuyo en los siguientes 4 s. Si el ladrón sigue ese señuelo y Tiimo llega físicamente a la red, suelta el botín y queda sujeto. El combo duplica el daño moral de la red y otorga 400 EXP base en lugar del premio de dúo.
+
+**Cubrir el rescate.** Con vínculo 2 o superior, llamá a Tiimo junto a tu hermano atado y empezá a desatarlo con **A**. Si un ladrón se acerca mientras trabajás, Tiimo puede salir al cruce y demorarlo 3 s. Tiene que alcanzarlo sin una pared de por medio. El gemelo libre sigue siendo quien termina de desatar las cuerdas.
 
 ## Inventario y trampas de los actos 2 a 6
 
@@ -178,6 +199,12 @@ Estas escenas se ejecutan con `godot --headless --max-fps 60 --path game res://s
 
 | Escena | Qué comprueba |
 | --- | --- |
+| `difficulty_check.tscn` | Preparación, composición de oleadas, límite de robos, rescate y margen de escape para las cuatro dificultades y los dos modos. |
+| `twin_request_check.tscn` | Pedidos en los cinco actos, acierto, error, vencimiento, dos mandos, teclado y guardados separados. |
+| `partner_travel_check.tscn` | Reunión por escaleras tras el conducto, cargas, seguir, esperar y selección de un cautivo. |
+| `pair_synergy_check.tscn` | Luz sobre el armado y ventilador de harina con nube, paredes y límites de ambiente. |
+| `trio_check.tscn` | Rastro, llamada, red y contacto de Tiimo con el ladrón. |
+| `rescue_cover_check.tscn` | Vigilancia, alcance y cancelación al desatar al otro gemelo. |
 | `team_check.tscn` | Invitación, orientación y contacto de las cuatro manos, interrupción, cambio de ruta, recompensa única, impacto y epílogo. |
 | `ambience_check.tscn` | Apoyo de ambos gemelos en la escalera, recuperación del sofá y las llaves, y ayuda automática en los cuatro baúles. |
 | `instinct_check.tscn` | Memoria individual, ruidos, avisos de Tiimo y recuperación de la animación al cambiar de cámara. |

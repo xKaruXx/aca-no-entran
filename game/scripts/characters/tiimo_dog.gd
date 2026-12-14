@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## finalmente calma a los gemelos cercanos, incluso a oscuras.
 
 const GUARD_BARK := "tiimo_guardia"
+const GRIP_SECONDS := 3.
 
 @onready var visual_root: Node3D = $VisualRoot
 @onready var body_mesh: MeshInstance3D = $VisualRoot/Body
@@ -40,6 +41,15 @@ var _call_speed := 4.4
 var _heard_outside := {}
 var _feint_cd := 0.
 var _feint_hop := 0.
+var _marked: ThiefNovato
+var _team_net: TrapBase
+var _scent_left := 0.
+var _scent_cd := 0.
+var _chamuyo_frame := -1
+var _grip_left := 0.
+var _cover_left := 0.
+var _cover_cd := 0.
+var _untying := false
 var _patrol_timer: float = 0.0
 var _tail_phase: float = 0.0
 var _trot_phase: float = 0.0
@@ -53,6 +63,7 @@ var _replan := 0.
 var _listening := 0.
 var _stairs_time := 0.
 var _caller: BaseCharacter
+var _shared_call := false
 var _idle_time := 0.0
 var _paw_rest_height: Dictionary = {}
 var _bark_anim_timer: float = 0.0
@@ -99,6 +110,7 @@ func _ready() -> void:
 		EventBus.restart_act_requested.connect(_on_restart_act_requested)
 		EventBus.phase_changed.connect(_on_phase_changed)
 		EventBus.progression_changed.connect(_on_progression_changed)
+		EventBus.practiced.connect(_on_practiced)
 
 	_apply_progression_bonuses()
 	_refresh_status_label()
@@ -185,10 +197,31 @@ func _physics_process(delta: float) -> void:
 			_has_move_target = false
 			if _pending_bark_on_arrival:
 				_pending_bark_on_arrival = false
-				_emit_bark(_command_bark_radius)
+				# En 2P la tecla compartida puede apuntar al gemelo atado.
+				if _shared_call and is_instance_valid(_caller) and _caller.is_captured:
+					for sibling: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+						if sibling._find_captured_sibling_in_range()==_caller:
+							_caller = sibling
+							break
+				if _can_cover_rescue():
+					# En la silla evita llamar a otros ladrones sobre los gemelos.
+					_cover_left = 5.
+				else:
+					_emit_bark(_command_bark_radius)
 		else:
 			var pace := _call_speed if _pending_bark_on_arrival else _walk_speed
 			desired = _toward(_target_pos,delta,minf(pace, sqrt(38.0 * (dist - 0.60))))
+	elif is_instance_valid(_marked):
+		var target := _marked.global_position
+		var offset := global_position-target
+		offset.y = 0.
+		if offset.is_zero_approx():
+			offset = _marked.visual_root.global_basis.x
+		var goal := _team_net.global_position if _team_net else target + offset.normalized()*.48
+		if global_position.distance_to(goal) > .14:
+			desired = _toward(goal, delta, _call_speed)
+		else:
+			visual_root.rotation.y = rotate_toward(visual_root.rotation.y,atan2(offset.x,offset.z),delta*11.)
 	elif _listening > 0. or _attention>0.:
 		if _attention>0.:
 			var turn := global_position-_look_at
@@ -223,7 +256,7 @@ func _physics_process(delta: float) -> void:
 		_feint_cd = maxf(0.,_feint_cd-delta)
 		_feint_hop = maxf(0.,_feint_hop-delta)
 		var moved := Vector2(step.x,step.z).length()
-		if _feint_cd<=0. and _fiambre_distract_timer<=0. and moved>delta and moved<1.:
+		if not _marked and _feint_cd<=0. and _fiambre_distract_timer<=0. and moved>delta and moved<1.:
 			_try_feint()
 	_update_tiimo_skeleton_anim(delta, Vector2(step.x, step.z).length())
 
@@ -261,6 +294,147 @@ func _near_hideout() -> bool:
 	return false
 
 
+func _forget_scent() -> void:
+	if _grip_left>0. and is_instance_valid(_marked) and _marked._toy_reaction=="tiimo":
+		_marked._state_timer = 0.
+	_cover_left = 0.
+	_untying = false
+	_marked = null
+	_team_net = null
+	_scent_left = 0.
+	_chamuyo_frame = -1
+	_grip_left = 0.
+
+
+func _mark_for_net(thief: ThiefNovato) -> bool:
+	if _scent_cd>0. or GameState.tiimo_bond_level<2 or not GameState.knows_trap("red") or not thief.can_follow_decoy():
+		return false
+	var nearest := _alert_radius
+	for net: TrapBase in get_tree().get_nodes_in_group("floor_traps"):
+		if net.trap_id!="red" or net.placer_id!=InputRouter.CHAR_MAXIMO or net._charges_left<=0 or net.is_queued_for_deletion():
+			continue
+		var distance := global_position.distance_to(net.global_position)
+		if distance < nearest:
+			nearest = distance
+			_team_net = net
+	if not _team_net:
+		return false
+	_marked = thief
+	_scent_left = 4.
+	_scent_cd = 9.
+	_replan = 0.
+	EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_SCENT", global_position+Vector3.UP, Color("#97e2ce"))
+	return true
+
+
+func _on_practiced(action: String) -> void:
+	# El reloj y la radio también hacen ruido a nombre de Constantino.
+	# Sólo su Chamuyo produce la señal de práctica al emitir el señuelo.
+	if action!="lure" or _scent_left<=0. or not is_instance_valid(_marked):
+		return
+	var frame := Engine.get_physics_frames()
+	if _marked.follows_chamuyo(frame):
+		_chamuyo_frame = frame
+		_scent_left = 6.
+
+
+func _tracking(delta: float) -> bool:
+	_scent_cd = maxf(0.,_scent_cd-delta)
+	if _scent_left<=0. and _grip_left<=0.:
+		return false
+	if not is_instance_valid(_marked) or _marked.is_queued_for_deletion():
+		_forget_scent()
+		return false
+	if _grip_left>0.:
+		_grip_left = maxf(0.,_grip_left-delta)
+		if _grip_left>0. and _marked.state==ThiefNovato.State.TRAPPED_BLOCKED:
+			if _marked._toy_reaction=="red" or (_marked._toy_reaction=="tiimo" and _within_reach(_marked)):
+				return true
+	else:
+		_scent_left -= delta
+		if _scent_left>0. and is_instance_valid(_team_net) and not _team_net.is_queued_for_deletion():
+			if _chamuyo_frame>=0 and _marked.follows_chamuyo(_chamuyo_frame):
+				return true
+			if _chamuyo_frame<0 and _marked.can_follow_decoy():
+				return true
+	_forget_scent()
+	return false
+
+
+func _within_reach(thief: ThiefNovato) -> bool:
+	if global_position.distance_to(thief.global_position)>1.05:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.29,thief.global_position+Vector3.UP*.29,1,[get_rid(),thief.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _start_grip() -> void:
+	_team_net = null
+	_scent_left = 0.
+	_chamuyo_frame = -1
+	_cover_left = 0.
+	_untying = false
+	_grip_left = GRIP_SECONDS
+	_replan = 0.
+
+
+func try_grip_at_net(thief: ThiefNovato, net: TrapBase) -> bool:
+	if _marked!=thief or _team_net!=net or _chamuyo_frame<0 or not thief.follows_chamuyo(_chamuyo_frame):
+		return false
+	if not _within_reach(thief):
+		return false
+	# El agarre y la red se superponen. Nunca sumar tres segundos a los ocho.
+	_start_grip()
+	if thief._has_loot:
+		thief.drop_loot()
+	return true
+
+
+func _can_cover_rescue() -> bool:
+	if GameState.phase!=GameState.PHASE_SIEGE or GameState.tutorial_active or GameState.tiimo_bond_level<2:
+		return false
+	if _cover_cd>0. or _fiambre_distract_timer>0. or not is_instance_valid(_caller):
+		return false
+	return not _caller.is_captured and not _caller.is_being_carried and _caller._find_captured_sibling_in_range()!=null
+
+
+func _cover_rescue(delta: float) -> bool:
+	if _cover_left<=0.:
+		return false
+	_cover_left -= delta
+	if _cover_left<=0. or not _can_cover_rescue():
+		_forget_scent()
+		return false
+	if not _caller.is_busy or not is_instance_valid(_caller._rescue_target):
+		if _untying:
+			_forget_scent()
+			return false
+		_attention = .18
+		_look_at = _caller.global_position
+		return true
+	_untying = true
+	# Sólo sale al cruce mientras el gemelo trabaja en las cuerdas.
+	_marked = null
+	var nearest := 3.6
+	for thief: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
+		if thief.is_queued_for_deletion() or not thief.can_stumble_over_tiimo():
+			continue
+		var toward := _caller.global_position-thief.global_position
+		var distance := toward.length()
+		if distance>=nearest or (distance>1.8 and toward.dot(thief.velocity)<=0. and thief._target_twin!=_caller):
+			continue
+		nearest = distance
+		_marked = thief
+	if not _marked:
+		_attention = .18
+		_look_at = _caller.global_position
+	elif _within_reach(_marked) and _marked.stumble_over_tiimo(true):
+		_start_grip()
+		_cover_cd = 9.
+		EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_COVER",global_position+Vector3.UP,Color("#97e2ce"))
+	return true
+
+
 func _watch(delta: float) -> void:
 	_attention = maxf(0.,_attention-delta)
 	_watch_left = maxf(0.,_watch_left-delta)
@@ -274,13 +448,16 @@ func _watch(delta: float) -> void:
 			for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
 				if twin.fear_level>0. and global_position.distance_to(twin.global_position)<radius:
 					twin.relieve_fear(courage)
+	_cover_cd = maxf(0.,_cover_cd-delta)
+	if _tracking(delta) or _cover_rescue(delta):
+		return
 	_scan_in -= delta
 	if _fiambre_distract_timer>0. or _scan_in>0.:
 		return
 	_scan_in = .18
 	if _scout>=1:
 		_listen_outside()
-	if _has_move_target or _bark_cd>0.:
+	if _has_move_target or (_bark_cd>0. and not GameState.knows_trap("red")):
 		return
 	var best: ThiefNovato
 	var range_m := _alert_radius*(1.+bond*.08)
@@ -293,6 +470,9 @@ func _watch(delta: float) -> void:
 			nearest = distance
 			best = thief
 	if not best:
+		return
+	var marked := _mark_for_net(best)
+	if not marked and _bark_cd>0.:
 		return
 	_look_at = best.global_position
 	_attention = .65
@@ -312,7 +492,8 @@ func _watch(delta: float) -> void:
 			_watch_post = best._assigned_entry.get_inside_position() if is_instance_valid(best._assigned_entry) else at
 			_watch_post.y = 0.
 			_watch_left = 9. if bond==2 else 15.
-	_emit_bark(range_m,true)
+	if not marked:
+		_emit_bark(range_m,true)
 
 
 func _listen_outside() -> void:
@@ -341,6 +522,7 @@ func _listen_outside() -> void:
 
 
 func _on_tiimo_lured(world_pos: Vector3, bond_gain: int, _item_type: String) -> void:
+	_forget_scent()
 	_target_pos = Vector3(world_pos.x, 0.0, world_pos.z)
 	_has_move_target = true
 	_pending_bark_on_arrival = false
@@ -360,7 +542,9 @@ func _on_tiimo_command_requested(caller_id: String) -> void:
 	var caller_node: BaseCharacter = _find_twin(caller_id)
 	if caller_node == null or GameState.phase == GameState.PHASE_MENU:
 		return
+	_forget_scent()
 	_caller = caller_node
+	_shared_call = InputRouter.coop_mode==InputRouter.MODE_2P_LOCAL and Input.is_action_just_pressed("tiimo_command")
 	_attention = 0.
 	_watch_left = 0.
 	_listening = .29
@@ -375,6 +559,7 @@ func _on_tiimo_command_requested(caller_id: String) -> void:
 func _on_tiimo_bribed_by_fiambre(world_pos: Vector3, distract_seconds: float) -> void:
 	if GameState.tiimo_bond_level >= 3 or (_guardian>=3 and GameState.tiimo_bond_level>=2):
 		return
+	_forget_scent()
 	var duration := distract_seconds*(.55 if GameState.tiimo_bond_level==2 else 1.)
 	_fiambre_distract_timer = maxf(_fiambre_distract_timer,duration)
 	_attention = 0.
@@ -404,6 +589,9 @@ func _apply_progression_bonuses() -> void:
 
 func _on_phase_changed(phase: String) -> void:
 	if phase!=GameState.PHASE_SIEGE:
+		_forget_scent()
+		_cover_cd = 0.
+		_scent_cd = 0.
 		_attention = 0.
 		_watch_left = 0.
 		_scan_in = 0.
@@ -597,7 +785,8 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	var skip := sin(PI*_feint_hop/.32)
 	var root_q: Quaternion = _pose_dog_bone_chain("Root", Quaternion.IDENTITY, Quaternion(_dog_front_axis,skip*.19)*Quaternion(_dog_left_axis, body_pitch))
 	var sp0_q: Quaternion = _pose_dog_bone_chain("Spine_0", root_q, Quaternion(_dog_left_axis, -body_pitch * 0.3))
-	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion.IDENTITY)
+	var grip := smoothstep(0.,.2,GRIP_SECONDS-_grip_left)*smoothstep(0.,.24,_grip_left)
+	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion(_dog_left_axis,.18*grip))
 	var sp3_q: Quaternion = _pose_dog_bone_chain("Spine_3", sp2_q, Quaternion.IDENTITY)
 	var sp4_q: Quaternion = _pose_dog_bone_chain("Spine_4", sp3_q, Quaternion.IDENTITY)
 
@@ -605,6 +794,8 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	var bark_pulse: float = sin((1.0 - _bark_anim_timer / 0.45) * PI) if _bark_anim_timer > 0.0 else 0.0
 	var head_pitch := -bark_pulse * 0.38 + sin(_trot_phase) * 0.05 * trot_weight + sin(_idle_time * 3.8) * 0.035
 	var glance := sin(_idle_time * 2.3) * 0.17 * (1.0 - trot_weight)
+	head_pitch += .48*grip
+	glance = lerpf(glance, sin(_idle_time*14.)*.07, grip)
 	var h0_q: Quaternion = _pose_dog_bone_chain("Head_0", sp4_q, Quaternion(_dog_up_axis, glance) * Quaternion(_dog_left_axis, head_pitch * 0.45))
 	var attentive := maxf(sin(PI*_listening/.29),sin(PI*_attention/.65))
 	var h1_q: Quaternion = _pose_dog_bone_chain("Head_1", h0_q, Quaternion(_dog_left_axis, head_pitch * 0.55) * Quaternion(_dog_front_axis,.32*attentive))

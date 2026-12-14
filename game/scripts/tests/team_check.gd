@@ -118,5 +118,8 @@ func _ready() -> void:
 	comic._advance()
 	await frames(5)
 	check(not GameState.in_prologue and hud._results_overlay.visible,"volver al puntaje")
+	# Liberar los reproductores de la escena antes de cerrar el mezclador.
+	main.queue_free()
+	await frames(8)
 	print("CHECKS ",checks," ERRORS ",errors)
 	get_tree().quit(int(errors!=0))

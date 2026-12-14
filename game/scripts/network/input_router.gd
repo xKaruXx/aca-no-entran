@@ -8,9 +8,9 @@ const PARTNER_STAY: String = "stay"
 const CHAR_MAXIMO: String = "maximo"
 const CHAR_CONSTANTINO: String = "constantino"
 const PLAYABLE_IDS: Array[String] = [CHAR_MAXIMO, CHAR_CONSTANTINO]
-const TRACKED_JOY_BUTTONS: Array[int] = [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER]
+const TRACKED_JOY_BUTTONS: Array[int] = [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER]
 const P2_KEYS := ["p2_move_up", "p2_move_down", "p2_move_left", "p2_move_right", "p2_sneak",
-	"p2_interact", "p2_tool_use", "p2_cycle_trap", "p2_ability_1", "p2_ability_2", "p2_peek", "p2_jump", "p2_toggle_notebook"]
+	"p2_interact", "p2_tool_use", "p2_cycle_trap", "p2_ability_1", "p2_ability_2", "p2_peek", "p2_jump", "p2_toggle_notebook", "p2_request"]
 signal hints_changed
 # El test sustituye sólo el inventario de dispositivos. Los eventos los procesa Godot.
 var _pad_source: Callable = Input.get_connected_joypads
@@ -381,6 +381,14 @@ func set_active_character(char_id: String) -> void:
 		return
 	if active_character_id == char_id:
 		return
+	if coop_mode==MODE_1P:
+		# El agarre empieza antes de sentarlo. El botón de escape sigue
+		# disponible para el cautivo sin quitar el control al hermano libre.
+		if GameState.captured_twins.get(char_id,false):
+			return
+		for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+			if twin.character_id==char_id and (twin.is_being_carried or twin.is_captured):
+				return
 	active_character_id = char_id
 	EventBus.active_character_changed.emit(active_character_id)
 
@@ -467,6 +475,10 @@ func is_sneaking_input(char_id: String) -> bool:
 	if raw_pressed and not was_raw:
 		_sneak_toggle_states[char_id] = not bool(_sneak_toggle_states.get(char_id, false))
 	return bool(_sneak_toggle_states.get(char_id, false))
+
+
+func is_request_just_pressed(char_id: String) -> bool:
+	return _check_routed_just_pressed(char_id, "twin_request", "p2_request", JOY_BUTTON_DPAD_LEFT, false)
 
 
 func is_jump_just_pressed(char_id: String) -> bool:

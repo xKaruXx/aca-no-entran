@@ -471,7 +471,9 @@ func _furnish(root: Node3D, id: String, w: float, d: float) -> void:
 			_solid(root,Vector3(w-1,.45,.65),Vector3(.86,.9,.68))
 		"garage":
 			_team_chest(root,Vector3(5.45,0,4.95))
-			var car := _group(root,"Familiar",Vector3(1.83,0,3.8))
+			# Mantener libre la columna x=8,5 para que el compañero pueda
+			# rodear el auto sin buscar una celda del otro lado del muro.
+			var car := _group(root,"Familiar",Vector3(2.08,0,3.8))
 			_solid(car,Vector3(0,.58,0),Vector3(2.15,1.16,4.5))
 			preload("res://scripts/world/neighborhood_car.gd").park(car,Vector3.ZERO,0.,false,Color("#b8793d"))
 		"patio","lateral":

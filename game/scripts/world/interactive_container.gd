@@ -21,6 +21,7 @@ const CLOSED := .232
 const TRAVEL := .441
 var stash: Node3D
 var _searcher: BaseCharacter
+var _sample_owner: BaseCharacter
 var _closing: Tween
 var _glow_mesh: MeshInstance3D = null
 
@@ -46,12 +47,26 @@ func bind_drawer(furniture: Node3D, item: Node3D) -> void:
 		_glow_mesh.global_position = lid.to_global(Vector3(0,.045,.119))
 
 
-func can_interact(actor: BaseCharacter) -> bool:
-	if reward_trap_id == BATTERY and actor.battery_level >= 98.:
-		return false
+# El papelito usa una muestra aparte. No repone el botín de un cajón
+# ya revisado, ni consume los lugares de la mochila.
+func can_sample(actor: BaseCharacter) -> bool:
 	if (slider or drawer) and to_local(actor.global_position).z < .08:
 		return false
-	return not is_searched and not actor.is_captured and not actor.is_hidden and (not is_instance_valid(_searcher) or _searcher==actor)
+	return not actor.is_captured and not actor.is_hidden and (not is_instance_valid(_searcher) or _searcher == actor)
+
+
+func begin_sample(actor: BaseCharacter) -> void:
+	_sample_owner = actor
+	_searcher = actor
+	update_use(actor, 0.)
+
+
+func can_interact(actor: BaseCharacter) -> bool:
+	if _sample_owner == actor:
+		return can_sample(actor)
+	if reward_trap_id == BATTERY and actor.battery_level >= 98.:
+		return false
+	return not is_searched and can_sample(actor)
 
 
 func get_prompt_text(_actor: BaseCharacter) -> String:
@@ -104,6 +119,7 @@ func _slide(f: float) -> void:
 
 func reset_interactable() -> void:
 	is_searched = false
+	_sample_owner = null
 	_searcher = null
 	if lid:
 		if _closing: _closing.kill()
@@ -153,9 +169,12 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 
 
 func cancel_use(actor: BaseCharacter) -> void:
-	if not lid or _searcher != actor:
+	if _searcher != actor:
 		return
+	_sample_owner = null
 	_searcher = null
+	if not lid:
+		return
 	stash.visible = false
 	if _glow_mesh: _glow_mesh.visible = not is_searched
 	_closing = create_tween()

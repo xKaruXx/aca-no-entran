@@ -42,6 +42,7 @@ var _is_ready: bool = false
 
 func _ready() -> void:
 	add_to_group("wave_director")
+	add_child(preload("res://scripts/core/twin_request.gd").new())
 	if not ConfigLoader.is_valid or not GameState.is_ready:
 		push_error("[WaveDirector] FAIL FAST: Autoloads de configuracion/estado no validos.")
 		return
@@ -202,7 +203,7 @@ func _schedule_next() -> void:
 	var from: Node3D = house.gateways[_approaches[_spawned_count-1]]
 	var to: Node3D = house.gateways[_approaches[_spawned_count]]
 	var floors := absi(house.floor_number(from.global_position)-house.floor_number(to.global_position))
-	var travel := minf(5.,floors*2.5) if solo else minf(3.,floors*1.5)
+	var travel := minf(5.,floors*2.5) if solo else minf(4.,floors*2.)
 	_approach_warning += travel
 	_spawn_timer = gap*(1. if solo else .86)+travel
 	# Mantener una ventana para que el último ladrón pueda llegar al botín.
@@ -423,6 +424,10 @@ func _refresh_difficulty_numbers() -> void:
 	_wave_roster = GameState.wave_roster()
 	_thieves_to_spawn = maxi(2, _wave_roster.size())
 	_prep_duration = GameState.preparation_seconds(GameState.act)
+	var wave := ConfigLoader.get_act1_wave_config()
+	_rescue_seconds = float(wave.get("rescue_seconds",28.))
+	if InputRouter.coop_mode == InputRouter.MODE_1P:
+		_rescue_seconds += float(wave.get("solo_rescue_extra",0.))
 
 
 func _on_thief_routed(_thief_name: String) -> void:
@@ -501,7 +506,6 @@ func _load_wave_config() -> void:
 	var cfg: Dictionary = ConfigLoader.get_act1_wave_config()
 	_refresh_difficulty_numbers()
 	_spawn_interval = float(cfg.get("spawn_interval_seconds", 3.5))
-	_rescue_seconds = float(cfg.get("rescue_seconds", 28.0))
 	_street_spawn_z = float(cfg.get("street_spawn_z", -12.2))
 
 	var min_arr: Array = cfg.get("room_bounds_min", [-7.2, -5.2])

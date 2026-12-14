@@ -58,6 +58,8 @@ func _process(_delta: float) -> void:
 			var key := value
 			if key == tr("DPAD_UP"):
 				key = "Up"
+			elif key == tr("DPAD_LEFT"):
+				key = "Left"
 			elif key == tr("DPAD_RIGHT"):
 				key = "Right"
 			elif key == "X" and mode in ["key","jump"]:
@@ -104,7 +106,7 @@ func _draw() -> void:
 
 
 static func glyph_width(key: String, h: float) -> float:
-	if key in FACE or key in ["Up","Right","LS","KeyX"]:
+	if key in FACE or key in ["Up","Left","Right","LS","KeyX"]:
 		return h
 	if key in ["View","Start","LT","RT","LB","RB"]:
 		return ceilf(h*1.42)
@@ -132,9 +134,9 @@ static func paint(canvas: Control, c: Vector2, key: String, h: float) -> void:
 		canvas.draw_circle(face,r*.82,color,true,-1,true)
 		canvas.draw_arc(face,r*.69,3.75,5.1,12,Color(1,1,1,.68),h*.052,true)
 		px = roundi(h*.66)
-	elif key in ["Up","Right"]:
+	elif key in ["Up","Left","Right"]:
 		for direction in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
-			var active: bool = direction == (Vector2.UP if key == "Up" else Vector2.RIGHT)
+			var active: bool = direction == (Vector2.UP if key == "Up" else Vector2.LEFT if key == "Left" else Vector2.RIGHT)
 			var edge: Vector2 = c+direction*r*.61
 			var arm: Vector2 = Vector2(.39,.40)
 			tile(canvas,Rect2(edge-arm*r,arm*h),INK,2)

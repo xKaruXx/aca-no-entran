@@ -1,4 +1,7 @@
 keys,es,en,pt_BR,ko,zh_CN,ja
+ONOM_TIIMO_COVER,¡Te cubro!,I've got you!,Te dou cobertura!,내가 막을게!,我来掩护！,ぼくが守る！
+ONOM_TIIMO_SCENT,¡Rastro! ¡Usá Chamuyo!,Scent! Lure now!,Rastro! Atraia agora!,냄새다! 지금 유인해!,闻到了！快引诱！,においだ！今おびき寄せて！
+ONOM_FULL_TEAM,¡Equipo completo!,Full team!,Equipe completa!,전원 집합!,全员出击！,全員集合！
 ENTRY_LIVING,Puerta principal,Front door,Porta da frente,현관문,前门,玄関
 ENTRY_COMEDOR,Ventanal,Bay window,Janelão,큰 창문,落地窗,大窓
 ENTRY_LAVADERO,Puerta de servicio,Service door,Porta de serviço,뒷문,后门,勝手口
@@ -465,6 +468,21 @@ PRO_LINE_08,¡Mirá! Esa camioneta frenó en casa. Tiene las luces apagadas.,Tha
 PRO_LINE_09,Se fueron los grandes. Está vacía. ¿Entramos?,The grown-ups left. Nobody home. Shall we go in?,Os adultos saíram. Tá vazia. Vamos entrar?,어른들은 나갔어. 빈집이야. 들어갈까?,大人走了。没人了。咱们进去？,大人は出かけた。留守だな。入るか？
 PRO_LINE_10,"Vos distraelos. Yo preparo el plano. ¿Listo, Tiimo?","Keep them busy. I’ll draw the plan. Ready, Tiimo?","Distrai eles. Eu faço o mapa. Pronto, Tiimo?","네가 시선을 끌어. 난 지도를 그릴게. 준비됐어, 티모?",你去引开他们。我来画地图。小蒂莫，准备好了吗？,気を引いてて。僕が地図を描く。ティモ、いい？
 PRO_LINE_11,¡Acá no entran!,Not in our house!,Aqui não entram!,여긴 못 들어와!,休想进来！,ここには入れない！
+DPAD_LEFT,Cruceta izquierda,D-pad left,Direcional esquerdo,십자키 왼쪽,方向键左,十字キー左
+TWINS_ACTION,Pedido de Maxi,Maxi request,Pedido do Maxi,마시모의 부탁,马西莫的请求,マキシのお願い
+TWINS_SHARE,Mostrar dibujo,Share drawing,Mostrar desenho,그림 보여 주기,展示图画,絵を見せる
+TWINS_JOIN,Acercate a tu hermano,Meet your brother,Chegue perto do seu irmão,형제에게 다가가기,靠近兄弟,兄弟の近くへ
+TWINS_SKETCH,Dibujando…,Drawing…,Desenhando…,그리는 중…,正在画图…,描いている…
+TWINS_STAY,¡Quietos los dos!,Both hold still!,Fiquem parados!,둘 다 멈춰!,都别动！,二人とも止まって！
+TWINS_SEARCH,Buscá lo que dibujó,Find what he drew,Procure o que ele desenhou,그림 속 물건 찾기,找他画的东西,絵の品を探そう
+TWINS_TAKE,Llevar muestra,Take sample,Pegar amostra,견본 챙기기,拿走样品,見本を取る
+TWINS_RETURN,Volvé con Máximo,Back to Máximo,Volte ao Máximo,마시모에게 돌아가기,回到马西莫身边,マキシモの所へ
+TWINS_GIVE,Entregar,Hand over,Entregar,건네기,交给他,渡す
+TWINS_SWITCH,Pasá a Constantino,Switch to Constantino,Troque para Constantino,콘스탄티노로 전환,切换至康斯坦蒂诺,コンスタンティノに交代
+TWINS_LATE,¡Se nos pasó la hora!,Out of time!,O tempo acabou!,시간 초과!,时间到了！,時間切れ！
+TWINS_MISS,¡Nada que ver! / ¡Dibujá mejor!,Wrong one! / Draw better!,Não é isso! / Desenha melhor!,이게 아니야! / 잘 좀 그려!,不是这个！ / 你倒是画好点！,違うよ！ / ちゃんと描けよ！
+TWINS_WIN,¡A la primera! +%d EXP,First try! +%d XP,De primeira! +%d EXP,한 번에 성공! +%d EXP,一次成功！+%d EXP,一発成功！ +%d EXP
+TWINS_PARTS,¡Dos piezas para Maxi!,Two parts for Maxi!,Duas peças pro Maxi!,마시모의 부품 2개!,马西莫获得两个零件！,マキシに部品を2つ！
 DPAD_UP,Cruceta arriba,D-pad up,Direcional acima,십자키 위,方向键上,十字キー上
 DPAD_RIGHT,Cruceta derecha,D-pad right,Direcional direito,십자키 오른쪽,方向键右,十字キー右
 ARRIVAL_IN,Ladrones en,Thieves arrive in,Ladrões em,도둑 도착까지,小偷抵达倒计时,泥棒の到着まで
@@ -521,3 +539,5 @@ LOOT_CAMPING,Equipo de camping,Camping gear,Kit de camping,캠핑 장비,露营�
 LOOT_AUTORC,Auto a control remoto,RC car,Carro de controle remoto,무선 조종 자동차,遥控车,ラジコンカー
 LOOT_ALBUM,Álbum de fotos,Photo album,Álbum de fotos,사진첩,相册,写真アルバム
 RESULTS_TITLE_THEFT,¡Se llevaron el botín!,They got away with the loot!,Levaram o saque!,도둑이 훔친 물건을 들고 달아났어요!,小偷带着赃物逃走了！,盗んだ物を持って逃げられた！
+ONOM_LIGHT_BUILD,¡Con luz!,Light assist!,Com luz!,빛의 도움!,照明加速！,照らして応援！
+ONOM_FAN_GAS,¡Corriente letal!,Stink storm!,Corrente letal!,악취 돌풍!,臭气旋风！,強烈なにおい風！

@@ -26,6 +26,7 @@ var _chair: MeshInstance3D
 var _noticed := {}
 var recycled := false
 var _chain_cooldown := .0
+var _fan_available := false
 
 
 func _ready() -> void:
@@ -49,6 +50,7 @@ func setup(p_trap_id: String) -> void:
 		return
 
 	_charges_left = int(_trap_cfg.get("charges", 1))
+	_fan_available = trap_id == "harina" and placer_id == InputRouter.CHAR_MAXIMO
 	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
 	if placer_id == "maximo" and prog != null and prog.has_method("has_skill") and bool(prog.call("has_skill", "maximo", "a", 1)):
 		_charges_left += 1
@@ -75,6 +77,20 @@ func setup(p_trap_id: String) -> void:
 			_scatter.toy.get_child(1).hide()
 	_apply_visual_variant()
 	_is_setup = true
+
+
+# Las pilas admiten un impulso extra por montaje, aunque la trampa
+# tenga varias cargas de harina. El paquete queda armado en el piso.
+func fan_gas(source: Vector3) -> bool:
+	if not _fan_available or _charges_left <= 0 or is_queued_for_deletion():
+		return false
+	_fan_available = false
+	var facing := source-global_position
+	if facing.length_squared() > .01:
+		_scatter.toy.rotation.y = atan2(facing.x,facing.z)
+	_scatter.toy.activate(false)
+	EventBus.onomatopoeia_requested.emit("ONOM_FAN_GAS",global_position+Vector3.UP*1.2,Color("#a8fca5"))
+	return true
 
 
 func _notice_reset() -> void:
@@ -238,6 +254,12 @@ func _trigger_on_thief(thief: ThiefNovato, linked := false) -> void:
 			if get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 				victims.append(other)
 	var ambush := false
+	var trio := false
+	if trap_id=="red" and placer_id==InputRouter.CHAR_MAXIMO and not linked:
+		var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
+		if dog and dog.try_grip_at_net(thief,self):
+			trio = true
+			bonus_mult *= 2.
 	for victim in victims:
 		_cooldown_by_thief_id[victim.get_instance_id()] = _retrigger_cooldown
 		if victim.consume_ambush(placer_id):
@@ -245,7 +267,10 @@ func _trigger_on_thief(thief: ThiefNovato, linked := false) -> void:
 		victim.apply_trap_hit(trap_id, _trap_cfg, global_position, bonus_mult)
 		_noticed.erase(victim.get_instance_id())
 	# Un solo premio por activación, aunque la nube de harina alcance a varios.
-	if ambush:
+	if trio:
+		GameState.add_exp("combo_trio")
+		EventBus.onomatopoeia_requested.emit("ONOM_FULL_TEAM",global_position+Vector3.UP*2.1,Color("#ffd778"))
+	elif ambush:
 		GameState.reward_twin("maximo", "twin_ambush")
 		GameState.reward_twin("constantino", "twin_ambush")
 		EventBus.onomatopoeia_requested.emit("ONOM_TWIN_AMBUSH",global_position+Vector3.UP*2.1,Color("#ffd778"))

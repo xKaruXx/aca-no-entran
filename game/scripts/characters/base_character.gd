@@ -89,6 +89,7 @@ var _abilities_cfg: Dictionary = {}
 var _survival_cfg: Dictionary = {}
 var _lighting_cfg: Dictionary = {}
 var _ability1_cd: float = 0.0
+var _can_finish_lure := false
 var _ability2_cd: float = 0.0
 var _channel_timer: float = 0.0
 var _channel_type: String = ""
@@ -170,6 +171,7 @@ const LOAD_SPEED := .54
 var _laying: Node3D
 const TrapContacts := preload("res://scripts/characters/trap_contacts.gd")
 var _assembly: TrapContacts
+var _lit_work := 0.
 var _rescue_target: BaseCharacter
 const CaptureSeat := preload("res://scripts/characters/capture_seat.gd")
 const ObjectContacts := preload("res://scripts/characters/object_contacts.gd")
@@ -187,6 +189,7 @@ var _backpack_spine_pivot: Node3D = null
 var _backpack_prop: Node3D = null
 var _notebook_prop: Node3D = null
 var _grab_immunity_timer: float = 0.0
+var _recent_escape := 0.
 var _carrier_thief: Node3D = null
 var _room_bounds_min: Vector2 = Vector2(-7.2, -5.2)
 var _room_bounds_max: Vector2 = Vector2(7.2, 5.2)
@@ -289,6 +292,7 @@ func _physics_process(delta: float) -> void:
 		_ability1_cd = maxf(0.0, _ability1_cd - delta)
 	if _ability2_cd > 0.0:
 		_ability2_cd = maxf(0.0, _ability2_cd - delta)
+	_recent_escape = maxf(0.,_recent_escape-delta)
 	if _grab_immunity_timer > 0.0:
 		_grab_immunity_timer = maxf(0.0, _grab_immunity_timer - delta)
 
@@ -408,6 +412,10 @@ func _physics_process(delta: float) -> void:
 		EventBus.practiced.emit("light")
 
 	var qte_reserved: bool = InputRouter.is_qte_input_reserved(character_id)
+	if not qte_reserved and InputRouter.is_request_just_pressed(character_id):
+		var request := get_tree().get_first_node_in_group("twin_request")
+		if request and request.handle(self):
+			return
 	if not qte_reserved and GameState.phase in [GameState.PHASE_PREP,GameState.PHASE_SIEGE] and InputRouter.is_jump_just_pressed(character_id):
 		jump.request(self)
 		if jump.windup>0.:
@@ -652,7 +660,11 @@ func set_being_carried(carrier: Node3D) -> void:
 
 
 func escape_from_grab(push_pos: Vector3, immunity_seconds: float) -> void:
-	_release_carry_state(push_pos, immunity_seconds)
+	# Dos escapes consecutivos dan espacio para salir de una esquina.
+	# La protección no se acumula ni altera el siguiente intento de rescate.
+	var extra := 1.25 if _recent_escape > 0. else 0.
+	_recent_escape = 7.
+	_release_carry_state(push_pos, immunity_seconds+extra)
 	_play_action_anim("escape", 0.55)
 
 
@@ -762,6 +774,7 @@ func rescue(rescuer_id: String) -> void:
 
 
 func reset_for_act(spawn_pos: Vector3) -> void:
+	_recent_escape = 0.
 	jump.reset(self)
 	_clear_seat()
 	_action_anim_timer = 0.
@@ -784,6 +797,7 @@ func reset_for_act(spawn_pos: Vector3) -> void:
 	_set_sneaking_state(false)
 	rescue_time_remaining = 0.0
 	_ability1_cd = 0.0
+	_can_finish_lure = false
 	_ability2_cd = 0.0
 	fart_charges = int(_abilities_cfg.get("constantino_fart_starting_charges", 3))
 	spare_parts = 0
@@ -810,8 +824,26 @@ func _process_partner_ai(delta: float) -> void:
 	var leader: BaseCharacter = _find_active_sibling()
 	var enemy_near: bool = _is_enemy_nearby(_partner_danger_radius)
 	var stay_mode: bool = InputRouter.partner_mode == InputRouter.PARTNER_STAY
+	var follow := not stay_mode and leader != null and not leader.is_captured and not leader.is_being_carried
+	var director := get_tree().get_first_node_in_group("wave_director") if follow and GameState.act > 1 else null
+	var house: Node3D = director.house if director else null
+	var stair: InteractableBase
+	var down := false
+	if house and house.floor_number(global_position) != house.floor_number(leader.global_position):
+		# Esperar a que el líder termine el cruce. Si usó el conducto o el
+		# compañero estaba ocupado, reunirse por los descansos habilitados.
+		if leader.is_busy and leader._busy_item and leader._busy_item.is_in_group("stairs"):
+			velocity = Vector3.ZERO
+			return
+		var here: int = house.floor_number(global_position)
+		var there: int = house.floor_number(leader.global_position)
+		stair = house.stairways.get(here)
+		if not stair or stair.chute or not stair.exits.has(here+signi(there-here)):
+			velocity = Vector3.ZERO
+			return
+		down = there < here
 
-	if not stay_mode and leader != null and leader.is_hidden and not leader.is_captured and not is_hidden and not is_carrying_chair:
+	if follow and not stair and leader.is_hidden and not is_carrying_chair:
 		var spot: InteractiveHideSpot = leader.get_active_hide_spot() as InteractiveHideSpot
 		if spot != null:
 			var to_spot: Vector3 = Vector3(spot.global_position.x - global_position.x, 0.0, spot.global_position.z - global_position.z)
@@ -821,9 +853,8 @@ func _process_partner_ai(delta: float) -> void:
 			_set_sneaking_state(true)
 			_update_crouch_visual_and_capsule(delta)
 			var spot_dir: Vector3 = to_spot.normalized()
-			if GameState.act > 1:
-				var director := get_tree().get_first_node_in_group("wave_director")
-				var path: PackedVector3Array = director.house.path(global_position,spot.global_position)
+			if house:
+				var path: PackedVector3Array = house.path(global_position,spot.global_position)
 				if path.is_empty():
 					velocity = Vector3.ZERO
 					return
@@ -840,7 +871,7 @@ func _process_partner_ai(delta: float) -> void:
 			move_and_slide()
 			return
 
-	if stay_mode or leader == null or leader.is_hidden or leader.is_captured or leader.is_being_carried:
+	if not follow or (leader.is_hidden and not stair):
 		_set_sneaking_state(true if (stay_mode or enemy_near) else false)
 		_update_crouch_visual_and_capsule(delta)
 		velocity.x = move_toward(velocity.x, 0.0, _friction * delta)
@@ -850,25 +881,28 @@ func _process_partner_ai(delta: float) -> void:
 
 	var rendezvous := leader.global_position
 	var assisting := false
-	for box in get_tree().get_nodes_in_group("team_chests"):
-		if box.caller==leader and box.wait_time>0.:
-			rendezvous = box.helper_target()
-			assisting = true
-			break
+	if stair:
+		rendezvous = stair.global_position + Vector3.FORWARD*.55
+		if global_position.distance_to(rendezvous) < .64:
+			velocity = Vector3.ZERO
+			_follow_stair(stair, down)
+			return
+	else:
+		for box in get_tree().get_nodes_in_group("team_chests"):
+			if box.caller==leader and box.wait_time>0.:
+				rendezvous = box.helper_target()
+				assisting = true
+				break
 	var to_leader := (rendezvous-global_position)*Vector3(1,0,1)
-	if GameState.act > 1 and absf(to_leader.x)>32:
-		velocity = Vector3.ZERO
-		return
 	var dist: float = to_leader.length()
 	var wants_sneak: bool = leader.is_sneaking or enemy_near
 	_set_sneaking_state(wants_sneak)
 	_update_crouch_visual_and_capsule(delta)
 
-	if dist > (.12 if assisting else _partner_follow_distance):
+	if dist > (.12 if assisting or stair else _partner_follow_distance):
 		var move_dir: Vector3 = to_leader.normalized()
-		if GameState.act > 1 and dist > 2:
-			var director := get_tree().get_first_node_in_group("wave_director")
-			var route: PackedVector3Array = director.house.path(global_position, rendezvous)
+		if house and dist > 2:
+			var route: PackedVector3Array = house.path(global_position, rendezvous)
 			for waypoint in route:
 				if global_position.distance_to(waypoint) > .42:
 					move_dir = global_position.direction_to(waypoint)
@@ -886,7 +920,26 @@ func _process_partner_ai(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, _friction * delta)
 		velocity.z = move_toward(velocity.z, 0.0, _friction * delta)
 
+	# En solitario el acompañante apunta al montaje si ya llevaba luz.
+	# Quedarse quieto por orden del jugador conserva la orientación elegida.
+	if not stair and leader._assembly and is_flashlight_on and character_id == InputRouter.CHAR_MAXIMO and dist <= 3.5:
+		var aim := leader._laying.global_position - global_position
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y,atan2(-aim.x,-aim.z),minf(1.,delta*_turn_speed))
 	move_and_slide()
+
+
+func _follow_stair(stair: InteractableBase, down: bool) -> void:
+	# La interacción genérica podría elegir una silla o suciedad junto al descanso.
+	if is_carrying_chair:
+		_drop_chair()
+	if not stair.can_interact(self):
+		return
+	if begin_timed_action(stair.get_use_seconds(self), _busy_clip_for(stair), stair.get_busy_label(), func() -> void:
+		if is_instance_valid(stair) and stair.can_interact(self):
+			stair.interact(self)):
+		_busy_item = stair
+		stair.start_trip(self, down)
+		stair.update_use(self, 0.)
 
 
 func _find_active_sibling() -> BaseCharacter:
@@ -1004,7 +1057,9 @@ func _handle_interact_action(secondary := false) -> void:
 			elif get_pocket_count(trap_id) > 0 and director.place_pocket_trap(trap_id,place_pos,character_id):
 				consume_pocket_item(trap_id)
 				if character_id == InputRouter.CHAR_CONSTANTINO:
-					GameState.reward_twin(character_id, "trap_assembled")):
+					GameState.reward_twin(character_id, "trap_assembled")
+					if _lit_work >= _busy_total*.5:
+						GameState.reward_twin(InputRouter.CHAR_MAXIMO,"trap_assembled")):
 			_laying = preload("res://scripts/traps/scatter.gd").new()
 			add_child(_laying)
 			_laying.top_level = true
@@ -1076,6 +1131,7 @@ func _release_busy_target() -> void:
 		_laying.queue_free()
 		_laying = null
 		_assembly = null
+		_lit_work = 0.
 	if is_instance_valid(_busy_item):
 		_busy_item.cancel_use(self)
 	_busy_item = null
@@ -1088,7 +1144,18 @@ func get_busy_progress() -> float:
 
 func _process_timed_action(delta: float) -> void:
 	_set_trap_preview_visible(false)
-	_busy_timer -= delta
+	var work := delta
+	if _assembly and character_id == InputRouter.CHAR_CONSTANTINO:
+		# A plena luz tarda un 20 % menos. Sólo cuenta el tiempo durante el
+		# cual el haz alcanza las manos, sin acelerar el resto de la simulación.
+		if GameState.power_on:
+			work *= 1.25
+		elif _has_assembly_light():
+			work *= 1.25
+			if _lit_work == 0.:
+				EventBus.onomatopoeia_requested.emit("ONOM_LIGHT_BUILD",_laying.global_position+Vector3.UP*.86,Color("#ffe193"))
+			_lit_work += work
+	_busy_timer -= work
 	var progress := get_busy_progress()
 	var focus: Node3D = _rescue_target if _rescue_target != null else _busy_item
 	if _assembly:
@@ -1874,6 +1941,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			"take_reach": smoothstep(.12,.42,progress)*(1.-smoothstep(.77,.98,progress)) if tuning else (smoothstep(.273,.522,progress)*(1.-smoothstep(.852,1.,progress)) if searching else snack_weight),
 			"hyperfocus_blend": _hyperfocus_blend,
 			"sketch_osc": sin(Time.get_ticks_msec() * 0.016),
+			"show_page": 1.-smoothstep(.22,.68,_channel_timer) if _channel_type == "materials" else 0.,
 			"head_yaw_add": sin(Time.get_ticks_msec() * 0.025) * 0.22 if is_paralyzed else (hide_motion.glance if hide_motion else 0.0),
 			# Con mucho miedo (poco coraje) agita los brazos al correr.
 			"panic_arms_blend": clampf((fear_level - 70.0) / 25.0, 0.0, 1.0) if (not is_carrying_chair and not is_hyperfocused and not is_captured and Vector2(velocity.x, velocity.z).length() > 1.0) else 0.0,
@@ -2091,7 +2159,7 @@ func _refresh_control_indicator() -> void:
 
 
 func _trigger_ability_1() -> void:
-	if is_captured or is_hidden or _ability1_cd > 0.0 or is_hyperfocused:
+	if is_captured or is_hidden or (_ability1_cd > 0.0 and not _can_finish_lure) or is_hyperfocused:
 		return
 
 	if character_id == InputRouter.CHAR_MAXIMO:
@@ -2115,6 +2183,7 @@ func _trigger_ability_1() -> void:
 			var enrage_mult: float = float(_abilities_cfg.get("constantino_taunt_enrage_speed_mult", 1.2))
 			var enrage_sec: float = float(_abilities_cfg.get("constantino_taunt_enrage_seconds", 4.0))
 			if taunt_thief.apply_taunt_hit(dmg, enrage_mult, enrage_sec, self):
+				_can_finish_lure = false
 				_ability1_cd = float(_abilities_cfg.get("constantino_chamuyo_cooldown", 6.0)) * _cooldown_mult
 				_set_sneaking_state(false)
 				_play_action_anim("taunt", 0.65)
@@ -2125,6 +2194,11 @@ func _trigger_ability_1() -> void:
 					EventBus.ability_state_changed.emit(character_id)
 				return
 
+		# El tropiezo dura menos que la recarga. Se puede rematar la
+		# emboscada una vez, pero no volver a emitir el señuelo.
+		if _ability1_cd > 0.:
+			return
+		_can_finish_lure = true
 		_ability1_cd = float(_abilities_cfg.get("constantino_chamuyo_cooldown", 6.0)) * _cooldown_mult
 		_play_action_anim("taunt", 0.65)
 		if EventBus != null:
@@ -2307,6 +2381,11 @@ func _process_hyperfocus(delta: float) -> void:
 	var target: ThiefNovato = _channel_target
 	_cancel_hyperfocus()
 
+	if done_type == "materials":
+		var request := get_tree().get_first_node_in_group("twin_request")
+		if request:
+			request.finish_drawing()
+		return
 	var reveal_sec: float = float(_abilities_cfg.get("maximo_route_reveal_seconds", 9.0))
 	if _branch_b>=1:
 		reveal_sec *= 1.5
@@ -2353,7 +2432,7 @@ func _find_nearest_sketchable_thief(max_range: float) -> ThiefNovato:
 
 
 func can_recover_with_taunt() -> bool:
-	if character_id!=InputRouter.CHAR_CONSTANTINO or is_hidden or is_captured or is_being_carried or is_paralyzed or is_busy or _ability1_cd>0.:
+	if character_id!=InputRouter.CHAR_CONSTANTINO or is_hidden or is_captured or is_being_carried or is_paralyzed or is_busy or (_ability1_cd>0. and not _can_finish_lure):
 		return false
 	var thief := _find_nearest_tauntable_thief(float(_abilities_cfg.get("constantino_taunt_range",6.8)))
 	return thief!=null and thief._has_loot
@@ -2369,7 +2448,11 @@ func _find_nearest_tauntable_thief(max_range: float) -> ThiefNovato:
 		if not thief.can_be_taunted():
 			continue
 		var dist: float = Vector2(thief.global_position.x - global_position.x, thief.global_position.z - global_position.z).length()
-		if dist <= max_range and dist < best_dist:
+		if dist > max_range or dist >= best_dist:
+			continue
+		var eye := Vector3.UP*1.1
+		var ray := PhysicsRayQueryParameters3D.create(global_position+eye,thief.global_position+eye,1,[get_rid(),thief.get_rid()])
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			best_dist = dist
 			best = thief
 	return best
@@ -2609,17 +2692,26 @@ func _in_direct_beam() -> bool:
 	for source in get_tree().get_nodes_in_group("twins") + get_tree().get_nodes_in_group("enemies"):
 		if source == self or not (source is BaseCharacter or source is ThiefNovato):
 			continue
-		var spot: SpotLight3D = source.flashlight_spot
-		if not spot.is_visible_in_tree() or spot.light_energy < 0.15:
-			continue
-		var target := global_position + Vector3.UP * 0.7
-		var offset := target - spot.global_position
-		if offset.length() > spot.spot_range * 0.65 or -spot.global_basis.z.dot(offset.normalized()) < cos(deg_to_rad(spot.spot_angle * 0.68)):
-			continue
-		var ray := PhysicsRayQueryParameters3D.create(spot.global_position, target, 1, [get_rid(), source.get_rid()])
-		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		if _beam_reaches(source.flashlight_spot,source.get_rid(),global_position+Vector3.UP*.7):
 			return true
 	return false
+
+
+func _has_assembly_light() -> bool:
+	var helper := _find_other_twin()
+	if not helper or not helper.is_flashlight_on or helper.battery_level <= 0. or not _laying:
+		return false
+	return _beam_reaches(helper.flashlight_spot,helper.get_rid(),_laying.global_position+Vector3.UP*.24)
+
+
+func _beam_reaches(spot: SpotLight3D, source: RID, target: Vector3) -> bool:
+	if not spot.is_visible_in_tree() or spot.light_energy < .15:
+		return false
+	var offset := target - spot.global_position
+	if offset.length() > spot.spot_range*.65 or -spot.global_basis.z.dot(offset.normalized()) < cos(deg_to_rad(spot.spot_angle*.68)):
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(spot.global_position,target,1,[get_rid(),source])
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _find_other_twin() -> BaseCharacter:
