@@ -15,6 +15,12 @@ var _cooldown := 0.0
 var _projection := Transform2D.IDENTITY
 var _unit := 1.
 var _font: Font
+var warning_index := -1
+var warning_left := 0.
+var warning_incoming := false
+var _warning_floor := 0
+var _warning_total := 0.
+const ALERT := Color("#ff916d")
 
 
 func _ready() -> void:
@@ -22,9 +28,61 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_font = get_parent()._font
+	EventBus.entry_warning.connect(_warn)
+	EventBus.phase_changed.connect(_forget_warning)
+
+
+func _forget_warning(_phase: String) -> void:
+	warning_index = -1
+	warning_left = 0.
+	warning_incoming = false
+	_cooldown = 0.
+
+
+func _warn(index: int, seconds: float) -> void:
+	if GameState.phase!=GameState.PHASE_SIEGE or GameState.act<=1:
+		return
+	var director = get_tree().get_first_node_in_group("wave_director")
+	if not director or not is_instance_valid(director.house):
+		return
+	var house = director.house
+	var entry: Node3D = house.gateways.get(index)
+	if not is_instance_valid(entry) or index<0 or index>=GameState.plan.entries.size():
+		return
+	warning_index = index
+	_warning_floor = house.floor_number(entry.global_position)
+	warning_incoming = seconds>0.
+	_warning_total = seconds if warning_incoming else 3.1
+	warning_left = _warning_total
+	_cooldown = 0.
+
+
+func warning_target(house, floor_num: int) -> Node3D:
+	if warning_index<0 or not is_instance_valid(house):
+		return null
+	var entry: Node3D = house.gateways.get(warning_index)
+	if not is_instance_valid(entry):
+		return null
+	if floor_num==_warning_floor:
+		return entry
+	return house.stairways.get(floor_num)
+
+
+func warning_caption() -> String:
+	if warning_index<0:
+		return ""
+	var entry := tr("ENTRY_"+str(GameState.plan.entries[warning_index].room).to_upper())
+	var where := tr(FLOORS[_warning_floor+1])+"  ·  "+entry
+	if warning_incoming:
+		return where+"  ·  %d s"%maxi(1,ceili(warning_left))
+	return tr("HOUSE_SOUND")%where
 
 
 func _process(delta: float) -> void:
+	if warning_index>=0 and not GameState.is_notebook_open:
+		warning_left = maxf(0.,warning_left-delta)
+		if warning_left<=0.:
+			_forget_warning(GameState.phase)
 	_cooldown -= delta
 	if _cooldown > 0:
 		return
@@ -127,6 +185,11 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void
 		steps = Transform2D(0,Vector2(k,k),0,at)*steps
 		draw_polyline(steps,INK,4,true)
 		draw_polyline(steps,Color.WHITE,1.6,true)
+	var target := warning_target(house,f)
+	if target:
+		var pos := target.global_position
+		var focus := _projection*Vector2(pos.x-house.STRIDE*f,pos.z)
+		_draw_warning(focus,_warning_floor-f,large)
 	# Dibujar al jugador de esta cámara al final si comparten una puerta.
 	for i in [1-player,player]:
 		var twin: BaseCharacter = twins[i]
@@ -163,6 +226,27 @@ func _wall(a: Vector2,b: Vector2,room: String,house) -> void:
 		_stroke(_projection*start,_projection*(p-gap))
 		start = p+gap
 	_stroke(_projection*start,_projection*b)
+
+
+# La señal marca un ruido fijo y nunca sigue al ladrón dentro de la casa.
+func _draw_warning(point: Vector2, levels: int, large: bool) -> void:
+	var tint := GOLD if warning_incoming else ALERT
+	var radius := 14. if large else 9.
+	var remaining := warning_left/_warning_total
+	var pulse := fposmod(_warning_total-warning_left,1.)
+	var ring := radius+(12. if large else 8.)*pulse
+	draw_arc(point,ring,0,TAU,32,Color(tint,1.-pulse),2.,true)
+	draw_arc(point,radius,0,TAU,32,INK,4.,true)
+	draw_arc(point,radius,-PI*.5,TAU*remaining-PI*.5,32,tint,2.5,true)
+	if levels==0:
+		return
+	# Las flechas señalan hacia arriba o abajo desde el piso de cada gemelo.
+	var direction := 1. if levels>0 else -1.
+	var tip := point-Vector2(0,direction*(radius+8.))
+	var side := Vector2(5.,direction*5.)
+	var mark := PackedVector2Array([tip+Vector2(-side.x,side.y),tip,tip+side])
+	draw_polyline(mark,INK,5.,true)
+	draw_polyline(mark,tint,2.5,true)
 
 
 func _stroke(a: Vector2,b: Vector2) -> void:

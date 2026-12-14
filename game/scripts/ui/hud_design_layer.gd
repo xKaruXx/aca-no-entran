@@ -983,6 +983,10 @@ func _refresh_banner() -> void:
 	elif GameState.act > 1 and phase == GameState.PHASE_SIEGE:
 		pill_text = _fmt_time(GameState.siege_remaining) + "   ·   " + tr("HOUSE_LOOT") % [GameState.stolen,GameState.theft_limit()]
 		objective = _noise if _noise_time > 0 else tr("HOUSE_SAVE")
+		if _map.warning_index>=0:
+			objective = _map.warning_caption()
+	var alert := _map.warning_index>=0 and phase==GameState.PHASE_SIEGE
+	_banner_objective.modulate = (_map.GOLD if _map.warning_incoming else _map.ALERT) if alert else Color.WHITE
 	_banner_pill.text = pill_text
 	_banner_pill_panel.visible = not pill_text.is_empty()
 	_banner_sub.get_parent().visible = not _compact_coop or not _arrival.visible

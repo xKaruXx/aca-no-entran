@@ -107,3 +107,6 @@ signal locale_changed(locale: String)
 
 @warning_ignore("unused_signal")
 signal approach_heard(room: String)
+## Sólo para accesos de la casa. Cero indica que ya se oyen pasos afuera.
+@warning_ignore("unused_signal")
+signal entry_warning(index: int, seconds: float)

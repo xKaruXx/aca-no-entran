@@ -640,7 +640,8 @@ func _process_passage(delta: float) -> void:
 	_assigned_entry.end_passage(self)
 	if house and state != State.BREACHING:
 		if _has_loot:
-			GameState.record_theft()
+			var index = house.gateways.find_key(_assigned_entry)
+			GameState.record_theft(index if index is int else -1)
 		_finish_flee()
 		return
 	if state == State.BREACHING:

@@ -112,6 +112,8 @@ var _res_title_label: Label = null
 var _res_rank_label: Label = null
 var _res_comment_label: Label = null
 var _res_summary_label: Label = null
+var _res_thefts: PanelContainer
+var _res_theft_grid: GridContainer
 var _res_notebook_btn: Button = null
 var _res_retry_btn: Button = null
 var _res_menu_btn: Button = null
@@ -732,16 +734,17 @@ func _input(event: InputEvent) -> void:
 
 
 func _build_results_overlay() -> void:
+	var center := CenterContainer.new()
+	center.name = "ResultsCenter"
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_results_overlay = PanelContainer.new()
 	_results_overlay.name = "ResultsOverlay"
 	_results_overlay.visible = false
-	_results_overlay.set_anchors_preset(Control.PRESET_CENTER)
-	_results_overlay.offset_left = -320.0
-	_results_overlay.offset_right = 320.0
-	_results_overlay.offset_top = -140.0
-	_results_overlay.offset_bottom = 140.0
+	_results_overlay.custom_minimum_size = Vector2(640,0)
 	_results_overlay.add_theme_stylebox_override("panel", NotebookTheme.make_paper_box())
-	add_child(_results_overlay)
+	center.add_child(_results_overlay)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -776,6 +779,26 @@ func _build_results_overlay() -> void:
 	_res_summary_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK_MUTED)
 	_res_summary_label.add_theme_font_size_override("font_size", 14)
 	vbox.add_child(_res_summary_label)
+
+	_res_thefts = PanelContainer.new()
+	_res_thefts.name = "TheftReport"
+	_res_thefts.add_theme_stylebox_override("panel",NotebookTheme.make_card_box(Color("#fff7e1"),Color("#d6b273")))
+	_res_thefts.hide()
+	vbox.add_child(_res_thefts)
+	_res_theft_grid = GridContainer.new()
+	_res_theft_grid.columns = 3
+	_res_theft_grid.add_theme_constant_override("h_separation",12)
+	_res_theft_grid.add_theme_constant_override("v_separation",4)
+	_res_thefts.add_child(_res_theft_grid)
+	for i in 6:
+		var column := Label.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.size_flags_stretch_ratio = 1.25 if i%3==2 else 1.
+		column.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_theme_color_override("font_color",Color("#97441f") if i<3 else NotebookTheme.COLOR_INK)
+		column.add_theme_font_size_override("font_size",14 if i<3 else 15)
+		column.add_theme_constant_override("line_spacing",4)
+		_res_theft_grid.add_child(column)
 
 	var btn_row: HBoxContainer = HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
@@ -965,7 +988,7 @@ func _on_act_finished(_victory: bool, _reason_key: String) -> void:
 
 
 func _on_interact_prompt_changed(prompt_text: String, world_pos: Vector3, prompt_visible: bool) -> void:
-	var hide_in_ui: bool = GameState != null and (GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open)
+	var hide_in_ui: bool = GameState != null and (GameState.phase in [GameState.PHASE_MENU,GameState.PHASE_VICTORY,GameState.PHASE_DEFEAT] or GameState.is_notebook_open)
 	_prompt_visible = GameState.tutorial_action != "call" and prompt_visible and not prompt_text.is_empty() and not hide_in_ui and InputRouter.coop_mode == InputRouter.MODE_1P
 	_prompt_world_pos = world_pos
 	if interact_prompt_panel != null:
@@ -1277,8 +1300,11 @@ func _refresh_hud() -> void:
 	var current_phase: String = GameState.phase if GameState.is_ready else GameState.PHASE_MENU
 	var in_menu: bool = current_phase == GameState.PHASE_MENU
 	var nb_open: bool = GameState.is_ready and GameState.is_notebook_open
-	var show_gameplay_hud: bool = not in_menu and not nb_open
+	var show_gameplay_hud: bool = not nb_open and current_phase in [GameState.PHASE_PREP,GameState.PHASE_SIEGE,GameState.PHASE_CLEANUP]
 
+	if not show_gameplay_hud and interact_prompt_panel != null:
+		interact_prompt_panel.hide()
+		_prompt_visible = false
 	if _design_layer != null:
 		_design_layer.visible = show_gameplay_hud
 		if show_gameplay_hud:
@@ -1621,7 +1647,10 @@ func _refresh_results_overlay() -> void:
 
 	var is_victory: bool = current_phase == GameState.PHASE_VICTORY
 	if _res_title_label != null:
-		_res_title_label.text = tr("HOUSE_WIN" if GameState.can_advance() else "RESULTS_TITLE_VICTORY") if is_victory else tr("RESULTS_TITLE_DEFEAT")
+		if is_victory:
+			_res_title_label.text = tr("HOUSE_WIN" if GameState.can_advance() else "RESULTS_TITLE_VICTORY")
+		else:
+			_res_title_label.text = tr("RESULTS_TITLE_THEFT" if GameState.finish_reason_key=="RESULTS_LOOT_LOST" else "RESULTS_TITLE_DEFEAT")
 	if _res_rank_label != null:
 		_res_rank_label.visible = is_victory
 		if is_victory:
@@ -1630,16 +1659,33 @@ func _refresh_results_overlay() -> void:
 		_res_comment_label.text = tr(GameState.final_rank_comment_key) if is_victory else tr(GameState.finish_reason_key)
 	if _res_summary_label != null:
 		var cap_text: String = tr("UI_YES") if GameState.had_any_capture else tr("UI_NO")
-		_res_summary_label.text = tr("RESULTS_SUMMARY_FMT") % [
-			GameState.act_exp_earned,
-			GameState.session_exp,
-			GameState.max_streak_mult,
-			GameState.cleanup_cleaned_mess,
-			GameState.cleanup_total_mess,
-			cap_text,
-		]
+		var stats := [GameState.act_exp_earned,GameState.session_exp,GameState.max_streak_mult]
+		if GameState.cleanup_total_mess>0:
+			stats.append_array([GameState.cleanup_cleaned_mess,GameState.cleanup_total_mess])
+		stats.append(cap_text)
+		_res_summary_label.text = tr("RESULTS_SUMMARY_FMT" if GameState.cleanup_total_mess>0 else "RESULTS_SIEGE_FMT") % stats
 		if GameState.act > 1:
 			_res_summary_label.text += "   ·   " + tr("HOUSE_LOOT") % [GameState.stolen, GameState.theft_limit()]
+	_refresh_theft_report()
+
+
+func _refresh_theft_report() -> void:
+	_res_thefts.visible = not GameState.stolen_entries.is_empty()
+	if not _res_thefts.visible:
+		return
+	var objects := PackedStringArray()
+	var rooms := PackedStringArray()
+	var entries := PackedStringArray()
+	for index in GameState.stolen_entries:
+		var access := str(GameState.plan.entries[index].room).to_upper()
+		objects.append(tr(GameState.loot_key(index)))
+		# La bicicleta está en el patio, pero se la llevan por la galería.
+		rooms.append(tr("ROOM_PATIO" if access=="LATERAL" else "ROOM_"+access))
+		entries.append(tr("ENTRY_"+access))
+	var columns := [tr("THEFT_OBJECT"),tr("THEFT_ROOM"),tr("THEFT_ENTRY"),
+		"\n".join(objects),"\n".join(rooms),"\n".join(entries)]
+	for i in columns.size():
+		_res_theft_grid.get_child(i).text = columns[i]
 
 
 func _select_act(index: int) -> void:

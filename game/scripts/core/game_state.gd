@@ -12,6 +12,9 @@ const PHASE_VICTORY: String = "VICTORY"
 const PHASE_DEFEAT: String = "DEFEAT"
 const TRAP_ORDER: Array[String] = ["bolitas", "detergente", "bloques", "alarma", "harina", "red"]
 const ALL_STOCK_TRAPS: Array[String] = ["bolitas", "detergente", "silla", "bloques", "alarma", "harina", "red"]
+# Mismo orden que entries y targets del plano. La etiqueta se deriva del
+# modelo para que el objeto en la casa y el del informe tengan el mismo nombre.
+const LOOT_MODELS := ["Consola","Vajilla","Canasto","Cafetera","Herramientas","Bici","Joyero","Consola","Camping","AutoRC","Album"]
 
 var phase: String = PHASE_MENU
 var power_on := false
@@ -35,6 +38,7 @@ var has_campaign := false
 var save_problem := false
 var _incompatible_save := false
 var stolen := 0
+var stolen_entries: Array[int] = []
 var siege_remaining := 0.0
 var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://config/house_plan.json"))
 var selected_difficulty: String = "chorros_novatos"
@@ -275,7 +279,14 @@ func theft_limit() -> int:
 	return clampi(int(difficulty.get("max_lost_loot",total_thieves)),1,ceili(total_thieves*.5))
 
 
-func record_theft() -> void:
+func loot_key(index: int) -> String:
+	return "LOOT_"+str(LOOT_MODELS[index]).to_upper()
+
+
+func record_theft(entry_index := -1) -> void:
+	# La última salida puede disparar el resultado en este mismo fotograma.
+	if entry_index>=0 and entry_index<LOOT_MODELS.size() and entry_index<plan.entries.size():
+		stolen_entries.append(entry_index)
 	stolen += 1
 	if stolen >= theft_limit():
 		finish_act(false, "RESULTS_LOOT_LOST")
@@ -315,6 +326,7 @@ func reset_for_act1(start_in_menu: bool = false) -> void:
 	}
 	routed_thieves = 0
 	stolen = 0
+	stolen_entries.clear()
 	siege_remaining = float(plan.siegeSeconds[act - 1])
 	var roster := wave_roster()
 	total_thieves = maxi(2, roster.size())

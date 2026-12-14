@@ -55,6 +55,8 @@ func _ready() -> void:
 	EventBus.twin_carry_freed.connect(func(id,why): _record("escapes",[id,why]))
 	EventBus.thief_routed.connect(func(id): _record("fled",[id]))
 	EventBus.approach_heard.connect(func(place): _log("SOUND "+place))
+	EventBus.entry_warning.connect(func(index,seconds):
+		_log("ENTRY %d %.2f s"%[index,seconds]))
 	EventBus.onomatopoeia_requested.connect(func(key,_pos,_color):
 		if key in ["ONOM_SACK_TAUNT","ONOM_TAUNT"]: _log(key))
 	EventBus.power_restored_changed.connect(func(on): _log("POWER "+str(on)))
@@ -148,7 +150,7 @@ func _finish() -> void:
 	if player:
 		player.release()
 	report.merge({"act":GameState.act,"end":phase,"reason":GameState.finish_reason_key,
-		"stolen":GameState.stolen,"limit":GameState.theft_limit(),"spawned":director._spawned_count,
+		"stolen":GameState.stolen,"stolen_entries":GameState.stolen_entries,"limit":GameState.theft_limit(),"spawned":director._spawned_count,
 		"resolved":GameState.routed_thieves,"cleaned":GameState.cleanup_cleaned_mess,
 		"mess":GameState.cleanup_total_mess,"rank":GameState.final_rank,"xp":GameState.session_exp,
 		"pockets":[str(players[0].pocket_items),str(players[1].pocket_items)],

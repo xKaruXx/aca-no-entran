@@ -71,6 +71,8 @@ Con teclado y mouse también podés usar el clic izquierdo para la linterna, el 
 
 En pantalla dividida cada hermano tiene su tarjeta, su inventario y un mapa translúcido de su planta. LB amplía el plano del jugador que lo mantiene apretado. Tab muestra los de ambos. La guía se oculta al soltar.
 
+**Avisos de entrada.** Desde el acto 2, el indicador dorado avisa el piso, el acceso y los segundos que faltan. Si estás en otro piso, seguí la flecha de la escalera. Cuando el ruido llega al acceso, la marca pasa a naranja y desaparece a los pocos segundos. Al terminar el acto, el resumen de robos muestra cada objeto perdido, su ambiente y la salida que conviene cubrir.
+
 Acercate al ventanal del comedor durante la preparación o el asedio. Podés mirar con el pasador puesto. En pantalla dividida, la vista de la calle aparece del lado de quien se asoma. Soltá el control o alejate para cerrar la vista.
 
 **¡En equipo!** Probá dejar una trampa con Máximo y atraer a un ladrón con el chamuyo de Constantino. También podés hacerlo al revés usando la radio o un objeto de cuerda. Si el ladrón cae mientras investiga ese ruido, los dos hermanos ganan experiencia adicional. Desde el acto 2, acercate al destello de un mecanismo y usá la acción de interactuar. Tenés tres segundos para esconderte antes de que suene.

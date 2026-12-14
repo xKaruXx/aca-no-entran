@@ -101,9 +101,11 @@ func _process(delta: float) -> void:
 			return
 		if _spawned_count < _thieves_to_spawn:
 			_spawn_timer -= delta
-			if GameState.act>1 and not _announced and _spawn_timer<=_approach_warning:
+			if GameState.act>1 and not _announced and _spawn_timer>0. and _spawn_timer<=_approach_warning:
 				_announced = true
-				EventBus.approach_heard.emit(str(GameState.plan.entries[_approaches[_spawned_count]].name))
+				var index: int = _approaches[_spawned_count]
+				EventBus.entry_warning.emit(index,_spawn_timer)
+				EventBus.approach_heard.emit(str(GameState.plan.entries[index].name))
 			if _spawn_timer <= 0.0:
 				_spawn_next_thief()
 				_schedule_next()
@@ -239,6 +241,7 @@ func _spawn_next_thief() -> void:
 		intruder.house = house
 		intruder.loot = obj
 		intruder.setup_entry(access, [], obj.global_position, _rescue_seconds)
+		EventBus.entry_warning.emit(index,0.)
 		EventBus.approach_heard.emit(str(GameState.plan.entries[index].name))
 	elif not _entries.is_empty():
 		var entry: InteractiveEntry = _entries[idx % _entries.size()]

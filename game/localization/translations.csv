@@ -1,4 +1,15 @@
 keys,es,en,pt_BR,ko,zh_CN,ja
+ENTRY_LIVING,Puerta principal,Front door,Porta da frente,현관문,前门,玄関
+ENTRY_COMEDOR,Ventanal,Bay window,Janelão,큰 창문,落地窗,大窓
+ENTRY_LAVADERO,Puerta de servicio,Service door,Porta de serviço,뒷문,后门,勝手口
+ENTRY_COCINA,Ventana de la cocina,Kitchen window,Janela da cozinha,부엌 창문,厨房窗户,台所の窓
+ENTRY_GARAGE,Portón del garaje,Garage door,Portão da garagem,차고 문,车库门,車庫の扉
+ENTRY_LATERAL,Portón lateral,Side gate,Portão lateral,옆문,侧门,脇門
+ENTRY_PADRES,Balcón,Balcony,Varanda,발코니,阳台,バルコニー
+ENTRY_GEMELOS,Ventana de los gemelos,Twins' window,Janela dos gêmeos,쌍둥이 방 창문,双胞胎房间的窗户,双子の部屋の窓
+ENTRY_DEPOSITO,Puerta al jardín,Garden door,Porta do jardim,정원 문,花园门,庭への扉
+ENTRY_TALLER,Respiradero,Vent,Respiradouro,환기구,通风口,通気口
+ENTRY_BAULES,Claraboya,Skylight,Clarabóia,천창,天窗,天窓
 ONOM_SACK_TAUNT,¡Se me cae la bolsa!,I'm losing the bag!,A sacola vai cair!,가방이 떨어진다!,袋子要掉了！,袋が落ちる！
 HUD_RECOVER_BAG,¡Burlate!,Taunt!,Provoque!,놀리기!,嘲讽！,挑発！
 SLOTS_TITLE,Mis partidas,Save files,Minhas partidas,저장 파일,存档,セーブデータ
@@ -415,7 +426,8 @@ HOUSE_WIN,¡Defendieron este sector!,Area defended!,Área defendida!,구역 방�
 HOUSE_LOOT,Robos %d/%d,Thefts %d/%d,Furtos %d/%d,도난 %d/%d,失窃 %d/%d,盗難 %d/%d
 HOUSE_SOUND,Ruidos · %s,Noise · %s,Barulho · %s,소리 · %s,响声 · %s,物音 · %s
 HOUSE_SAVE,Evitá que salgan con el botín,Stop the burglars leaving with loot,Não deixe levarem o saque,도둑의 도주를 막으세요,阻止窃贼携赃物逃跑,盗品を持ち出させない
-RESULTS_LOOT_LOST,Se llevaron demasiadas cosas,Too many things stolen,Levaram coisas demais,너무 많이 도난당했어요,失窃过多,盗まれすぎた
+RESULTS_LOOT_LOST,Frená al que lleva la bolsa con la nube y rematá con la burla de Constantino.,Stop the bag carrier with a gas cloud and have Constantino taunt him.,Use a nuvem para parar quem leva a sacola e provoque com Constantino.,가방을 든 도둑을 가스 구름으로 멈춘 뒤 콘스탄티노로 놀려 보세요.,用气云拦住拿袋子的小偷，再让康斯坦蒂诺嘲讽他。,袋を持つ泥棒をガスで止めてコンスタンティノで挑発しよう。
+RESULTS_SIEGE_FMT,EXP del acto %d   ·   EXP total %d   ·   Racha ×%.1f   ·   Capturas %s,Act XP %d   ·   Total XP %d   ·   Streak ×%.1f   ·   Caught %s,EXP do ato %d   ·   EXP total %d   ·   Sequência ×%.1f   ·   Capturas %s,이번 막 EXP %d   ·   총 EXP %d   ·   연속 ×%.1f   ·   체포 %s,本幕经验 %d   ·   总经验 %d   ·   连击 ×%.1f   ·   被抓 %s,今回のEXP %d   ·   合計EXP %d   ·   連続 ×%.1f   ·   捕獲 %s
 HOUSE_RETRY,Reintentar,Retry,Tentar de novo,다시 시도,重试,再挑戦
 HOUSE_REPLAY,Volver al inicio,Play again,Recomeçar,처음부터,从头开始,最初から
 HOUSE_REFILL,[E] Buscar trampas,[E] Get traps,[E] Pegar armadilhas,[E] 함정 보충,[E]补充陷阱,[E]罠を補充
@@ -495,3 +507,17 @@ NB_EXIT,Cerrar,Close,Fechar,닫기,关闭,閉じる
 NB_EXCLUSIVE,Bloqueada,Locked,Bloqueada,잠김,锁定,ロック
 NB_BALANCE,%d pts libres   ·   %d/%d invertidos,%d pts left   ·   %d/%d spent,%d pts livres   ·   %d/%d gastos,남은 점수 %d   ·   사용 %d/%d,剩余 %d 点   ·   已用 %d/%d,残り %d pt   ·   使用済み %d/%d
 NB_RULE,El nivel 3 de una rama bloquea el nivel 3 de la otra.,Tier 3 in one branch locks tier 3 in the other.,O nível 3 de um ramo bloqueia o nível 3 do outro.,한 경로의 3단계는 다른 경로의 3단계를 잠급니다.,选择一条路线的第三级会锁定另一条路线的第三级。,一方のレベル3を選ぶともう一方のレベル3がロックされます。
+THEFT_OBJECT,Se llevaron,Stolen item,Levaram,도난품,失窃物品,盗まれた物
+THEFT_ROOM,Ambiente,Location,Local,장소,位置,場所
+THEFT_ENTRY,Reforzá este acceso,Secure this entrance,Reforce esta entrada,보강할 출입구,需加固的入口,補強する入口
+LOOT_CONSOLA,Consola,Game console,Videogame,게임기,游戏机,ゲーム機
+LOOT_VAJILLA,Vajilla,Dinnerware,Louça,식기,餐具,食器
+LOOT_CANASTO,Canasto de ropa,Laundry basket,Cesto de roupa,빨래 바구니,洗衣篮,洗濯かご
+LOOT_CAFETERA,Cafetera,Coffee maker,Cafeteira,커피 메이커,咖啡机,コーヒーメーカー
+LOOT_HERRAMIENTAS,Herramientas,Tools,Ferramentas,공구,工具,工具
+LOOT_BICI,Bicicleta,Bicycle,Bicicleta,자전거,自行车,自転車
+LOOT_JOYERO,Joyero,Jewelry box,Porta-joias,보석함,首饰盒,宝石箱
+LOOT_CAMPING,Equipo de camping,Camping gear,Kit de camping,캠핑 장비,露营装备,キャンプ用品
+LOOT_AUTORC,Auto a control remoto,RC car,Carro de controle remoto,무선 조종 자동차,遥控车,ラジコンカー
+LOOT_ALBUM,Álbum de fotos,Photo album,Álbum de fotos,사진첩,相册,写真アルバム
+RESULTS_TITLE_THEFT,¡Se llevaron el botín!,They got away with the loot!,Levaram o saque!,도둑이 훔친 물건을 들고 달아났어요!,小偷带着赃物逃走了！,盗んだ物を持って逃げられた！

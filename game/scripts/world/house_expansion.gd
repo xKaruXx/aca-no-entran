@@ -395,8 +395,7 @@ func _connect_floors(origin: int, target: int) -> void:
 func _loot(r: Dictionary, index: int) -> void:
 	var coords: Array = plan.targets[index]
 	var item := _group(layers[int(r.floor)],"Loot_"+str(index),Vector3(coords[0],0,coords[1]))
-	var models := ["Consola","Vajilla","Canasto","Cafetera","Herramientas","Bici","Joyero","Consola","Camping","AutoRC","Album"]
-	var model := HOME_ART.spawn(item,models[index])
+	var model := HOME_ART.spawn(item,GameState.LOOT_MODELS[index])
 	if index in [1,3,6,10]:
 		var support := HOME_ART.spawn(item.get_parent(),"Banquito",item.position)
 		support.rotation.y = .31
@@ -405,7 +404,7 @@ func _loot(r: Dictionary, index: int) -> void:
 	if index == 8:
 		model.position.y = .234
 		model.scale = Vector3.ONE*1.3
-	_label(item,Vector3.UP*(1.26 if index in [1,3,6,10] else .95),"Bicicleta" if index == 5 else ("Consola" if index == 0 else r.loot))
+	_label(item,Vector3.UP*(1.26 if index in [1,3,6,10] else .95),tr(GameState.loot_key(index)))
 	items[index] = item
 
 func _furnish(root: Node3D, id: String, w: float, d: float) -> void:
