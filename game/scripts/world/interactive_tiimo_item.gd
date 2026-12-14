@@ -69,3 +69,7 @@ func reset_interactable() -> void:
 	_uses_remaining = _max_uses if item_type == "biscuit" else -1
 	if _glow_mesh != null:
 		_glow_mesh.visible = true
+
+
+func get_use_seconds(_actor: BaseCharacter) -> float:
+	return .76

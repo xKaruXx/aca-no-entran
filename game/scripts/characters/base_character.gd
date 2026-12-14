@@ -1,7 +1,9 @@
 class_name BaseCharacter
 extends CharacterBody3D
+const HOME_ART := preload("res://scripts/world/home_furniture.gd")
 ## Controlador de gemelos: movimiento directo, compañero IA en 1P, escondites, silla física, trampas y rescate.
 
+const HandFlashlight := preload("res://scripts/characters/hand_flashlight.gd")
 const GAS_CLOUD_SCRIPT := preload("res://scripts/world/gas_cloud.gd")
 const FLASHLIGHT_BEAM_SHADER: Shader = preload("res://shaders/flashlight_beam.gdshader")
 
@@ -10,6 +12,8 @@ static var _shared_projector_tex: ImageTexture = null
 @export var character_id: String = ""
 
 var is_sneaking: bool = false
+## El interruptor se conserva cuando hacen falta las dos manos.
+var _flashlight_requested: bool = true
 var is_flashlight_on: bool = true
 var is_controlled: bool = false
 var is_captured: bool = false
@@ -17,14 +21,19 @@ var is_being_carried: bool = false
 var is_in_escape_qte: bool = false
 var is_hidden: bool = false
 var is_carrying_chair: bool = false
+var _chair_source: InteractiveChair
 ## Haciendo una acción que lleva tiempo (colocar trampa, barricar...): no se puede mover.
 var is_busy: bool = false
+var coop_prompt := ""
 var is_hyperfocused: bool = false
 var is_paralyzed: bool = false
 var fart_charges: int = 3
 var battery_level: float = 100.0
 var dark_adaptation: float = 0.0
+var together := false
 var fear_level: float = 0.0
+var jump := preload("res://scripts/characters/twin_jump.gd").new()
+var spare_parts := 0
 var pocket_items: Array[String] = []
 var max_pocket_slots: int = 2
 var has_backpack: bool = false
@@ -49,6 +58,7 @@ var selected_trap_id: String = "bolitas"
 @onready var trap_preview_mesh: MeshInstance3D = $VisualRoot/TrapPreviewMesh
 @onready var hyperfocus_visual: MeshInstance3D = $VisualRoot/HyperfocusVisual
 @onready var selection_ring: MeshInstance3D = $SelectionRing
+@onready var _ring_floor_y: float = selection_ring.position.y
 
 var _walk_speed: float = 4.2
 var _sneak_speed_multiplier: float = 0.55
@@ -69,11 +79,10 @@ var _partner_follow_distance: float = 1.65
 var _partner_stop_distance: float = 1.15
 var _partner_danger_radius: float = 4.8
 var _accent_color: Color = Color("#3b82f6")
-var _ring_mat: StandardMaterial3D = null
-var _preview_mat: StandardMaterial3D = null
+var _ring_mat: ShaderMaterial = null
+var _preview_mat: ShaderMaterial = null
 var _active_hide_spot: Node = null
-var _pre_hide_pos: Vector3 = Vector3.ZERO
-var _pre_hide_flashlight_on: bool = true
+var hide_motion: Variant
 var _fall_recovery_y: float = -2.0
 var _safe_recovery_pos: Vector3 = Vector3(-2.4, 0.0, 0.6)
 var _abilities_cfg: Dictionary = {}
@@ -96,8 +105,6 @@ var _fear_gain_rate: float = 7.5
 var _fear_decay_lit: float = 16.0
 var _fear_decay_sibling: float = 9.0
 var _fear_sibling_radius: float = 3.2
-var _fear_sibling_dark_mult: float = 0.65
-var _co_hide_fear_cap: float = 40.0
 var _co_hide_fear_calm_rate: float = 4.0
 var _paralyze_timer: float = 0.0
 var _paralyze_shake_phase: float = 0.0
@@ -113,6 +120,7 @@ var _cooldown_mult: float = 1.0
 var _hud_sync_timer: float = 0.0
 var _beam_mat: ShaderMaterial = null
 var _model_root: Node3D = null
+var _face := preload("res://scripts/characters/facial_performance.gd").new()
 var _skeleton: Skeleton3D = null
 var _retarget_animator: HumanoidAnimator = null
 var _bone_indices: Dictionary = {}
@@ -146,6 +154,20 @@ var _busy_total: float = 0.0
 var _busy_clip: String = ""
 var _busy_label_key: String = ""
 var _busy_on_done: Callable = Callable()
+var _busy_item: InteractableBase
+var _putting_down := false
+var _place_chair := Transform3D.IDENTITY
+var _load_phase := 0.
+var _load_lean := Vector2.ZERO
+var _load_step := 0.
+const LOAD_SPEED := .54
+
+var _laying: Node3D
+var _bottle: Node3D
+var _rescue_target: BaseCharacter
+const CaptureSeat := preload("res://scripts/characters/capture_seat.gd")
+var _seat: CaptureSeat
+var _sitting_down := false
 var _pencil_ear_pivot: Node3D = null
 var _pencil_hand_pivot: Node3D = null
 var _pencil_prop: Node3D = null
@@ -154,9 +176,7 @@ var _pencil_ear_offset: Vector3 = Vector3.ZERO
 var _pencil_ear_rot_deg: Vector3 = Vector3.ZERO
 var _pencil_hand_offset: Vector3 = Vector3.ZERO
 var _pencil_hand_rot_deg: Vector3 = Vector3.ZERO
-var _flashlight_hand_pivot: Node3D = null
-var _flashlight_hand_prop: Node3D = null
-var _flashlight_lens_mat: StandardMaterial3D = null
+var _hand_flashlight: HandFlashlight
 var _backpack_spine_pivot: Node3D = null
 var _backpack_prop: Node3D = null
 var _notebook_hand_pivot: Node3D = null
@@ -237,10 +257,14 @@ func _register_twin_collision_exceptions() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	coop_prompt = ""
 	if not _is_initialized:
 		return
 
-	if GameState != null and (GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open):
+	if GameState.is_notebook_open:
+		_set_trap_preview_visible(false)
+		return
+	if GameState.phase == GameState.PHASE_MENU:
 		_set_trap_preview_visible(false)
 		if _is_prompt_owner() and EventBus != null:
 			EventBus.interact_prompt_changed.emit("", Vector3.ZERO, false)
@@ -249,7 +273,9 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	jump.tick(delta)
 	if global_position.y < _fall_recovery_y:
+		jump.reset(self)
 		global_position = _safe_recovery_pos
 		velocity = Vector3.ZERO
 		return
@@ -261,6 +287,7 @@ func _physics_process(delta: float) -> void:
 	if _grab_immunity_timer > 0.0:
 		_grab_immunity_timer = maxf(0.0, _grab_immunity_timer - delta)
 
+	_sync_hand_flashlight()
 	_process_survival(delta)
 
 	if is_busy and (is_being_carried or is_captured or is_paralyzed or is_hidden
@@ -273,7 +300,15 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 
-	if not is_hidden:
+	if jump.flight or jump.windup>0.:
+		if not is_paralyzed and GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]:
+			jump.advance(self,delta)
+			_update_procedural_skeleton_anim(delta)
+			return
+		jump.reset(self)
+		velocity.y = minf(0.,velocity.y)
+
+	if not is_hidden and not hide_motion:
 		if not is_on_floor():
 			velocity.y -= _gravity * delta
 		elif velocity.y < 0.0:
@@ -323,14 +358,22 @@ func _physics_process(delta: float) -> void:
 		_process_timed_action(delta)
 		return
 
+	if hide_motion and hide_motion.moving:
+		_step_hiding(delta)
+		return
+
 	if is_hidden:
+		coop_prompt = tr("PROMPT_EXIT_HIDE") if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL else ""
 		_set_trap_preview_visible(false)
 		_update_crouch_visual_and_capsule(delta)
 		_update_procedural_skeleton_anim(delta)
 		if is_controlled:
+			var move_away := InputRouter.get_move_vector(character_id).length_squared() > 0.08
+			if not move_away:
+				hide_motion.ready_to_move = true
 			if InputRouter.is_ability_2_just_pressed(character_id):
 				_trigger_ability_2()
-			elif InputRouter.is_interact_just_pressed(character_id) or InputRouter.get_move_vector(character_id).length_squared() > 0.08:
+			elif InputRouter.is_interact_just_pressed(character_id) or (move_away and hide_motion.ready_to_move):
 				exit_hide_spot()
 			elif _is_prompt_owner() and EventBus != null:
 				EventBus.interact_prompt_changed.emit(tr("PROMPT_EXIT_HIDE"), global_position + Vector3(0.0, 1.35, 0.0), true)
@@ -341,6 +384,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if not is_controlled:
+		if is_hyperfocused:
+			_cancel_hyperfocus()
 		_set_trap_preview_visible(false)
 		if InputRouter.is_ready and InputRouter.coop_mode == InputRouter.MODE_1P:
 			_process_partner_ai(delta)
@@ -351,17 +396,43 @@ func _physics_process(delta: float) -> void:
 		_update_procedural_skeleton_anim(delta)
 		return
 
-	if InputRouter.is_flashlight_just_pressed(character_id):
-		_set_flashlight_enabled(not is_flashlight_on)
+	if not is_carrying_chair and InputRouter.is_flashlight_just_pressed(character_id):
+		_set_flashlight_enabled(not _flashlight_requested)
+		EventBus.practiced.emit("light")
 
 	var qte_reserved: bool = InputRouter.is_qte_input_reserved(character_id)
+	if not qte_reserved and GameState.phase in [GameState.PHASE_PREP,GameState.PHASE_SIEGE] and InputRouter.is_jump_just_pressed(character_id):
+		jump.request(self)
+		if jump.windup>0.:
+			jump.advance(self,delta)
+			_update_procedural_skeleton_anim(delta)
+			return
 	if InputRouter.is_cycle_trap_just_pressed(character_id) and not qte_reserved:
-		_cycle_selected_trap()
+		var target := _find_nearest_interactable()
+		var second: bool = target != null and target.is_in_group("stairs") and target.has_lower_exit()
+		if target is InteractiveHideSpot:
+			second = target.table_snack(self) != null
+		if second and _find_captured_sibling_in_range()==null:
+			_cancel_hyperfocus()
+			_handle_interact_action(true)
+			if is_busy:
+				_process_timed_action(delta)
+				return
+		elif target and target.has_method("cycle_recovery"):
+			target.cycle_recovery(self)
+		else:
+			_cycle_selected_trap()
 
 	if InputRouter.is_interact_just_pressed(character_id) and not qte_reserved:
+		_cancel_hyperfocus()
 		_handle_interact_action()
+		if hide_motion:
+			return
+		if is_busy:
+			_process_timed_action(delta)
+			return
 
-	if InputRouter.is_ability_1_just_pressed(character_id):
+	if not is_carrying_chair and InputRouter.is_ability_1_just_pressed(character_id):
 		_trigger_ability_1()
 
 	if InputRouter.is_ability_2_just_pressed(character_id):
@@ -378,28 +449,55 @@ func _physics_process(delta: float) -> void:
 
 	var move_input: Vector2 = InputRouter.get_move_vector(character_id)
 	var move_dir: Vector3 = _project_input_to_camera_xz(move_input)
-	var target_speed: float = _walk_speed * (_sneak_speed_multiplier if is_sneaking else 1.0)
+	var target_speed := _movement_speed()
+	if is_carrying_chair and not move_dir.is_zero_approx():
+		var alignment := -visual_root.global_basis.z.dot(move_dir.normalized())
+		target_speed *= lerpf(.27,1.,smoothstep(-.5,.76,alignment))
 	var target_vx: float = move_dir.x * target_speed
 	var target_vz: float = move_dir.z * target_speed
 
 	var rate: float = _acceleration if move_dir.length_squared() > 0.001 else _friction
+	if is_carrying_chair:
+		rate *= .52
 	velocity.x = move_toward(velocity.x, target_vx, rate * delta)
 	velocity.z = move_toward(velocity.z, target_vz, rate * delta)
 
 	move_and_slide()
 
-	if move_dir.length_squared() > 0.01 and visual_root != null:
-		var target_yaw: float = atan2(-move_dir.x, -move_dir.z)
-		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf(_turn_speed * delta, 0.0, 1.0))
+	var facing := move_dir
+	if facing.is_zero_approx() and InputRouter.is_peeking(character_id):
+		var window := nearby_window()
+		if window != null:
+			facing = window.outside_offset
+	if facing.length_squared() > 0.01 and visual_root != null:
+		var target_yaw: float = atan2(-facing.x, -facing.z)
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf((5.4 if is_carrying_chair else _turn_speed) * delta, 0.0, 1.0))
 
 	_update_procedural_skeleton_anim(delta)
 	_update_prompt_and_preview()
 
 
-func pickup_chair() -> bool:
+func _movement_speed() -> float:
+	return _walk_speed * (_sneak_speed_multiplier if is_sneaking else 1.) * (LOAD_SPEED if is_carrying_chair else 1.)
+
+
+func chair_hold() -> Transform3D:
+	var bounce := sin(_load_phase*2.)*.017*_load_step
+	var sway := sin(_load_phase)*_load_step
+	var tilt := Vector3(.06+_load_lean.y*.046,-_load_lean.x*.075,.033*sway+_load_lean.x*.054)
+	var grip := Vector3(.014*sway-_load_lean.x*.027,.623+bounce-.092*_crouch_blend,-.428+_load_lean.y*.018)
+	return Transform3D(Basis.from_euler(tilt),grip)
+
+
+func pickup_chair(source: InteractiveChair = null) -> bool:
 	if is_carrying_chair or is_hidden or is_captured:
 		return false
+	_chair_source = source
+	_load_lean = Vector2.ZERO
+	_load_step = 0.
 	is_carrying_chair = true
+	_sync_hand_flashlight()
+	carried_chair_visual.transform = chair_hold()
 	if carried_chair_visual != null:
 		carried_chair_visual.visible = true
 	if EventBus != null:
@@ -410,7 +508,9 @@ func pickup_chair() -> bool:
 func consume_carried_chair() -> bool:
 	if not is_carrying_chair:
 		return false
+	_chair_source = null
 	is_carrying_chair = false
+	_sync_hand_flashlight()
 	if carried_chair_visual != null:
 		carried_chair_visual.visible = false
 	if EventBus != null:
@@ -418,38 +518,51 @@ func consume_carried_chair() -> bool:
 	return true
 
 
-func enter_hide_spot(spot: Node, hide_pos: Vector3) -> void:
-	if is_hidden or is_captured or is_carrying_chair:
+func enter_hide_spot(spot: InteractiveHideSpot) -> void:
+	if hide_motion or is_captured or is_carrying_chair or is_busy:
 		return
-	_pre_hide_pos = global_position
-	_pre_hide_flashlight_on = is_flashlight_on
+	hide_motion = preload("res://scripts/characters/hide_motion.gd").new()
+	hide_motion.setup(self, spot)
 	_active_hide_spot = spot
-	is_hidden = true
 	_set_sneaking_state(true)
 	_set_flashlight_enabled(false)
-	if collision_shape != null:
-		collision_shape.disabled = true
-	global_position = Vector3(hide_pos.x, 0.0, hide_pos.z)
 	velocity = Vector3.ZERO
-	if EventBus != null:
-		EventBus.character_sneak_changed.emit(character_id, true)
+	_set_trap_preview_visible(false)
+	# Sólo se ignora la caja maciza del mueble durante el recorrido guiado.
+	collision_shape.disabled = true
+	if _is_prompt_owner():
+		EventBus.interact_prompt_changed.emit("", Vector3.ZERO, false)
 
 
 func exit_hide_spot() -> void:
-	if not is_hidden:
+	if not hide_motion or not hide_motion.entering:
 		return
+	hide_motion.entering = false
+	hide_motion.moving = true
+	hide_motion.elapsed = 0.0
 	is_hidden = false
-	_active_hide_spot = null
-	if collision_shape != null:
+
+
+func _step_hiding(delta: float) -> void:
+	var reached: bool = hide_motion.advance(self, delta)
+	_update_crouch_visual_and_capsule(delta)
+	_update_procedural_skeleton_anim(delta)
+	if not reached:
+		return
+	if hide_motion.entering:
+		is_hidden = true
+		EventBus.interactable_used.emit("hide_enter", _active_hide_spot.name, global_position)
+	else:
+		var restore: bool = hide_motion.restore_light
+		hide_motion = null
+		_active_hide_spot = null
 		collision_shape.disabled = false
-	global_position = Vector3(_pre_hide_pos.x, 0.0, _pre_hide_pos.z)
-	velocity = Vector3.ZERO
-	_set_flashlight_enabled(_pre_hide_flashlight_on)
-	_set_sneaking_state(false)
+		_set_sneaking_state(false)
+		_set_flashlight_enabled(restore)
 
 
 func apply_fear_paralysis(seconds: float) -> void:
-	if is_captured or seconds <= 0.0:
+	if is_captured or hide_motion or seconds <= 0.0:
 		return
 	_cancel_hyperfocus()
 	is_paralyzed = true
@@ -481,24 +594,39 @@ func is_grab_immune() -> bool:
 	return _grab_immunity_timer > 0.0
 
 
+func _drop_chair() -> void:
+	if is_instance_valid(_chair_source):
+		_chair_source.drop_from(self)
+	consume_carried_chair()
+
+
 func set_being_grabbed(carrier: Node3D) -> void:
 	if is_captured or is_being_carried:
 		return
-	if is_hidden:
+	cancel_timed_action()
+	jump.reset(self)
+	if hide_motion:
+		hide_motion = null
 		is_hidden = false
 		_active_hide_spot = null
 	if collision_shape != null:
 		collision_shape.disabled = true
-	consume_carried_chair()
+	is_being_carried = true
+	_drop_chair()
 	_cancel_hyperfocus()
 	clear_fear_paralysis()
 	_set_trap_preview_visible(false)
 	_set_sneaking_state(false)
-	is_being_carried = true
 	is_in_escape_qte = true
 	_carrier_thief = carrier
 	velocity = Vector3.ZERO
 	_refresh_control_indicator()
+
+
+func follow_carrier(pos: Vector3, facing: float, lift: float) -> void:
+	global_position = pos
+	visual_root.rotation.y = facing
+	selection_ring.position.y = _ring_floor_y - lift
 
 
 func set_being_carried(carrier: Node3D) -> void:
@@ -521,13 +649,14 @@ func release_from_carry(drop_pos: Vector3, immunity_seconds: float) -> void:
 
 
 func _release_carry_state(target_pos: Vector3, immunity_seconds: float) -> void:
+	_clear_seat()
 	is_being_carried = false
 	is_in_escape_qte = false
 	_carrier_thief = null
 	_grab_immunity_timer = maxf(0.1, immunity_seconds)
 	if collision_shape != null:
 		collision_shape.disabled = false
-	global_position = Vector3(
+	global_position = Vector3(target_pos.x,0,target_pos.z) if GameState.act > 1 else Vector3(
 		clampf(target_pos.x, _room_bounds_min.x, _room_bounds_max.x),
 		0.0,
 		clampf(target_pos.z, _room_bounds_min.y, _room_bounds_max.y)
@@ -536,28 +665,59 @@ func _release_carry_state(target_pos: Vector3, immunity_seconds: float) -> void:
 	_refresh_control_indicator()
 
 
+func seat_position(penitence_pos: Vector3) -> Vector3:
+	return penitence_pos + Vector3.RIGHT * (-0.55 if character_id == InputRouter.CHAR_MAXIMO else 0.55)
+
+
+func lower_to_seat(at: Vector3, progress: float) -> void:
+	if _seat == null:
+		_seat = CaptureSeat.new()
+		add_child(_seat)
+	_seat.global_position = at
+	_seat.scale = Vector3.ONE * lerpf(0.01, 1.0, smoothstep(0.0, 0.22, progress))
+	_sitting_down = progress >= 0.21
+	_seat.set_loops(smoothstep(0.43, 0.98, progress))
+
+
+func _clear_seat(stand_up := false) -> void:
+	_sitting_down = false
+	if _seat == null:
+		return
+	if stand_up:
+		_seat.set_loops(0.0)
+		var fade := _seat.create_tween()
+		fade.tween_property(_seat, "scale", Vector3.ONE * 0.01, 0.18).set_delay(0.13)
+		fade.tween_callback(_seat.queue_free)
+	else:
+		_seat.queue_free()
+	_seat = null
+
+
 func set_captured(penitence_pos: Vector3, rescue_seconds: float) -> void:
 	if is_captured:
 		return
+	jump.reset(self)
 	is_being_carried = false
 	is_in_escape_qte = false
 	_carrier_thief = null
 	_grab_immunity_timer = 0.0
-	if is_hidden:
+	if hide_motion:
+		hide_motion = null
 		is_hidden = false
 		_active_hide_spot = null
 	if collision_shape != null:
 		collision_shape.disabled = false
-	consume_carried_chair()
+	is_captured = true
+	_drop_chair()
 	_cancel_hyperfocus()
 	clear_fear_paralysis()
 	_set_trap_preview_visible(false)
-
-	is_captured = true
 	_set_sneaking_state(false)
 	rescue_time_remaining = rescue_seconds
-	var slot_offset_x: float = -0.55 if character_id == InputRouter.CHAR_MAXIMO else 0.55
-	global_position = penitence_pos + Vector3(slot_offset_x, 0.0, 0.0)
+	cancel_timed_action()
+	global_position = seat_position(penitence_pos)
+	visual_root.rotation.y = PI
+	lower_to_seat(global_position, 1.0)
 	velocity = Vector3.ZERO
 	if body_pivot != null and _skeleton == null:
 		body_pivot.scale.y = _crouch_visual_scale_y
@@ -572,6 +732,7 @@ func rescue(rescuer_id: String) -> void:
 	if not is_captured:
 		return
 	is_captured = false
+	_clear_seat(true)
 	rescue_time_remaining = 0.0
 	if body_pivot != null:
 		body_pivot.scale.y = 1.0
@@ -588,11 +749,16 @@ func rescue(rescuer_id: String) -> void:
 
 
 func reset_for_act(spawn_pos: Vector3) -> void:
+	jump.reset(self)
+	_clear_seat()
+	_action_anim_timer = 0.
+	cancel_timed_action()
 	is_captured = false
 	is_being_carried = false
 	is_in_escape_qte = false
 	_carrier_thief = null
 	_grab_immunity_timer = 0.0
+	hide_motion = null
 	is_hidden = false
 	_active_hide_spot = null
 	if collision_shape != null:
@@ -607,6 +773,7 @@ func reset_for_act(spawn_pos: Vector3) -> void:
 	_ability1_cd = 0.0
 	_ability2_cd = 0.0
 	fart_charges = int(_abilities_cfg.get("constantino_fart_starting_charges", 3))
+	spare_parts = 0
 	_reset_survival_and_inventory()
 	selected_trap_id = _starting_pockets[0] if not _starting_pockets.is_empty() else GameState.TRAP_ORDER[0]
 	global_position = spawn_pos
@@ -636,17 +803,27 @@ func _process_partner_ai(delta: float) -> void:
 		if spot != null:
 			var to_spot: Vector3 = Vector3(spot.global_position.x - global_position.x, 0.0, spot.global_position.z - global_position.z)
 			if to_spot.length() <= 2.4:
-				enter_hide_spot(spot, spot.get_hide_position_for(self))
+				enter_hide_spot(spot)
 				return
 			_set_sneaking_state(true)
 			_update_crouch_visual_and_capsule(delta)
 			var spot_dir: Vector3 = to_spot.normalized()
+			if GameState.act > 1:
+				var director := get_tree().get_first_node_in_group("wave_director")
+				var path: PackedVector3Array = director.house.path(global_position,spot.global_position)
+				if path.is_empty():
+					velocity = Vector3.ZERO
+					return
+				for waypoint in path:
+					if global_position.distance_to(waypoint) > .42:
+						spot_dir = (waypoint-global_position).normalized()
+						break
 			var sneak_speed: float = _walk_speed * _sneak_speed_multiplier
 			velocity.x = move_toward(velocity.x, spot_dir.x * sneak_speed, _acceleration * delta)
 			velocity.z = move_toward(velocity.z, spot_dir.z * sneak_speed, _acceleration * delta)
 			if visual_root != null:
 				var spot_yaw: float = atan2(-spot_dir.x, -spot_dir.z)
-				visual_root.rotation.y = lerp_angle(visual_root.rotation.y, spot_yaw, clampf(_turn_speed * delta, 0.0, 1.0))
+				visual_root.rotation.y = lerp_angle(visual_root.rotation.y, spot_yaw, clampf((5.4 if is_carrying_chair else _turn_speed) * delta, 0.0, 1.0))
 			move_and_slide()
 			return
 
@@ -659,6 +836,9 @@ func _process_partner_ai(delta: float) -> void:
 		return
 
 	var to_leader: Vector3 = Vector3(leader.global_position.x - global_position.x, 0.0, leader.global_position.z - global_position.z)
+	if GameState.act > 1 and absf(to_leader.x)>32:
+		velocity = Vector3.ZERO
+		return
 	var dist: float = to_leader.length()
 	var wants_sneak: bool = leader.is_sneaking or enemy_near
 	_set_sneaking_state(wants_sneak)
@@ -666,12 +846,19 @@ func _process_partner_ai(delta: float) -> void:
 
 	if dist > _partner_follow_distance:
 		var move_dir: Vector3 = to_leader.normalized()
-		var speed: float = _walk_speed * (_sneak_speed_multiplier if is_sneaking else 1.0)
+		if GameState.act > 1 and dist > 2:
+			var director := get_tree().get_first_node_in_group("wave_director")
+			var route: PackedVector3Array = director.house.path(global_position, leader.global_position)
+			for waypoint in route:
+				if global_position.distance_to(waypoint) > .42:
+					move_dir = global_position.direction_to(waypoint)
+					break
+		var speed := _movement_speed()
 		velocity.x = move_toward(velocity.x, move_dir.x * speed, _acceleration * delta)
 		velocity.z = move_toward(velocity.z, move_dir.z * speed, _acceleration * delta)
 		if visual_root != null:
 			var target_yaw: float = atan2(-move_dir.x, -move_dir.z)
-			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf(_turn_speed * delta, 0.0, 1.0))
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf((5.4 if is_carrying_chair else _turn_speed) * delta, 0.0, 1.0))
 	elif dist <= _partner_stop_distance:
 		velocity.x = move_toward(velocity.x, 0.0, _friction * delta)
 		velocity.z = move_toward(velocity.z, 0.0, _friction * delta)
@@ -713,32 +900,50 @@ func _set_sneaking_state(wants_sneak: bool) -> void:
 		EventBus.character_sneak_changed.emit(character_id, is_sneaking)
 
 
+func can_craft(id: String) -> bool:
+	return character_id == InputRouter.CHAR_MAXIMO and spare_parts >= 2 and GameState.knows_trap(id)
+
+
 func _cycle_selected_trap() -> void:
 	var order: Array[String] = GameState.TRAP_ORDER
 	if order.is_empty():
 		return
 	var idx: int = order.find(selected_trap_id)
-	var next_idx: int = (idx + 1) % order.size()
-	selected_trap_id = order[next_idx]
+	for offset in range(1, order.size() + 1):
+		var candidate := order[(idx + offset) % order.size()]
+		if get_pocket_count(candidate) > 0 or can_craft(candidate):
+			selected_trap_id = candidate
+			break
+	EventBus.practiced.emit("cycle")
 	if EventBus != null:
 		EventBus.trap_selected_changed.emit(character_id, selected_trap_id)
 
 
-func _handle_interact_action() -> void:
-	var captured_sibling: BaseCharacter = _find_captured_sibling_in_range()
-	if captured_sibling != null:
-		captured_sibling.rescue(character_id)
+func _handle_interact_action(secondary := false) -> void:
+	var captured_sibling: BaseCharacter = null if is_carrying_chair else _find_captured_sibling_in_range()
+	if captured_sibling != null and not is_carrying_chair:
+		var seconds := float(ConfigLoader.get_gameplay_timings_config().get("rescue_action_seconds", 2.0))
+		if begin_timed_action(seconds, "Fixing_Kneeling", "PROMPT_BUSY_RESCUE", func() -> void:
+			if is_instance_valid(captured_sibling) and captured_sibling.is_captured:
+				captured_sibling.rescue(character_id)):
+			_rescue_target = captured_sibling
 		return
 
 	var nearest_interactable: InteractableBase = _find_nearest_interactable()
+	if secondary and nearest_interactable is InteractiveHideSpot:
+		nearest_interactable = nearest_interactable.table_snack(self)
 	if nearest_interactable != null:
 		var use_seconds: float = nearest_interactable.get_use_seconds(self)
 		if use_seconds > 0.0:
 			var target: InteractableBase = nearest_interactable
-			begin_timed_action(use_seconds, _busy_clip_for(target), "PROMPT_BUSY_ACTION", func() -> void:
+			if begin_timed_action(use_seconds, _busy_clip_for(target), target.get_busy_label(), func() -> void:
 				if is_instance_valid(target) and target.can_interact(self):
-					target.interact(self))
-		elif nearest_interactable.interact(self):
+					target.interact(self)):
+				_busy_item = target
+				if target.is_in_group("stairs"):
+					target.start_trip(self,secondary)
+				target.update_use(self, 0.0)
+		elif nearest_interactable.interact(self) and not hide_motion:
 			_play_action_anim("interact", 0.38)
 		return
 
@@ -749,27 +954,83 @@ func _handle_interact_action() -> void:
 	if not (GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]):
 		return
 	# La posición se fija al empezar: mientras la arma no se mueve, así que es donde va a quedar.
+	if global_position.y > .08 or not is_on_floor():
+		return
 	var place_pos: Vector3 = _get_trap_place_world_pos()
+	if is_carrying_chair and GameState.tutorial_action == "door_barricade":
+		# Evitar gastar la silla si se pulsa A antes de llegar a la puerta.
+		EventBus.onomatopoeia_requested.emit("GUIDE_CHAIR_NEAR",global_position+Vector3.UP*1.45,Color("#ffd580"))
+		return
 	if is_carrying_chair and director.has_method("place_free_chair_trap"):
-		begin_timed_action(_trap_place_seconds("silla"), "Fixing_Kneeling", "PROMPT_BUSY_TRAP", func() -> void:
+		_putting_down = true
+		_place_chair = Transform3D(Basis.IDENTITY,Vector3(place_pos.x,.425,place_pos.z))
+		begin_timed_action(trap_place_seconds("silla"), "Fixing_Kneeling", "PROMPT_BUSY_TRAP", func() -> void:
 			if is_carrying_chair and bool(director.call("place_free_chair_trap", place_pos, character_id)):
 				consume_carried_chair())
 		return
 
 	var trap_id: String = selected_trap_id
-	if get_pocket_count(trap_id) > 0 and director.has_method("place_pocket_trap"):
-		begin_timed_action(_trap_place_seconds(trap_id), "Fixing_Kneeling", "PROMPT_BUSY_TRAP", func() -> void:
-			if get_pocket_count(trap_id) > 0 and bool(director.call("place_pocket_trap", trap_id, place_pos, character_id)):
-				consume_pocket_item(trap_id))
+	var crafting := get_pocket_count(trap_id)==0 and can_craft(trap_id)
+	if crafting or get_pocket_count(trap_id) > 0:
+		var precise := character_id == InputRouter.CHAR_MAXIMO
+		var seconds := trap_place_seconds(trap_id) + (.52 if crafting else 0.)
+		if begin_timed_action(seconds, "Fixing_Kneeling" if precise else "Crouch_Idle", "PROMPT_BUSY_TRAP", func() -> void:
+			if crafting:
+				if can_craft(trap_id) and director.place_pocket_trap(trap_id,place_pos,character_id,true):
+					spare_parts -= 2
+					EventBus.inventory_changed.emit(character_id)
+			elif get_pocket_count(trap_id) > 0 and director.place_pocket_trap(trap_id,place_pos,character_id):
+				consume_pocket_item(trap_id)
+				if character_id == InputRouter.CHAR_CONSTANTINO:
+					GameState.reward_twin(character_id, "trap_assembled")):
+			_laying = preload("res://scripts/traps/scatter.gd").new()
+			add_child(_laying)
+			_laying.top_level = true
+			_laying.global_position = place_pos
+			_laying.build(trap_id, float(ConfigLoader.get_trap_config(trap_id).trigger_radius), precise)
+			_laying.set_progress(0.0)
+			if trap_id == "detergente":
+				_show_soap_bottle()
 
 
-func _trap_place_seconds(trap_id: String) -> float:
-	return float(ConfigLoader.get_trap_config(trap_id).get("place_seconds", 1.0))
+func _show_soap_bottle() -> void:
+	_bottle = Node3D.new()
+	visual_root.add_child(_bottle)
+	for i in 3:
+		var part := MeshInstance3D.new()
+		var cylinder := CylinderMesh.new()
+		cylinder.bottom_radius = [0.068, 0.071, 0.032][i]
+		cylinder.top_radius = [0.07, 0.03, 0.032][i]
+		cylinder.height = [0.16, 0.064, 0.04][i]
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(["#3fb4cb", "#ffebd2", "#ed5898"][i])
+		part.mesh = cylinder
+		part.material_override = mat
+		part.position.y = [0.0, 0.112, 0.164][i]
+		_bottle.add_child(part)
+
+
+func trap_place_seconds(trap_id: String) -> float:
+	var base := float(ConfigLoader.get_trap_config(trap_id).get("place_seconds", 1.0))
+	return base * float(ConfigLoader.get_character_config(character_id).get("trap_time_multiplier", 1.0))
+
+
+func mouth_position() -> Vector3:
+	var center := visual_root.to_global(Vector3(0,.994,0))
+	if _skeleton and _bone_indices.has("Head"):
+		center = _skeleton.to_global(_skeleton.get_bone_global_pose(_bone_indices["Head"]).origin)
+	return center+visual_root.global_basis.orthonormalized()*Vector3(0,.043,-.136)
+
+
+func _small_pickup() -> bool:
+	return _busy_item is InteractiveBattery or _busy_item is InteractiveContainer or _busy_item is InteractiveTiimoItem or _busy_item is InteractiveSnack
 
 
 func _busy_clip_for(target: InteractableBase) -> String:
 	if target is InteractiveEntry:
-		return "Push" if (target as InteractiveEntry).is_door else "Interact"
+		return "Idle"
+	if target is InteractiveRug and character_id == InputRouter.CHAR_CONSTANTINO:
+		return "Crouch_Idle"
 	return "Fixing_Kneeling"
 
 
@@ -784,6 +1045,7 @@ func begin_timed_action(seconds: float, clip: String, label_key: String, on_done
 	_busy_clip = clip
 	_busy_label_key = label_key
 	_busy_on_done = on_done
+	_sync_hand_flashlight()
 	_set_sneaking_state(false)
 	return true
 
@@ -791,9 +1053,29 @@ func begin_timed_action(seconds: float, clip: String, label_key: String, on_done
 func cancel_timed_action() -> void:
 	if not is_busy:
 		return
+	if is_instance_valid(_rescue_target) and is_instance_valid(_rescue_target._seat):
+		_rescue_target._seat.set_loops(1.0)
+	_release_busy_target()
 	is_busy = false
 	_busy_timer = 0.0
+	_sync_hand_flashlight()
 	_busy_on_done = Callable()
+
+
+func _release_busy_target() -> void:
+	_putting_down = false
+	if is_carrying_chair:
+		carried_chair_visual.transform = chair_hold()
+	if _laying:
+		_laying.queue_free()
+		_laying = null
+	if _bottle:
+		_bottle.queue_free()
+		_bottle = null
+	if is_instance_valid(_busy_item):
+		_busy_item.cancel_use(self)
+	_busy_item = null
+	_rescue_target = null
 
 
 func get_busy_progress() -> float:
@@ -802,11 +1084,61 @@ func get_busy_progress() -> float:
 
 func _process_timed_action(delta: float) -> void:
 	_set_trap_preview_visible(false)
-	velocity.x = move_toward(velocity.x, 0.0, _friction * 2.0 * delta)
-	velocity.z = move_toward(velocity.z, 0.0, _friction * 2.0 * delta)
-	if not is_hidden:
-		move_and_slide()
 	_busy_timer -= delta
+	var progress := get_busy_progress()
+	var focus: Node3D = _rescue_target if _rescue_target != null else _busy_item
+	if _laying:
+		_laying.set_progress(progress)
+		if _bottle:
+			var pour := sin(PI * progress)
+			_bottle.position = Vector3(0.1 + 0.1*sin(TAU*progress), 0.56 - 0.22*pour, -0.25 - 0.19*pour)
+			_bottle.rotation.x = -2.12 * pour
+	if _rescue_target != null and _find_captured_sibling_in_range() != _rescue_target:
+		cancel_timed_action()
+		return
+	if _busy_item != null and not _busy_item.can_interact(self):
+		cancel_timed_action()
+		return
+	velocity.x = 0.0
+	velocity.z = 0.0
+	var on_stair := focus != null and focus.is_in_group("stairs")
+	if focus != null and not on_stair:
+		var closing_door: bool = focus is InteractiveEntry and focus.is_door and focus.is_open
+		var to_target: Vector3 = (focus.handle_position() if closing_door else focus.global_position) - global_position
+		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
+		to_target.y = 0.0
+		var distance := to_target.length()
+		if distance > 0.01:
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, atan2(-to_target.x, -to_target.z), minf(1.0, delta * 16.0))
+		if closing_door and focus.to_local(global_position).z > 0.0:
+			var move: Vector3 = (focus.door_stance(progress) - global_position) * 16.0
+			move = move.limit_length(_walk_speed)
+			velocity.x = move.x
+			velocity.z = move.z
+		elif focus is InteractiveRadio and focus.dial:
+			# El eje permanece quieto mientras la mano sigue la manivela.
+			var to_dial: Vector3 = focus.dial.global_position+focus.dial.global_basis.z.normalized()*.278-global_position
+			to_dial.y = 0.
+			velocity = (to_dial*17.).limit_length(_walk_speed) if progress < .58 else Vector3.ZERO
+		elif focus is InteractiveContainer and (focus.slider or focus.drawer):
+			# Acercarse de frente para que la mano alcance el tirador.
+			var approach := focus.to_global(Vector3(0.,0.,.645 if focus.drawer else .535))-global_position
+			approach.y = 0.
+			velocity = (approach*12.).limit_length(_walk_speed) if progress < .43 else Vector3.ZERO
+		elif progress < 0.38 and (_rescue_target != null or focus is InteractiveBackpack or focus is InteractiveEntry or focus is InteractiveChair or focus.is_in_group("remnants") or _small_pickup()):
+			var stop := .88 if is_carrying_chair else (.59 if focus is InteractiveEntry else .48)
+			var step := to_target.normalized() * clampf((distance - stop) * 9.0, 0.0, _walk_speed)
+			velocity.x = step.x
+			velocity.z = step.z
+	if not is_hidden and not on_stair:
+		move_and_slide()
+	if _busy_item is InteractiveChair and progress > .36 and global_position.distance_to(_busy_item.global_position) > .88:
+		cancel_timed_action()
+		return
+	if _rescue_target != null:
+		_rescue_target._seat.set_loops(1.0 - smoothstep(0.22, 0.96, progress))
+	elif _busy_item != null:
+		_busy_item.update_use(self, progress)
 	if _is_prompt_owner() and EventBus != null:
 		var pct: int = int(round(get_busy_progress() * 100.0))
 		EventBus.interact_prompt_changed.emit(tr(_busy_label_key) % pct, global_position + Vector3(0.0, 1.6, 0.0), true)
@@ -817,6 +1149,8 @@ func _process_timed_action(delta: float) -> void:
 		_busy_on_done = Callable()
 		if done.is_valid():
 			done.call()
+		_release_busy_target()
+		_sync_hand_flashlight()
 
 
 func _find_captured_sibling_in_range() -> BaseCharacter:
@@ -839,9 +1173,13 @@ func _find_nearest_interactable() -> InteractableBase:
 		if not (node is InteractableBase):
 			continue
 		var item: InteractableBase = node as InteractableBase
+		if is_carrying_chair and not (item is InteractiveEntry and item.is_door and not item.is_open):
+			continue
 		if not item.can_interact(self):
 			continue
 		var dist_xz: float = Vector2(item.global_position.x - global_position.x, item.global_position.z - global_position.z).length()
+		if item is InteractiveHideSpot or item is InteractiveSnack:
+			dist_xz = item.approach_distance(self)
 		if dist_xz <= item.interact_radius and dist_xz < best_dist:
 			best_dist = dist_xz
 			best = item
@@ -858,18 +1196,30 @@ func _get_trap_place_world_pos() -> Vector3:
 	return global_position + forward_xz * _trap_place_distance
 
 
+func nearby_window() -> InteractiveEntry:
+	if not is_controlled or is_hidden or is_busy or is_paralyzed or is_hyperfocused:
+		return null
+	for entry in get_tree().get_nodes_in_group("entries"):
+		if entry is InteractiveEntry and entry.entry_id == "front_window" and global_position.distance_to(entry.global_position) <= entry.interact_radius:
+			return entry
+	return null
+
+
 func _is_prompt_owner() -> bool:
 	if not InputRouter.is_ready:
 		return character_id == InputRouter.CHAR_MAXIMO
-	if InputRouter.coop_mode == InputRouter.MODE_1P:
-		return character_id == InputRouter.active_character_id
-	return character_id == InputRouter.CHAR_MAXIMO
+	return character_id == InputRouter.hint_player()
 
 
 func _update_prompt_and_preview() -> void:
-	var captured_sibling: BaseCharacter = _find_captured_sibling_in_range()
+	var captured_sibling: BaseCharacter = null if is_carrying_chair else _find_captured_sibling_in_range()
 	var nearest_interactable: InteractableBase = _find_nearest_interactable()
 
+	if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
+		if captured_sibling != null:
+			coop_prompt = tr("PROMPT_RESCUE_TWIN")
+		elif nearest_interactable != null:
+			coop_prompt = nearest_interactable.get_prompt_text(self)
 	if _is_prompt_owner() and EventBus != null:
 		if captured_sibling != null:
 			EventBus.interact_prompt_changed.emit(tr("PROMPT_RESCUE_TWIN"), captured_sibling.global_position + Vector3(0.0, 1.5, 0.0), true)
@@ -879,15 +1229,16 @@ func _update_prompt_and_preview() -> void:
 			EventBus.interact_prompt_changed.emit("", Vector3.ZERO, false)
 
 	var can_show_preview: bool = (
-		captured_sibling == null
+		is_on_floor() and global_position.y <= .08
+		and not (is_carrying_chair and GameState.tutorial_action == "door_barricade")
+		and captured_sibling == null
 		and nearest_interactable == null
-		and (is_carrying_chair or get_pocket_count(selected_trap_id) > 0)
+		and (is_carrying_chair or get_pocket_count(selected_trap_id) > 0 or can_craft(selected_trap_id))
 	)
 	_set_trap_preview_visible(can_show_preview)
 	if can_show_preview and _preview_mat != null:
 		var col: Color = Color("#a16207") if is_carrying_chair else Color(str(ConfigLoader.get_trap_config(selected_trap_id).get("color", "#38bdf8")))
-		_preview_mat.albedo_color = Color(col.r, col.g, col.b, 0.58)
-		_preview_mat.emission = col
+		_preview_mat.set_shader_parameter("tint", col)
 
 
 func _set_trap_preview_visible(vis: bool) -> void:
@@ -898,14 +1249,7 @@ func _set_trap_preview_visible(vis: bool) -> void:
 func _setup_trap_preview() -> void:
 	if trap_preview_mesh == null:
 		return
-	_preview_mat = StandardMaterial3D.new()
-	_preview_mat.albedo_color = Color(0.22, 0.74, 0.97, 0.55)
-	_preview_mat.emission_enabled = true
-	_preview_mat.emission = Color(0.22, 0.74, 0.97, 1.0)
-	_preview_mat.emission_energy_multiplier = 1.1
-	_preview_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_preview_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	trap_preview_mesh.material_override = _preview_mat
+	_preview_mat = _floor_mark(trap_preview_mesh,.68,1)
 	trap_preview_mesh.visible = false
 
 
@@ -953,14 +1297,19 @@ func _apply_visual_palette(cfg: Dictionary) -> void:
 	_set_mesh_color(flashlight_mesh, Color("#334155"), 0.45)
 
 	if selection_ring != null:
-		_ring_mat = StandardMaterial3D.new()
-		_ring_mat.albedo_color = Color(accent.r, accent.g, accent.b, 0.78)
-		_ring_mat.emission_enabled = true
-		_ring_mat.emission = accent
-		_ring_mat.emission_energy_multiplier = 1.4
-		_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		selection_ring.material_override = _ring_mat
+		_ring_mat = _floor_mark(selection_ring,1.,0)
+		_ring_mat.set_shader_parameter("tint",accent)
+
+
+func _floor_mark(node: MeshInstance3D, size: float, kind: int) -> ShaderMaterial:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE*size
+	node.mesh = plane
+	var mark := ShaderMaterial.new()
+	mark.shader = preload("res://shaders/chalk_mark.gdshader")
+	mark.set_shader_parameter("kind",kind)
+	node.material_override = mark
+	return mark
 
 
 func _set_mesh_color(mesh_node: MeshInstance3D, color_val: Color, roughness_val: float) -> void:
@@ -992,6 +1341,8 @@ func _setup_flashlight(cfg: Dictionary) -> void:
 
 	if flashlight_fill != null:
 		flashlight_fill.light_color = fl_color
+		# Mantener el relleno delante de la mano para que no queme la cara.
+		flashlight_fill.position = Vector3(0.0, -0.05, -0.20)
 		flashlight_fill.light_energy = float(cfg.get("flashlight_fill_energy", 0.35))
 		flashlight_fill.omni_range = float(cfg.get("flashlight_fill_range", 2.6))
 		flashlight_fill.omni_attenuation = float(optics.get("fill_attenuation", 2.0))
@@ -1025,8 +1376,12 @@ func _setup_flashlight(cfg: Dictionary) -> void:
 		flashlight_cone_visual.material_override = _beam_mat
 		flashlight_cone_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	is_flashlight_on = bool(cfg.get("starts_with_flashlight_on", true))
-	_apply_flashlight_visibility()
+	if _skeleton != null and _bone_indices.has("RightHand"):
+		_hand_flashlight = HandFlashlight.new()
+		visual_root.add_child(_hand_flashlight)
+		_hand_flashlight.setup(_skeleton, _bone_indices["RightHand"], flashlight_rig, deg_to_rad(pitch_deg), _model_root.scale.x)
+
+	_set_flashlight_enabled(bool(cfg.get("starts_with_flashlight_on", true)))
 
 
 func _get_or_build_flashlight_projector(optics: Dictionary) -> ImageTexture:
@@ -1066,24 +1421,21 @@ func _set_flashlight_enabled(enabled: bool) -> void:
 		if is_controlled and EventBus != null:
 			EventBus.onomatopoeia_requested.emit("ONOM_NO_BATTERY", global_position + Vector3(0.0, 1.5, 0.0), Color("#ef4444"))
 		enabled = false
-	if is_flashlight_on == enabled:
-		return
-	is_flashlight_on = enabled
-	_apply_flashlight_visibility()
-	if EventBus != null:
-		EventBus.character_flashlight_changed.emit(character_id, is_flashlight_on)
+	_flashlight_requested = enabled
+	_sync_hand_flashlight()
 
 
-func _apply_flashlight_visibility() -> void:
-	if flashlight_spot != null:
-		flashlight_spot.visible = is_flashlight_on
-	if flashlight_fill != null:
-		flashlight_fill.visible = is_flashlight_on
-	if flashlight_cone_visual != null:
-		flashlight_cone_visual.visible = is_flashlight_on
-	if _flashlight_lens_mat != null:
-		_flashlight_lens_mat.emission_enabled = is_flashlight_on
-		_flashlight_lens_mat.albedo_color = Color("#fff3b0") if is_flashlight_on else Color("#475569")
+func _sync_hand_flashlight() -> void:
+	var held := not (is_carrying_chair or is_hyperfocused or is_captured or is_being_carried or is_busy or is_hidden or hide_motion != null)
+	var lit := held and _flashlight_requested
+	if _hand_flashlight != null:
+		_hand_flashlight.set_held(held, lit)
+	elif flashlight_rig != null:
+		flashlight_rig.visible = lit
+	if lit != is_flashlight_on:
+		is_flashlight_on = lit
+		if EventBus != null:
+			EventBus.character_flashlight_changed.emit(character_id, lit)
 
 
 func _update_crouch_visual_and_capsule(delta: float) -> void:
@@ -1092,7 +1444,7 @@ func _update_crouch_visual_and_capsule(delta: float) -> void:
 	_crouch_blend = lerpf(_crouch_blend, 1.0 if is_sneaking else 0.0, lerp_alpha)
 	if body_pivot != null:
 		body_pivot.scale.y = 1.0 if _skeleton != null else lerpf(body_pivot.scale.y, target_scale_y, lerp_alpha)
-	if flashlight_rig != null:
+	if flashlight_rig != null and _hand_flashlight == null:
 		var target_fl_y: float = _crouch_flashlight_y if is_sneaking else _stand_flashlight_y
 		flashlight_rig.position.y = lerpf(flashlight_rig.position.y, target_fl_y, lerp_alpha)
 	if _capsule != null and collision_shape != null:
@@ -1161,6 +1513,7 @@ func _setup_character_model(cfg: Dictionary) -> void:
 		_hips_rest_pos = _skeleton.get_bone_rest(int(_bone_indices["Hips"])).origin
 
 	_compute_skeleton_orientation_axes()
+	_face.bind(_skeleton,instance,model_path.get_file().get_basename())
 	_retarget_animator = HumanoidAnimator.new()
 	_retarget_animator.name = "HumanoidAnimator"
 	add_child(_retarget_animator)
@@ -1171,7 +1524,6 @@ func _setup_character_model(cfg: Dictionary) -> void:
 		_anim_front_axis = axes.get("front", _anim_front_axis)
 
 	_setup_pencil_prop(cfg)
-	_setup_hand_flashlight_prop(cfg)
 	_setup_backpack_socket_prop(cfg)
 	_setup_notebook_socket_prop()
 	_update_procedural_skeleton_anim(0.016)
@@ -1262,67 +1614,6 @@ func _setup_pencil_prop(cfg: Dictionary) -> void:
 		_set_pencil_in_hand(false)
 
 
-func _setup_hand_flashlight_prop(cfg: Dictionary) -> void:
-	_flashlight_hand_pivot = _create_aligned_bone_socket("RightHand", "HandFlashlightSocket")
-	if _flashlight_hand_pivot == null:
-		return
-
-	var fl_holder: Node3D = Node3D.new()
-	fl_holder.name = "HandFlashlightProp"
-	var fl_off: Array = cfg.get("flashlight_hand_offset", [0.0, 0.03, 0.04])
-	var fl_rot: Array = cfg.get("flashlight_hand_rot_deg", [0.0, 0.0, 0.0])
-	fl_holder.position = Vector3(float(fl_off[0]), float(fl_off[1]), float(fl_off[2]))
-	fl_holder.rotation_degrees = Vector3(float(fl_rot[0]), float(fl_rot[1]), float(fl_rot[2]))
-
-	var body_mat: StandardMaterial3D = StandardMaterial3D.new()
-	body_mat.albedo_color = Color("#1e293b")
-	body_mat.roughness = 0.45
-	var ring_mat: StandardMaterial3D = StandardMaterial3D.new()
-	ring_mat.albedo_color = Color("#94a3b8")
-	ring_mat.metallic = 0.65
-	ring_mat.roughness = 0.35
-	_flashlight_lens_mat = StandardMaterial3D.new()
-	_flashlight_lens_mat.albedo_color = Color("#fff3b0")
-	_flashlight_lens_mat.emission_enabled = is_flashlight_on
-	_flashlight_lens_mat.emission = Color("#fde047")
-	_flashlight_lens_mat.emission_energy_multiplier = 2.0
-
-	var handle: MeshInstance3D = MeshInstance3D.new()
-	var handle_mesh: CylinderMesh = CylinderMesh.new()
-	handle_mesh.top_radius = 0.022
-	handle_mesh.bottom_radius = 0.020
-	handle_mesh.height = 0.14
-	handle.mesh = handle_mesh
-	handle.material_override = body_mat
-	handle.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	fl_holder.add_child(handle)
-
-	var head: MeshInstance3D = MeshInstance3D.new()
-	var fl_head_mesh: CylinderMesh = CylinderMesh.new()
-	fl_head_mesh.top_radius = 0.036
-	fl_head_mesh.bottom_radius = 0.024
-	fl_head_mesh.height = 0.045
-	head.mesh = fl_head_mesh
-	head.material_override = ring_mat
-	head.position = Vector3(0.0, 0.0, 0.085)
-	head.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	fl_holder.add_child(head)
-
-	var lens: MeshInstance3D = MeshInstance3D.new()
-	var lens_mesh: CylinderMesh = CylinderMesh.new()
-	lens_mesh.top_radius = 0.031
-	lens_mesh.bottom_radius = 0.031
-	lens_mesh.height = 0.008
-	lens.mesh = lens_mesh
-	lens.material_override = _flashlight_lens_mat
-	lens.position = Vector3(0.0, 0.0, 0.109)
-	lens.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	fl_holder.add_child(lens)
-
-	_flashlight_hand_pivot.add_child(fl_holder)
-	_flashlight_hand_prop = fl_holder
-
-
 func _setup_backpack_socket_prop(cfg: Dictionary) -> void:
 	_backpack_spine_pivot = _create_aligned_bone_socket("Spine2", "SpineBackpackSocket")
 	if _backpack_spine_pivot == null:
@@ -1333,47 +1624,9 @@ func _setup_backpack_socket_prop(cfg: Dictionary) -> void:
 	var off_arr: Array = cfg.get("backpack_spine_offset", [0.0, 0.02, -0.13])
 	bp_root.position = Vector3(float(off_arr[0]), float(off_arr[1]), float(off_arr[2]))
 
-	var pack_mat: StandardMaterial3D = StandardMaterial3D.new()
-	pack_mat.albedo_color = Color("#2f5fa8")
-	pack_mat.roughness = 0.74
-	var accent_mat: StandardMaterial3D = StandardMaterial3D.new()
-	accent_mat.albedo_color = Color("#467380")
-	accent_mat.roughness = 0.72
-	var strap_mat: StandardMaterial3D = StandardMaterial3D.new()
-	strap_mat.albedo_color = Color("#1e293b")
-	strap_mat.roughness = 0.68
-
-	var main_box: MeshInstance3D = MeshInstance3D.new()
-	var m_mesh: BoxMesh = BoxMesh.new()
-	m_mesh.size = Vector3(0.24, 0.30, 0.13)
-	main_box.mesh = m_mesh
-	main_box.material_override = pack_mat
-	bp_root.add_child(main_box)
-
-	var pocket: MeshInstance3D = MeshInstance3D.new()
-	var p_mesh: BoxMesh = BoxMesh.new()
-	p_mesh.size = Vector3(0.19, 0.15, 0.05)
-	pocket.mesh = p_mesh
-	pocket.material_override = accent_mat
-	pocket.position = Vector3(0.0, -0.05, -0.075)
-	bp_root.add_child(pocket)
-
-	var top_handle: MeshInstance3D = MeshInstance3D.new()
-	var h_mesh: BoxMesh = BoxMesh.new()
-	h_mesh.size = Vector3(0.09, 0.05, 0.03)
-	top_handle.mesh = h_mesh
-	top_handle.material_override = strap_mat
-	top_handle.position = Vector3(0.0, 0.17, 0.01)
-	bp_root.add_child(top_handle)
-
-	for sx: float in [-0.075, 0.075]:
-		var strap: MeshInstance3D = MeshInstance3D.new()
-		var s_mesh: BoxMesh = BoxMesh.new()
-		s_mesh.size = Vector3(0.035, 0.25, 0.025)
-		strap.mesh = s_mesh
-		strap.material_override = strap_mat
-		strap.position = Vector3(sx, 0.0, 0.072)
-		bp_root.add_child(strap)
+	var bag := HOME_ART.spawn(bp_root,"Mochila")
+	bag.rotation.y = PI
+	bag.scale = Vector3(.65,.635,.55)
 
 	bp_root.visible = has_backpack
 	_backpack_spine_pivot.add_child(bp_root)
@@ -1430,63 +1683,7 @@ func _upgrade_carried_chair_visual(cfg: Dictionary) -> void:
 		if old_m != null:
 			old_m.visible = false
 
-	var holder: Node3D = carried_chair_visual.get_node_or_null("StyledCarriedChair") as Node3D
-	if holder != null:
-		return
-	holder = Node3D.new()
-	holder.name = "StyledCarriedChair"
-	carried_chair_visual.add_child(holder)
-
-	var wood_mat: StandardMaterial3D = StandardMaterial3D.new()
-	wood_mat.albedo_color = Color("#96643c")
-	wood_mat.roughness = 0.74
-	var cushion_mat: StandardMaterial3D = StandardMaterial3D.new()
-	cushion_mat.albedo_color = Color("#cdc3b0")
-	cushion_mat.roughness = 0.88
-
-	var seat_frame: MeshInstance3D = MeshInstance3D.new()
-	var sf_m: BoxMesh = BoxMesh.new()
-	sf_m.size = Vector3(0.42, 0.05, 0.42)
-	seat_frame.mesh = sf_m
-	seat_frame.material_override = wood_mat
-	holder.add_child(seat_frame)
-
-	var seat_pad: MeshInstance3D = MeshInstance3D.new()
-	var sp_m: BoxMesh = BoxMesh.new()
-	sp_m.size = Vector3(0.38, 0.04, 0.38)
-	seat_pad.mesh = sp_m
-	seat_pad.material_override = cushion_mat
-	seat_pad.position = Vector3(0.0, 0.04, 0.0)
-	holder.add_child(seat_pad)
-
-	for lx: float in [-0.16, 0.16]:
-		for lz: float in [-0.16, 0.16]:
-			var leg: MeshInstance3D = MeshInstance3D.new()
-			var leg_m: CylinderMesh = CylinderMesh.new()
-			leg_m.top_radius = 0.022
-			leg_m.bottom_radius = 0.016
-			leg_m.height = 0.34
-			leg.mesh = leg_m
-			leg.material_override = wood_mat
-			leg.position = Vector3(lx, -0.18, lz)
-			holder.add_child(leg)
-
-	for bx: float in [-0.16, 0.16]:
-		var stile: MeshInstance3D = MeshInstance3D.new()
-		var st_m: BoxMesh = BoxMesh.new()
-		st_m.size = Vector3(0.042, 0.38, 0.042)
-		stile.mesh = st_m
-		stile.material_override = wood_mat
-		stile.position = Vector3(bx, 0.19, 0.18)
-		holder.add_child(stile)
-
-	var rail: MeshInstance3D = MeshInstance3D.new()
-	var r_m: BoxMesh = BoxMesh.new()
-	r_m.size = Vector3(0.36, 0.10, 0.042)
-	rail.mesh = r_m
-	rail.material_override = wood_mat
-	rail.position = Vector3(0.0, 0.33, 0.18)
-	holder.add_child(rail)
+	HOME_ART.spawn(carried_chair_visual,"Silla")
 
 
 func _set_pencil_in_hand(in_hand: bool) -> void:
@@ -1536,34 +1733,119 @@ func _pose_bone_chain(key: String, parent_world_q: Quaternion, add_world_q: Quat
 
 
 func _update_procedural_skeleton_anim(delta: float) -> void:
+	_sync_hand_flashlight()
 	if _skeleton == null:
 		return
 
 	if _retarget_animator != null and _retarget_animator.is_valid:
+		_action_anim_timer = maxf(0.,_action_anim_timer-delta)
+		if is_paralyzed or is_being_carried or is_captured:
+			_face.update(delta,0)
+		elif _action_anim_type == "taunt" and _action_anim_timer>0:
+			_face.update(delta,1)
+		elif is_hyperfocused or is_carrying_chair:
+			_face.update(delta,2,.32)
+		elif fear_level > 55.:
+			_face.update(delta,0,smoothstep(55.,85.,fear_level))
+		else:
+			_face.update(delta,-1)
 		var h_speed: float = Vector2(velocity.x, velocity.z).length()
 		var b_alpha: float = clampf(12.0 * delta, 0.0, 1.0)
-		var fl_pose: bool = is_flashlight_on and not is_carrying_chair and not is_hyperfocused and not is_captured and not is_paralyzed and not is_being_carried
+		var fl_pose: bool = is_flashlight_on and not (is_paralyzed or is_busy or is_captured or is_being_carried)
 		_flashlight_pose_blend = lerpf(_flashlight_pose_blend, 1.0 if fl_pose else 0.0, b_alpha)
 		_carry_blend = lerpf(_carry_blend, 1.0 if is_carrying_chair else 0.0, b_alpha)
 		_hyperfocus_blend = lerpf(_hyperfocus_blend, 1.0 if is_hyperfocused else 0.0, b_alpha)
 
 		_anim_crouch_target = lerpf(_anim_crouch_target, 1.0 if is_sneaking else 0.0, clampf(8.0 * delta, 0.0, 1.0))
-		if is_being_carried:
-			_retarget_animator.play_clip("Jump", 0.15, 1.35)
-		elif is_captured:
-			_retarget_animator.play_clip("Sitting_Idle", 0.2, 1.0)
+		var progress := get_busy_progress()
+		var eating := _busy_item is InteractiveSnack
+		var tuning: bool = _busy_item is InteractiveRadio
+		var searching: bool = _busy_item is InteractiveContainer and _busy_item.lid != null
+		var packing := _busy_item is InteractiveBackpack
+		var lifting := _busy_item is InteractiveChair
+		var setting := is_carrying_chair and (_putting_down or _busy_item is InteractiveEntry)
+		var grasp := smoothstep(.21,.42,progress) if lifting else (1. if is_carrying_chair else 0.)
+		var chair: Node3D = _busy_item._visual if lifting else carried_chair_visual
+		if is_carrying_chair:
+			# La carga sigue al torso con inercia. Las manos usan esta misma pose.
+			var travel := visual_root.global_basis.inverse()*velocity
+			var lean := Vector2(travel.x,-travel.z)/maxf(_walk_speed*LOAD_SPEED,.1)
+			_load_lean = _load_lean.lerp(lean.limit_length(),1.-exp(-delta*6.))
+			_load_step = lerpf(_load_step,clampf(h_speed*1.24,0.,1.),1.-exp(-delta*9.))
+			_load_phase += delta * h_speed * 5.7
+			carried_chair_visual.transform = chair_hold()
+			if setting:
+				var dest: Transform3D = _place_chair if _putting_down else _busy_item._barricade_visual.global_transform
+				var lower := smoothstep(.27,.89,progress)
+				chair.global_transform = chair.global_transform.interpolate_with(dest,lower)
+				chair.global_position.y += .087*sin(PI*lower)
+				grasp *= 1.-smoothstep(.87,1.,progress)
+		if is_captured or _sitting_down:
+			_retarget_animator.play_clip("Sitting_Idle", 0.28)
+		elif is_being_carried:
+			_retarget_animator.play_clip("Idle", 0.12)
 		elif is_paralyzed:
 			_retarget_animator.play_clip("Crouch_Idle", 0.15, 1.0)
+		elif jump.flight or jump.windup>0.:
+			_retarget_animator.set_locomotion(0.,0.)
 		elif is_hyperfocused:
 			_retarget_animator.set_locomotion(0.0, 0.0)
 		elif is_busy:
-			_retarget_animator.play_clip(_busy_clip, 0.14, 1.0)
+			if _busy_item != null and _busy_item.is_in_group("stairs"):
+				_retarget_animator.set_locomotion(1.72,.07,.08)
+			elif h_speed > 0.5:
+				_retarget_animator.set_locomotion(h_speed, 0.0)
+			elif eating:
+				_retarget_animator.set_locomotion(0.,.17*sin(PI*progress))
+			elif tuning:
+				_retarget_animator.set_locomotion(0.,.14*sin(progress*PI))
+			elif lifting or setting or _small_pickup():
+				var bend := smoothstep(.1,.38,progress)*(1.-smoothstep(.47,.9,progress))
+				if lifting:
+					bend = .76*smoothstep(.08,.31,progress)*(1.-smoothstep(.32,.68,progress))
+				if setting:
+					bend = smoothstep(.3,.77,progress)*(1.-smoothstep(.80,1.,progress))
+				if searching:
+					bend = smoothstep(.04,.31,progress)*(1.-smoothstep(.504,.834,progress))
+					if _busy_item.drawer:
+						bend = smoothstep(.04,.31,progress)*(1.-smoothstep(.78,1.,progress))*clampf(1.45-_busy_item.grip_position().y,.52,1.12)
+				_retarget_animator.set_locomotion(0.,bend*(.35 if _busy_item is InteractiveContainer and not searching else .88))
+			elif packing:
+				_retarget_animator.set_locomotion(0.0, 1.0 - smoothstep(0.26, 0.56, progress))
+			else:
+				_retarget_animator.play_clip(_busy_clip, 0.14, 1.0)
 		else:
-			_retarget_animator.set_locomotion(h_speed if h_speed > 0.15 else 0.0, _anim_crouch_target)
+			_retarget_animator.set_locomotion((minf(h_speed,1.72) if is_carrying_chair else h_speed) if h_speed > 0.15 else 0.0, _anim_crouch_target)
 
+		var snack_weight := 0.
+		if eating:
+			snack_weight = smoothstep(.09,.357,progress)*(1.-smoothstep(.754 if _busy_item.snack_kind=="pizza" else .905,1.,progress))
 		var overlay_cfg: Dictionary = {
+			"jump_lift": jump.lift,
+			"jump_bend": jump.bend if not is_busy else 0.,
+			"crawl": hide_motion.crawl if hide_motion else 0.0,
+			"stride": sin(hide_motion.stride) if hide_motion and hide_motion.moving else 0.0,
 			"flashlight_blend": _flashlight_pose_blend,
+			"held": is_being_carried and not _sitting_down,
+			"working": (_rescue_target != null and h_speed <= 0.5) or (_busy_item is InteractiveEntry and progress > 0.19),
+			"work_wave": sin(progress * TAU * 3.0) * (0.25 if _busy_item is InteractiveEntry else 1.0),
+			"reach_height": 0.58 if _busy_item is InteractiveEntry else -0.08,
+			"lay": progress if _laying else 0.0,
+			"pack_item": selected_trap_id,
+			"taunt": 1. if _action_anim_type == "taunt" and _action_anim_timer > 0. else 0.,
+			"precise": character_id == InputRouter.CHAR_MAXIMO,
+			"pack_progress": progress if packing else 0.0,
+			"struggling": is_in_escape_qte,
 			"carry_chair_blend": _carry_blend,
+			"chair_weight": grasp,
+			"head_pitch_add": .18*grasp*(1.-smoothstep(.36,.73,progress)) if lifting else (.1*sin(progress*PI) if searching else .0),
+			"chair_pose": _skeleton.global_transform.affine_inverse() * chair.global_transform if grasp > 0 else Transform3D.IDENTITY,
+			"pickup": sin(progress*PI) if _small_pickup() and not eating else 0.,
+			"pickup_height": (-.27+.48*smoothstep(.49,.88,progress)) if searching else (clampf(_busy_item.global_position.y-.65,-.6,.3) if _small_pickup() else 0.),
+			"lid_reach": _busy_item.handle_weight(progress) if searching else 0.,
+			"lid_grip": _skeleton.to_local(_busy_item.grip_position()) if searching else Vector3.ZERO,
+			"take_reach": smoothstep(.12,.42,progress)*(1.-smoothstep(.77,.98,progress)) if tuning else (smoothstep(.273,.522,progress)*(1.-smoothstep(.852,1.,progress)) if searching else snack_weight),
+			"take_grip": _skeleton.to_local(_busy_item.grip_position()) if tuning else (_skeleton.to_local(_busy_item.stash.global_position+Vector3.UP*.096) if searching else (_skeleton.to_local(_busy_item.grip) if eating else Vector3.ZERO)),
 			"hyperfocus_blend": _hyperfocus_blend,
 			"sketch_osc": sin(Time.get_ticks_msec() * 0.016),
 			"head_yaw_add": sin(Time.get_ticks_msec() * 0.025) * 0.22 if is_paralyzed else 0.0,
@@ -1572,19 +1854,9 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			"panic_wave": sin(Time.get_ticks_msec() * 0.02),
 		}
 		_retarget_animator.apply_overlay(delta, overlay_cfg)
-		_aim_hand_flashlight_forward()
-
-		if _flashlight_hand_prop != null and is_instance_valid(_flashlight_hand_prop):
-			_flashlight_hand_prop.visible = (not is_carrying_chair and not is_hyperfocused and not is_captured and not is_being_carried)
-			if flashlight_rig != null and visual_root != null and _flashlight_hand_prop.visible:
-				var h_local: Vector3 = visual_root.to_local(_flashlight_hand_prop.global_position)
-				flashlight_rig.position = flashlight_rig.position.lerp(h_local, clampf(20.0 * delta, 0.0, 1.0))
-
 		if _notebook_prop != null and is_instance_valid(_notebook_prop):
 			_notebook_prop.visible = is_hyperfocused
 
-		if carried_chair_visual != null and is_carrying_chair:
-			carried_chair_visual.position.y = lerpf(carried_chair_visual.position.y, 0.56 - _crouch_blend * 0.18, b_alpha)
 		return
 
 	if _action_anim_timer > 0.0:
@@ -1608,7 +1880,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 		_anim_phase += delta * 2.4
 
 	var blend_alpha: float = clampf(12.0 * delta, 0.0, 1.0)
-	var show_fl_pose: bool = is_flashlight_on and not is_carrying_chair and not is_hyperfocused and not is_captured and not is_paralyzed
+	var show_fl_pose: bool = is_flashlight_on and not is_paralyzed
 	_flashlight_pose_blend = lerpf(_flashlight_pose_blend, 1.0 if show_fl_pose else 0.0, blend_alpha)
 	_carry_blend = lerpf(_carry_blend, 1.0 if is_carrying_chair else 0.0, blend_alpha)
 	_hyperfocus_blend = lerpf(_hyperfocus_blend, 1.0 if is_hyperfocused else 0.0, blend_alpha)
@@ -1729,12 +2001,6 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 	var r_arm_q: Quaternion = _pose_bone_chain("RightArm", spine2_q, r_arm_world_q)
 	_pose_bone_chain("RightForeArm", r_arm_q, Quaternion(spine2_q * _anim_left_axis, r_elbow))
 
-	if _flashlight_hand_prop != null and is_instance_valid(_flashlight_hand_prop):
-		_flashlight_hand_prop.visible = (not is_carrying_chair and not is_hyperfocused and not is_captured)
-		if flashlight_rig != null and visual_root != null and _flashlight_hand_prop.visible:
-			var hand_local: Vector3 = visual_root.to_local(_flashlight_hand_prop.global_position)
-			flashlight_rig.position = flashlight_rig.position.lerp(hand_local, clampf(20.0 * delta, 0.0, 1.0))
-
 	if _notebook_prop != null and is_instance_valid(_notebook_prop):
 		_notebook_prop.visible = is_hyperfocused
 
@@ -1767,10 +2033,11 @@ func _refresh_control_indicator() -> void:
 	is_controlled = (not is_captured and not is_being_carried) and (InputRouter.is_character_controlled(character_id) if InputRouter.is_ready else (character_id == InputRouter.CHAR_MAXIMO))
 	if selection_ring != null:
 		selection_ring.visible = is_controlled or is_captured or is_being_carried
+		if not is_being_carried:
+			selection_ring.position.y = _ring_floor_y
 	if _ring_mat != null:
 		var ring_col: Color = Color("#f59e0b") if (is_captured or is_being_carried) else _accent_color
-		_ring_mat.albedo_color = Color(ring_col.r, ring_col.g, ring_col.b, 0.85)
-		_ring_mat.emission = ring_col
+		_ring_mat.set_shader_parameter("tint",ring_col)
 
 
 func _trigger_ability_1() -> void:
@@ -1800,7 +2067,7 @@ func _trigger_ability_1() -> void:
 				_set_sneaking_state(false)
 				_play_action_anim("taunt", 0.65)
 				if GameState != null:
-					GameState.add_exp("burla_de_remate")
+					GameState.reward_twin(character_id, "burla_de_remate")
 				if EventBus != null:
 					EventBus.onomatopoeia_requested.emit("ONOM_TAUNT", global_position + Vector3(0.0, 1.5, 0.0), Color("#facc15"))
 					EventBus.ability_state_changed.emit(character_id)
@@ -1809,8 +2076,9 @@ func _trigger_ability_1() -> void:
 		_ability1_cd = float(_abilities_cfg.get("constantino_chamuyo_cooldown", 6.0)) * _cooldown_mult
 		_play_action_anim("taunt", 0.65)
 		if EventBus != null:
-			EventBus.decoy_noise_emitted.emit(global_position, _base_chamuyo_radius)
+			EventBus.decoy_noise_emitted.emit(global_position, _base_chamuyo_radius, character_id)
 			EventBus.onomatopoeia_requested.emit("ONOM_CHAMUYO", global_position + Vector3(0.0, 1.5, 0.0), Color("#f97316"))
+			EventBus.practiced.emit("lure")
 			EventBus.ability_state_changed.emit(character_id)
 
 
@@ -1823,6 +2091,7 @@ func _trigger_ability_2() -> void:
 			return
 		_cancel_hyperfocus()
 		_play_action_anim("fart", 0.48)
+		EventBus.practiced.emit("comic")
 		_ability2_cd = float(_abilities_cfg.get("maximo_nervous_fart_cooldown", 14.0))
 		_spawn_gas_cloud(
 			float(_abilities_cfg.get("maximo_nervous_fart_radius", 2.6)),
@@ -1840,7 +2109,9 @@ func _trigger_ability_2() -> void:
 	if character_id == InputRouter.CHAR_CONSTANTINO:
 		if fart_charges <= 0:
 			return
-		fart_charges -= 1
+		if not GameState.tutorial_active:
+			fart_charges -= 1
+		EventBus.practiced.emit("comic")
 		_play_action_anim("fart", 0.48)
 		_ability2_cd = float(_abilities_cfg.get("constantino_fart_cooldown", 10.0))
 		if is_hidden:
@@ -1898,6 +2169,23 @@ func _cancel_hyperfocus() -> void:
 		EventBus.ability_state_changed.emit(character_id)
 
 
+func _can_sketch(thief: ThiefNovato) -> bool:
+	if not is_instance_valid(thief) or thief.is_fleeing() or thief.is_sketched:
+		return false
+	var offset := thief.global_position - global_position
+	var dist := offset.length()
+	if dist > float(_abilities_cfg.get("maximo_sketch_range", 7.2)) or -visual_root.global_basis.z.dot(offset.normalized()) < 0.35:
+		return false
+	# Al sacar el cuaderno se guarda la linterna. Constantino puede sostener la luz.
+	var radius := float(_lighting_cfg.get("hyperfocus_vision_range", 1.05))
+	if not is_hyperfocused:
+		radius = lerpf(radius, float(_lighting_cfg.get("dark_vision_fill_range", 2.65)), dark_adaptation)
+	if not GameState.power_on and not thief.torch_lit() and dist > radius and not thief.illuminated_by_twins():
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.85, thief.global_position + Vector3.UP, 1, [get_rid(), thief.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
 func _process_hyperfocus(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0.0, _friction * delta)
 	velocity.z = move_toward(velocity.z, 0.0, _friction * delta)
@@ -1907,6 +2195,9 @@ func _process_hyperfocus(delta: float) -> void:
 		_cancel_hyperfocus()
 		return
 
+	if _channel_type == "sketch" and not _can_sketch(_channel_target):
+		_cancel_hyperfocus()
+		return
 	_channel_timer -= delta
 	if _channel_timer > 0.0:
 		return
@@ -1930,6 +2221,7 @@ func _process_hyperfocus(delta: float) -> void:
 		if EventBus != null:
 			EventBus.route_reveal_requested.emit(reveal_sec)
 			EventBus.onomatopoeia_requested.emit("ONOM_NOTEBOOK_SCAN", global_position + Vector3(0.0, 1.6, 0.0), Color("#38bdf8"))
+			EventBus.practiced.emit("plan")
 
 
 func _spawn_gas_cloud(p_radius: float, p_duration: float, p_dmg: float, p_stun: float) -> void:
@@ -1948,7 +2240,7 @@ func _find_nearest_sketchable_thief(max_range: float) -> ThiefNovato:
 		if not (node is ThiefNovato):
 			continue
 		var thief: ThiefNovato = node as ThiefNovato
-		if thief.is_fleeing() or thief.is_sketched:
+		if not _can_sketch(thief):
 			continue
 		var dist: float = Vector2(thief.global_position.x - global_position.x, thief.global_position.z - global_position.z).length()
 		if dist <= max_range and dist < best_dist:
@@ -2073,8 +2365,6 @@ func _load_survival_config(char_cfg: Dictionary) -> void:
 	_fear_decay_lit = float(_survival_cfg.get("fear_decay_lit", 16.0))
 	_fear_decay_sibling = float(_survival_cfg.get("fear_decay_sibling_near", 9.0))
 	_fear_sibling_radius = float(_survival_cfg.get("fear_sibling_radius", 3.2))
-	_fear_sibling_dark_mult = float(_survival_cfg.get("fear_sibling_dark_multiplier", 0.65))
-	_co_hide_fear_cap = float(_survival_cfg.get("co_hide_fear_cap", 40.0))
 	_co_hide_fear_calm_rate = float(_survival_cfg.get("co_hide_fear_calm_rate", 4.0))
 	_base_pocket_slots = int(_survival_cfg.get("base_pocket_slots", 2))
 	_backpack_slots = int(_survival_cfg.get("backpack_slots", 5))
@@ -2097,6 +2387,7 @@ func _load_survival_config(char_cfg: Dictionary) -> void:
 func _reset_survival_and_inventory() -> void:
 	battery_level = _max_battery
 	dark_adaptation = 0.0
+	together = false
 	fear_level = 0.0
 	has_backpack = false
 	max_pocket_slots = _base_pocket_slots
@@ -2153,44 +2444,67 @@ func _process_survival(delta: float) -> void:
 			if is_controlled and EventBus != null:
 				EventBus.onomatopoeia_requested.emit("ONOM_NO_BATTERY", global_position + Vector3(0.0, 1.5, 0.0), Color("#ef4444"))
 
-	if is_flashlight_on:
+	if is_flashlight_on or GameState.power_on or _in_direct_beam():
 		dark_adaptation = maxf(0.0, dark_adaptation - _dark_adaptation_reset_rate * delta)
 	else:
 		dark_adaptation = minf(1.0, dark_adaptation + (1.0 / _dark_adaptation_seconds) * delta)
 
 	if dark_vision_fill != null:
-		if is_controlled and not is_captured:
+		if is_controlled and not (is_captured or is_being_carried or is_hidden or GameState.power_on):
+			var radius := float(_lighting_cfg.get("dark_vision_fill_range", 2.65))
+			dark_vision_fill.omni_range = float(_lighting_cfg.get("hyperfocus_vision_range", 1.05)) if is_hyperfocused else radius
 			dark_vision_fill.light_energy = _dark_fill_max_energy * smoothstep(0.18, 1.0, dark_adaptation)
 		else:
 			dark_vision_fill.light_energy = 0.0
 
-	if is_flashlight_on:
-		fear_level = maxf(0.0, fear_level - _fear_decay_lit * delta)
+	together = _has_company()
+	if together or GameState.power_on:
+		clear_fear_paralysis()
+	if is_flashlight_on or GameState.power_on or together:
+		var calm := _fear_decay_lit if is_flashlight_on or GameState.power_on else _fear_decay_sibling
+		if together and is_hidden:
+			calm += _co_hide_fear_calm_rate
+		fear_level = maxf(0.0, fear_level - calm * delta)
 	elif not is_captured:
-		var sibling: BaseCharacter = _find_other_twin()
-		var sibling_alive: bool = sibling != null and not sibling.is_captured
-		var dist: float = Vector2(sibling.global_position.x - global_position.x, sibling.global_position.z - global_position.z).length() if sibling_alive else INF
-		var co_hiding: bool = is_hidden and sibling_alive and sibling.is_hidden and _active_hide_spot != null and _active_hide_spot == sibling.get_active_hide_spot()
-
-		if sibling_alive and sibling.is_flashlight_on and dist <= _fear_sibling_radius:
-			fear_level = maxf(0.0, fear_level - _fear_decay_sibling * delta)
-		elif co_hiding:
-			if fear_level > _co_hide_fear_cap:
-				fear_level = maxf(_co_hide_fear_cap, fear_level - _co_hide_fear_calm_rate * delta)
-			else:
-				fear_level = minf(_co_hide_fear_cap, fear_level + _fear_gain_rate * _fear_sibling_dark_mult * delta)
-		else:
-			var dark_mult: float = _fear_sibling_dark_mult if (sibling_alive and dist <= _fear_sibling_radius) else 1.0
-			fear_level = minf(_fear_max, fear_level + _fear_gain_rate * dark_mult * delta)
-
-	if _is_prompt_owner() and EventBus != null:
-		EventBus.dark_adaptation_changed.emit(dark_adaptation)
+		fear_level = minf(_fear_max, fear_level + _fear_gain_rate * delta)
 
 	_hud_sync_timer += delta
 	if _hud_sync_timer >= 0.25:
 		_hud_sync_timer = 0.0
 		if EventBus != null:
 			EventBus.survival_state_changed.emit(character_id, battery_level, fear_level)
+
+
+func _has_company() -> bool:
+	if is_captured or is_being_carried:
+		return false
+	var sibling := _find_other_twin()
+	if not sibling or sibling.is_captured or sibling.is_being_carried:
+		return false
+	if is_hidden and _active_hide_spot and _active_hide_spot == sibling.get_active_hide_spot():
+		return true
+	if global_position.distance_squared_to(sibling.global_position) > _fear_sibling_radius * _fear_sibling_radius:
+		return false
+	var eye := Vector3.UP * 1.18
+	var ray := PhysicsRayQueryParameters3D.create(global_position+eye, sibling.global_position+eye, 1, [get_rid(),sibling.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _in_direct_beam() -> bool:
+	for source in get_tree().get_nodes_in_group("twins") + get_tree().get_nodes_in_group("enemies"):
+		if source == self or not (source is BaseCharacter or source is ThiefNovato):
+			continue
+		var spot: SpotLight3D = source.flashlight_spot
+		if not spot.is_visible_in_tree() or spot.light_energy < 0.15:
+			continue
+		var target := global_position + Vector3.UP * 0.7
+		var offset := target - spot.global_position
+		if offset.length() > spot.spot_range * 0.65 or -spot.global_basis.z.dot(offset.normalized()) < cos(deg_to_rad(spot.spot_angle * 0.68)):
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(spot.global_position, target, 1, [get_rid(), source.get_rid()])
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			return true
+	return false
 
 
 func _find_other_twin() -> BaseCharacter:
@@ -2226,16 +2540,3 @@ func _apply_progression_bonuses() -> void:
 		_base_chamuyo_radius = float(_abilities_cfg.get("constantino_chamuyo_radius", 10.5)) * (1.0 + labia_bonus)
 		var aim_bonus: float = clampf(float(prog.call("get_attribute_bonus", character_id, "punteria")), 0.0, 0.6)
 		_cooldown_mult = 1.0 - aim_bonus
-
-
-## La linterna de la mano mira siempre al frente del personaje (levemente hacia abajo), sin
-## depender de cómo quede rotada la muñeca en cada clip. Conserva la escala heredada.
-func _aim_hand_flashlight_forward() -> void:
-	if _flashlight_hand_prop == null or not is_instance_valid(_flashlight_hand_prop) or not _flashlight_hand_prop.visible or _skeleton == null:
-		return
-	var fw: Vector3 = (_skeleton.global_basis * _anim_front_axis).normalized()
-	fw = (fw - Vector3.UP * 0.18).normalized()
-	if fw.length_squared() < 0.01:
-		return
-	var s: Vector3 = _flashlight_hand_prop.global_basis.get_scale()
-	_flashlight_hand_prop.global_basis = Basis.looking_at(-fw, Vector3.UP) * Basis.from_scale(s)

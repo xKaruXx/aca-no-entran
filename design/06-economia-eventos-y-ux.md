@@ -22,7 +22,9 @@ El juego combina **habilidades propias con cooldown** (para que nunca te quedes 
 
 ---
 
-## 2. Eventos Dinámicos del Apagón (1 por Acto desde el Acto 2)
+## 2. Eventos dinámicos del apagón
+
+El [prototipo del Acto 1](09-acto-1-y-defensa.md) anticipa la falsa alarma de los faros y el regreso fugaz de la electricidad. La selección de eventos para los actos siguientes se detalla a continuación.
 
 Para evitar que dos oleadas se sientan iguales, cada acto desde el **Acto 2** dispara **1 evento sorpresa del apagón** con aviso visual y sonoro claro:
 

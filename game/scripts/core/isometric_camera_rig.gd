@@ -6,6 +6,10 @@ extends Node3D
 @onready var camera: Camera3D = $Camera3D
 
 var _targets: Array[BaseCharacter] = []
+var _right: SubViewportContainer
+var _secondary: SubViewport
+var _other_camera: Camera3D
+var _split := false
 var _base_size: float = 14.0
 var _min_size: float = 12.0
 var _max_size: float = 19.0
@@ -66,7 +70,12 @@ func _physics_process(delta: float) -> void:
 		if _targets.is_empty():
 			return
 
+	if _update_coop_view():
+		return
 	var desired_focus: Vector3 = _compute_desired_focus()
+	desired_focus.y = 0.
+	if absf(desired_focus.x-global_position.x) > 32:
+		global_position = desired_focus
 	var pos_alpha: float = 1.0 - exp(-_follow_smoothing * delta)
 	global_position = global_position.lerp(desired_focus, pos_alpha)
 
@@ -116,3 +125,43 @@ func _compute_desired_size() -> float:
 
 	var span: float = min_pos.distance_to(max_pos)
 	return clampf(span + _coop_padding, _min_size, _max_size)
+
+
+# Cada hermano conserva su lado cuando se separan. El HUD queda encima de ambas cámaras.
+func _update_coop_view() -> bool:
+	var separate := false
+	if _targets.size() == 2 and GameState.act > 1 and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
+		var distance := _targets[0].global_position.distance_to(_targets[1].global_position)
+		separate = distance > (10.0 if _split else 12.5)
+	if separate and not _right:
+		_right = SubViewportContainer.new()
+		_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_right.stretch = true
+		add_child(_right)
+		_right.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+		_right.anchor_left = 0.5
+		_secondary = SubViewport.new()
+		_secondary.world_3d = get_viewport().world_3d
+		_right.add_child(_secondary)
+		_other_camera = Camera3D.new()
+		_other_camera.projection = camera.projection
+		_secondary.add_child(_other_camera)
+		_other_camera.current = true
+		var seam := ColorRect.new()
+		seam.color = Color("#162536")
+		seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_right.add_child(seam)
+		seam.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		seam.offset_right = 4.0
+	if separate != _split:
+		_split = separate
+		_right.visible = separate
+		_secondary.render_target_update_mode = SubViewport.UPDATE_ALWAYS if separate else SubViewport.UPDATE_DISABLED
+	if not separate:
+		return false
+	camera.size = 10.5
+	_other_camera.size = camera.size
+	var rect := get_viewport().get_visible_rect().size
+	global_position = _targets[0].global_position * Vector3(1,0,1) + camera.basis.x * camera.size * rect.aspect() * 0.25
+	_other_camera.global_transform = Transform3D(camera.basis, _targets[1].global_position * Vector3(1,0,1) + camera.position)
+	return true

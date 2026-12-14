@@ -9,6 +9,19 @@ extends InteractableBase
 @export var glow_mesh_path: NodePath
 
 var is_searched: bool = false
+var lid: Node3D
+var slider: Node3D
+var drawer := false
+var _rest: Vector3
+var _open := 0.
+var _resume := 0.
+const PULL := .269
+const BATTERY := "pilas"
+const CLOSED := .232
+const TRAVEL := .441
+var stash: Node3D
+var _searcher: BaseCharacter
+var _closing: Tween
 var _glow_mesh: MeshInstance3D = null
 
 
@@ -18,21 +31,48 @@ func _ready() -> void:
 	reset_interactable()
 
 
+func bind_drawer(furniture: Node3D, item: Node3D) -> void:
+	drawer = true
+	lid = furniture.get_node("Cajon")
+	stash = item
+	stash.visible = false
+	_rest = lid.position
+	var front := lid.global_position
+	front.y = furniture.global_position.y
+	global_position = front
+	global_rotation.y = lid.global_rotation.y
+	interact_radius = 1.33
+	if _glow_mesh:
+		_glow_mesh.global_position = lid.to_global(Vector3(0,.045,.119))
+
+
 func can_interact(actor: BaseCharacter) -> bool:
-	return not is_searched and not actor.is_captured and not actor.is_hidden
+	if reward_trap_id == BATTERY and actor.battery_level >= 98.:
+		return false
+	if (slider or drawer) and to_local(actor.global_position).z < .08:
+		return false
+	return not is_searched and not actor.is_captured and not actor.is_hidden and (not is_instance_valid(_searcher) or _searcher==actor)
 
 
 func get_prompt_text(_actor: BaseCharacter) -> String:
+	if reward_trap_id == BATTERY:
+		return tr("PROMPT_SPARE_CELLS") % reward_amount
+	if prompt_key == "HOUSE_REFILL":
+		return "[E] +%d %s" % [reward_amount, tr(ConfigLoader.get_trap_config(reward_trap_id).display_name_key)]
 	return tr(prompt_key)
 
 
 func interact(actor: BaseCharacter) -> bool:
-	if is_searched:
+	if is_searched or (is_instance_valid(_searcher) and actor!=_searcher):
 		return false
-	var added: int = actor.add_pocket_item(reward_trap_id, reward_amount)
-	if added <= 0:
+	if reward_trap_id == BATTERY:
+		if not can_interact(actor): return false
+		actor.restore_battery(reward_amount)
+	elif actor.add_pocket_item(reward_trap_id, reward_amount) <= 0:
 		return false
 	is_searched = true
+	if lid:
+		stash.visible = false
 	if _glow_mesh != null:
 		_glow_mesh.visible = false
 	if EventBus != null:
@@ -41,7 +81,95 @@ func interact(actor: BaseCharacter) -> bool:
 	return true
 
 
+func _pull(amount: float) -> void:
+	_open = amount
+	lid.position = _rest + lid.basis.z*(PULL*amount)
+
+
+func handle_weight(progress: float) -> float:
+	var let_go := smoothstep(.85,.99,progress) if drawer else smoothstep(.46,.67,progress)
+	return smoothstep(.05,.26,progress)*(1.-let_go)
+
+
+func grip_position() -> Vector3:
+	if drawer:
+		return lid.to_global(Vector3(-.054,.015,.078))
+	return lid.to_global(Vector3(.141,0,.103) if slider else Vector3(-.075,.086,.305))
+
+
+func _slide(f: float) -> void:
+	lid.position.x = -CLOSED-TRAVEL*f
+	slider.position.x = -lid.position.x
+
+
 func reset_interactable() -> void:
 	is_searched = false
+	_searcher = null
+	if lid:
+		if _closing: _closing.kill()
+		if drawer:
+			_pull(0.)
+		elif slider:
+			_slide(0.)
+		else:
+			lid.rotation.x = 0.
+		stash.visible = false
 	if _glow_mesh != null:
 		_glow_mesh.visible = true
+
+
+func update_use(actor: BaseCharacter, progress: float) -> void:
+	if not lid or not can_interact(actor):
+		return
+	if _closing:
+		_closing.kill()
+		_closing = null
+	if _searcher == null and drawer:
+		_resume = _open
+	_searcher = actor
+	var quick := actor.character_id == InputRouter.CHAR_CONSTANTINO
+	var lift := smoothstep(.17,.496 if quick else .57,progress)
+	if drawer:
+		_pull(lerpf(_resume,1.,lift)*(1.-smoothstep(.73,.948,progress)))
+	elif slider:
+		_slide(lift)
+	else:
+		lid.rotation.x = -1.59*lift-(.19 if quick else .075)*sin(PI*smoothstep(.53,.72,progress))
+	stash.visible = progress > .324 and progress < .96
+	var take := smoothstep(.49 if quick else .54,.811 if drawer else .94,progress)
+	var pocket := actor.visual_root.to_global(Vector3(.245,.474,-.117))
+	var source := Vector3.UP*.416
+	if slider:
+		source = Vector3(.095,.406,lerpf(-.223,.084,smoothstep(.39,.62,progress)))
+	var from := to_global(source)
+	if drawer:
+		from = lid.to_global(Vector3(.042,-.026,-.121))
+	stash.global_position = from.lerp(pocket,take)
+	stash.position.y += (.093 if quick else .074)*sin(PI*take)
+	stash.scale = Vector3.ONE*(.95 if reward_trap_id == BATTERY else .41)*(1.-smoothstep(.833,.965,progress))
+	if _glow_mesh: _glow_mesh.visible = progress < .17
+
+
+func cancel_use(actor: BaseCharacter) -> void:
+	if not lid or _searcher != actor:
+		return
+	_searcher = null
+	stash.visible = false
+	if _glow_mesh: _glow_mesh.visible = not is_searched
+	_closing = create_tween()
+	if drawer:
+		_closing.tween_method(_pull,_open,0.,.30).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		return
+	if slider:
+		var fraction := (slider.position.x-CLOSED)/TRAVEL
+		_closing.tween_method(_slide,fraction,0.,.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		return
+	_closing.tween_property(lid,"rotation:x",0.,.37).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_closing.tween_property(lid,"rotation:x",-.065,.055)
+	_closing.tween_property(lid,"rotation:x",0.,.083)
+
+
+func get_use_seconds(actor: BaseCharacter) -> float:
+	if drawer:
+		return 1.16 if actor.character_id == InputRouter.CHAR_CONSTANTINO else 1.34
+	return 1.05

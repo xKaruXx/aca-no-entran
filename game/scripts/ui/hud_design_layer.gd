@@ -4,6 +4,8 @@ extends Control
 ## banner central de acto/oleada, racha de travesuras, barra de ítems, pausa táctica y panel de habilidades.
 ## Lee el estado directamente de GameState / InputRouter / personajes; lo refresca prototype_hud.gd.
 
+const Glyph := preload("res://scripts/ui/control_glyph.gd")
+const PLAYER_COLORS := [Color("#71d1ff"), Color("#ff9988")]
 const HUD_DIR: String = "res://assets/ui/hud/"
 const COL_PANEL: Color = Color(0.09, 0.16, 0.25, 0.93)
 const COL_PANEL_DARK: Color = Color(0.06, 0.11, 0.18, 0.95)
@@ -27,12 +29,26 @@ var _banner_sub: Label = null
 var _banner_pill: Label = null
 var _banner_pill_panel: PanelContainer = null
 var _banner_objective: Label = null
+var _arrival: Panel
+var _arrival_caption: Label
+var _arrival_clock: Label
+var _arrival_bar: ProgressBar
+var _arrival_style: StyleBoxFlat
 var _streak_root: Control = null
 var _streak_mult: Label = null
 var _streak_bar: ProgressBar = null
 var _exp_label: Label = null
 var _slots: Dictionary = {}
 var _pause_panel: PanelContainer = null
+var _cycle_hint: Label
+var _tips: Dictionary = {}
+var _belts: Dictionary = {}
+var _guide_keys := {}
+var _map := preload("res://scripts/ui/floor_map.gd").new()
+var _compact_coop := false
+var _map_open := false
+var _help_time := 9.
+var _bond_time := 0.
 var _pause_label: Label = null
 var _skills_header: Label = null
 var _skill_rows: Array[Dictionary] = []
@@ -66,23 +82,95 @@ class Burst extends Control:
 		draw_polyline(outline, Color("#1f2937"), 2.0, true)
 
 
+var _tunnel := ColorRect.new()
+var _focus_material := ShaderMaterial.new()
+var _focus_strength := 0.0
+var _noise := ""
+var _noise_time := 0.0
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Detrás de las tarjetas. La cámara compartida siempre conserva la periferia.
+	_focus_material.shader = preload("res://shaders/hyperfocus.gdshader")
+	_tunnel.material = _focus_material
+	_tunnel.mouse_filter = MOUSE_FILTER_IGNORE
+	_tunnel.hide()
+	add_child(_tunnel)
+	_tunnel.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_font = _make_font()
+	EventBus.approach_heard.connect(func(room: String):
+		_noise = tr("HOUSE_SOUND") % room
+		_noise_time = 3.1)
+	EventBus.phase_changed.connect(func(_phase: String): _noise_time = 0.0)
 	_build_character_cards()
 	_build_center_banner()
 	_build_streak()
+	add_child(_map)
 	_build_hotbar()
+	_build_belts()
 	_build_pause_tab()
 	_build_skills_panel()
+	_layout(false)
+	EventBus.phase_changed.connect(_reset_guide)
+	EventBus.coop_mode_changed.connect(_reset_guide)
+	EventBus.tiimo_bond_changed.connect(func(points: int,_level: int,_threshold: int): _bond_time = 4. if points > 0 else 0.)
+	Input.joy_connection_changed.connect(_remove_pad)
+	get_window().focus_exited.connect(func(): _guide_keys.clear())
 	refresh()
 
 
-func _process(_delta: float) -> void:
-	if not visible:
+func _remove_pad(device: int, connected: bool) -> void:
+	if not connected:
+		_guide_keys.erase(device)
+	_help_time = 9.
+
+
+func _reset_guide(_value: String) -> void:
+	_guide_keys.clear()
+	_help_time = 9.
+
+
+func _input(event: InputEvent) -> void:
+	# En solitario LB y Tab siguen reservados para cambiar de hermano.
+	if InputRouter.coop_mode != InputRouter.MODE_2P_LOCAL:
 		return
+	var source := -1
+	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+		source = event.device
+		if source not in [InputRouter.pad_for("maximo"), InputRouter.pad_for("constantino")]:
+			return
+	elif not (event is InputEventKey and event.keycode == KEY_TAB and not event.is_echo()):
+		return
+	if not event.is_pressed():
+		_guide_keys.erase(source)
+		_help_time = 2.
+	elif is_visible_in_tree() and GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE, GameState.PHASE_CLEANUP]:
+		_guide_keys[source] = true
+		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		_guide_keys.clear()
+		return
+	_noise_time = maxf(0.0, _noise_time-delta)
+	_bond_time = maxf(0.,_bond_time-delta)
+	_help_time = maxf(0.,_help_time-delta)
+	_update_tips(delta)
 	_refresh_dynamic()
+	var solo := InputRouter.coop_mode == InputRouter.MODE_1P
+	var twin := _find_twin(InputRouter.CHAR_MAXIMO) if solo else null
+	var focused := twin != null and twin.is_controlled and twin.is_hyperfocused
+	_focus_strength = move_toward(_focus_strength, 0.82 if focused else 0.0, delta * 3.6) if solo else 0.0
+	var camera := get_viewport().get_camera_3d()
+	_tunnel.visible = _focus_strength > 0 and twin != null and camera != null and size.y > 0
+	if _tunnel.visible:
+		var point := camera.unproject_position(twin.global_position + Vector3.UP)
+		_focus_material.set_shader_parameter("center", point / size)
+		_focus_material.set_shader_parameter("aspect", size.aspect())
+		_focus_material.set_shader_parameter("strength", _focus_strength)
 
 
 # --------------------------------------------------------------------------- estilos
@@ -201,70 +289,71 @@ func _build_character_cards() -> void:
 		{"id": InputRouter.CHAR_CONSTANTINO, "key": "2", "name": "CHAR_CONSTANTINO", "portrait": "portrait_constantino.png", "icon": "icon_flashlight.png"},
 		{"id": "tiimo", "key": "V", "name": "CHAR_TIIMO", "portrait": "portrait_tiimo.png", "icon": "icon_bone.png"},
 	]
-	var y: float = 12.0
 	for d: Dictionary in defs:
 		var card: Control = Control.new()
 		card.name = "Card_" + str(d["id"])
-		card.position = Vector2(12.0, y)
-		card.size = Vector2(318.0, 92.0)
+		card.size = Vector2(254, 68)
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(card)
 
 		var panel: Panel = Panel.new()
-		panel.position = Vector2(48.0, 6.0)
-		panel.size = Vector2(270.0, 82.0)
+		panel.position = Vector2(20, 0)
+		panel.size = Vector2(234, 68)
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_BORDER))
 		card.add_child(panel)
 
-		card.add_child(_polaroid(_tex(str(d["portrait"])), Rect2(0.0, 0.0, 74.0, 90.0)))
+		var pic := _polaroid(_tex(str(d["portrait"])), Rect2(0, 2, 52, 64))
+		card.add_child(pic)
 
-		var name_l: Label = _label("", 17)
-		name_l.position = Vector2(84.0, 8.0)
+		var name_l: Label = _label("", 15)
+		name_l.position = Vector2(59, 3)
 		card.add_child(name_l)
+		Glyph.attach(name_l)
 
 		var stat_l: Label = _label("", 12, COL_TEXT_MUTED, 2)
-		stat_l.position = Vector2(84.0, 31.0)
+		stat_l.position = Vector2(59, 20)
 		card.add_child(stat_l)
 
 		var pct_l: Label = _label("", 12, COL_TEXT_MUTED, 2)
-		pct_l.position = Vector2(196.0, 31.0)
+		pct_l.position = Vector2(136, 20)
 		pct_l.size = Vector2(62.0, 16.0)
 		pct_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		card.add_child(pct_l)
 
 		var is_dog: bool = str(d["id"]) == "tiimo"
-		var bar: ProgressBar = _gradient_bar(174.0, 9.0, COL_BOND_A if is_dog else COL_COURAGE_A, COL_BOND_B if is_dog else COL_COURAGE_B)
-		bar.position = Vector2(84.0, 50.0)
+		var bar: ProgressBar = _gradient_bar(139, 6, COL_BOND_A if is_dog else COL_COURAGE_A, COL_BOND_B if is_dog else COL_COURAGE_B)
+		bar.position = Vector2(59, 36)
 		card.add_child(bar)
 
 		var status_l: Label = _label("", 14, COL_TEXT, 2)
-		status_l.position = Vector2(84.0, 62.0)
-		status_l.size = Vector2(178.0, 20.0)
+		status_l.position = Vector2(59, 44)
+		status_l.size = Vector2(189, 20)
 		status_l.clip_text = true
 		card.add_child(status_l)
+		Glyph.attach(status_l,19)
 
 		var icon_box: Panel = Panel.new()
-		icon_box.position = Vector2(266.0, 22.0)
-		icon_box.size = Vector2(44.0, 44.0)
+		icon_box.position = Vector2(205, 4)
+		icon_box.size = Vector2(42, 38)
 		icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon_box.add_theme_stylebox_override("panel", _box(COL_PANEL_DARK, COL_BORDER, 2, 6))
 		card.add_child(icon_box)
 		var icon: TextureRect = _texture_rect(_tex(str(d["icon"])))
-		icon.position = Vector2(3.0, 3.0)
-		icon.size = Vector2(38.0, 38.0)
+		icon.position = Vector2(6, 1)
+		icon.size = Vector2(30, 30)
 		icon_box.add_child(icon)
 		var icon_badge: Label = _label("", 11, COL_TEXT, 3)
-		icon_badge.position = Vector2(0.0, 28.0)
+		icon_badge.position = Vector2(-3, 22)
 		icon_badge.size = Vector2(42.0, 14.0)
 		icon_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		icon_box.add_child(icon_badge)
 
 		_cards[str(d["id"])] = {
+			"root": card,
 			"def": d, "panel": panel, "name": name_l, "stat": stat_l, "pct": pct_l,
 			"bar": bar, "status": status_l, "icon": icon, "badge": icon_badge,
 		}
-		y += 98.0
 
 
 func _build_center_banner() -> void:
@@ -288,6 +377,30 @@ func _build_center_banner() -> void:
 	_banner_pill = _label("", 14)
 	_banner_pill.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_pill_panel.add_child(_banner_pill)
+
+	_arrival = Panel.new()
+	_arrival.name = "ArrivalCountdown"
+	_arrival.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arrival.position = Vector2(-150, 71)
+	_arrival.size = Vector2(300, 49)
+	_arrival_style = _box(COL_PANEL_DARK, COL_GOLD, 2, 9)
+	_arrival.add_theme_stylebox_override("panel", _arrival_style)
+	root.add_child(_arrival)
+	_arrival_caption = _label("", 16, COL_TEXT, 1)
+	_arrival_caption.position = Vector2(10, 8)
+	_arrival_caption.size = Vector2(188, 23)
+	_arrival_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_arrival_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_arrival.add_child(_arrival_caption)
+	_arrival_clock = _label("", 27, COL_TEXT, 1)
+	_arrival_clock.position = Vector2(201, 3)
+	_arrival_clock.size = Vector2(88, 34)
+	_arrival_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_arrival.add_child(_arrival_clock)
+	_arrival_bar = _gradient_bar(272., 5., Color.WHITE, Color.WHITE)
+	_arrival_bar.position = Vector2(14, 36)
+	_arrival_bar.step = .01
+	_arrival.add_child(_arrival_bar)
 
 	_banner_objective = _label("", 14, COL_TEXT, 4)
 	_banner_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -359,6 +472,10 @@ func _build_hotbar() -> void:
 		{"id": "pilas", "icon": "icon_pilas.png", "name": "HUD_ITEM_BATTERY"},
 		{"id": "pizza", "icon": "icon_pizza.png", "name": "HUD_ITEM_PIZZA"},
 	]
+	for id in GameState.TRAP_ORDER:
+		var cfg := ConfigLoader.get_trap_config(id)
+		if cfg.has("act"):
+			defs.append({"id":id, "icon":"icon_"+id+".svg", "name":cfg.display_name_key, "act":cfg.act})
 	var root: Control = Control.new()
 	root.name = "Hotbar"
 	_anchor(root, Control.PRESET_BOTTOM_LEFT, Vector2(14.0, -90.0), Vector2.ZERO)
@@ -387,13 +504,171 @@ func _build_hotbar() -> void:
 		name_l.size = Vector2(74.0, 16.0)
 		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		root.add_child(name_l)
-		_slots[str(d["id"])] = {"def": d, "slot": slot, "icon": icon, "count": count_l, "name": name_l}
+		_slots[str(d["id"])] = {"def": d, "slot": slot, "icon": icon, "count": count_l, "name": name_l, "marker": _selection_mark(slot,COL_GOLD)}
 		x += 66.0
 
-	var hint: Label = _label("[Z]", 12, COL_TEXT_MUTED, 3)
-	hint.name = "CycleHint"
-	hint.position = Vector2(0.0, -18.0)
-	root.add_child(hint)
+	_cycle_hint = _label("", 14, COL_TEXT_MUTED, 3)
+	_cycle_hint.name = "CycleHint"
+	_cycle_hint.position = Vector2(0.0, -22.0)
+	add_child(_cycle_hint)
+	Glyph.attach(_cycle_hint)
+	for i in 2:
+		var label := _label("",16,PLAYER_COLORS[i],2)
+		label.position = Vector2(0,-82+i*29)
+		label.add_theme_stylebox_override("normal",_box(COL_PANEL_DARK,PLAYER_COLORS[i],1,5))
+		add_child(label)
+		Glyph.attach(label)
+		label.hide()
+		_tips[InputRouter.PLAYABLE_IDS[i]] = {"label":label, "left":0., "id":"", "index":i}
+	EventBus.trap_selected_changed.connect(_hint_trap)
+	EventBus.phase_changed.connect(_reset_tips)
+
+
+func _selection_mark(slot: Panel, color: Color) -> Label:
+	var mark := _label("▶",13,color,4)
+	mark.position = Vector2(-2,-4)
+	slot.add_child(mark)
+	return mark
+
+
+# Una fila por hermano. El nombre y el botón siempre quedan del lado exterior.
+func _build_belts() -> void:
+	for i in 2:
+		var cid := InputRouter.PLAYABLE_IDS[i]
+		var belt := HBoxContainer.new()
+		belt.name = "Belt_" + cid
+		belt.mouse_filter = MOUSE_FILTER_IGNORE
+		belt.add_theme_constant_override("separation",4)
+		belt.alignment = BoxContainer.ALIGNMENT_BEGIN if i == 0 else BoxContainer.ALIGNMENT_END
+		add_child(belt)
+		_anchor(belt, PRESET_BOTTOM_LEFT if i == 0 else PRESET_BOTTOM_RIGHT, Vector2(12 if i==0 else -452,-49), Vector2(440,39))
+		var info := _label("",15,PLAYER_COLORS[i],2)
+		info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		info.add_theme_stylebox_override("normal", _box(Color("#122135bb"),PLAYER_COLORS[i],1,6))
+		Glyph.attach(info)
+		belt.add_child(info)
+		var icons := {}
+		var items := GameState.TRAP_ORDER.duplicate()
+		items.append("silla")
+		if i == 1:
+			items.append("pizza")
+			items.reverse()
+		for id in items:
+			var tile := Panel.new()
+			tile.name = id
+			tile.custom_minimum_size = Vector2(39,39)
+			tile.mouse_filter = MOUSE_FILTER_IGNORE
+			tile.add_theme_stylebox_override("panel",_box(Color("#122135ab"),COL_BORDER_SOFT,1,6))
+			var art := _texture_rect(_slots[id].icon.texture)
+			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			art.position = Vector2(3,2)
+			art.size = Vector2(33,33)
+			tile.add_child(art)
+			var amount := _label("",14,COL_TEXT,4)
+			amount.position = Vector2(0,20)
+			amount.size = Vector2(36,18)
+			amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			tile.add_child(amount)
+			belt.add_child(tile)
+			icons[id] = {"tile":tile,"amount":amount,"marker":_selection_mark(tile,PLAYER_COLORS[i])}
+		if i == 1:
+			belt.move_child(info,-1)
+		_belts[cid] = {"root":belt,"info":info,"icons":icons}
+
+
+func _refresh_belts() -> void:
+	for cid: String in _belts:
+		var actor := _find_twin(cid)
+		if not actor:
+			continue
+		var belt: Dictionary = _belts[cid]
+		var selected := "silla" if actor.is_carrying_chair else actor.selected_trap_id
+		var caption := tr("HUD_TRAP_LABEL")
+		var index := 0 if cid == InputRouter.CHAR_MAXIMO else 1
+		for id: String in belt.icons:
+			var tile: Panel = belt.icons[id].tile
+			var count := actor.get_pocket_count(id)
+			if id == "pizza":
+				count = actor.fart_charges
+			elif id == "silla":
+				count = int(actor.is_carrying_chair)
+			var recipe := count == 0 and id in GameState.TRAP_ORDER and actor.can_craft(id)
+			tile.visible = count > 0 or recipe
+			if not tile.visible:
+				continue
+			var chosen := id == selected
+			belt.icons[id].marker.visible = chosen
+			var border: StyleBoxFlat = tile.get_theme_stylebox("panel")
+			var accent: Color = PLAYER_COLORS[index] if chosen else COL_BORDER_SOFT
+			if border.border_color != accent:
+				border.border_color = accent
+				border.set_border_width_all(2 if chosen else 1)
+			belt.icons[id].amount.text = "−2" if recipe else ("×%d" % count if id != "silla" else "")
+			if chosen:
+				caption = _slots[id].name.text
+		var key := InputRouter.key_hint(cid,"Z","K","X")
+		belt.info.text = caption if actor.is_carrying_chair else "[%s]  %s" % [key,caption]
+
+
+func _layout(coop: bool) -> void:
+	_compact_coop = coop
+	for i in 2:
+		var cid := InputRouter.PLAYABLE_IDS[i]
+		var right := coop and i == 1
+		var card: Control = _cards[cid].root
+		_anchor(card,PRESET_TOP_RIGHT if right else PRESET_TOP_LEFT,Vector2(-266 if right else 12,10 if coop else 10+i*74),Vector2(254,68))
+		_belts[cid].root.visible = coop
+		var hint: Label = _tips[cid].label
+		_anchor(hint,PRESET_BOTTOM_RIGHT if right else PRESET_BOTTOM_LEFT,Vector2(-12 if right else 12,-82 if coop else -198+i*29),Vector2.ZERO)
+	var dog: Control = _cards["tiimo"].root
+	_anchor(dog,PRESET_CENTER_BOTTOM if coop else PRESET_TOP_LEFT,Vector2(-99,-89) if coop else Vector2(12,158),Vector2(254,68))
+	dog.scale = Vector2.ONE * (.78 if coop else 1.)
+	get_node("Hotbar").visible = not coop
+	_anchor(_cycle_hint,PRESET_BOTTOM_LEFT,Vector2(12,-108),Vector2.ZERO)
+	_anchor(_streak_root,PRESET_CENTER_TOP if coop else PRESET_TOP_RIGHT,Vector2(-93,90) if coop else Vector2(-300,4),Vector2(290,140))
+	_streak_root.scale = Vector2.ONE * (.66 if coop else 1.)
+	var skills := get_node("SkillsPanel") as PanelContainer
+	_anchor(skills,PRESET_CENTER if coop else PRESET_BOTTOM_RIGHT,Vector2(-125,-156) if coop else Vector2(-214,-186),Vector2(250,312) if coop else Vector2(202,174))
+	skills.grow_vertical = GROW_DIRECTION_BOTH if coop else GROW_DIRECTION_BEGIN
+	_banner_title.get_parent().visible = not coop
+	_banner_sub.get_parent().position.y = 6 if coop else 40
+	_banner_pill_panel.position.y = 36 if coop else 70
+	_arrival.position.y = 6 if coop else 71
+	_pause_panel.grow_horizontal = GROW_DIRECTION_BOTH
+
+
+func _reset_tips(phase: String) -> void:
+	for cid in _tips:
+		_tips[cid].left = 0.
+		if phase == GameState.PHASE_PREP and GameState.act > 1:
+			var twin := _find_twin(cid)
+			if twin and not twin.pocket_items.is_empty():
+				_hint_trap(cid,twin.selected_trap_id)
+
+
+func _hint_trap(cid: String,id: String) -> void:
+	if GameState.act == 1 or cid not in _tips or id not in GameState.TRAP_ORDER:
+		return
+	_tips[cid].left = 4.5
+	_tips[cid].id = id
+
+
+func _update_tips(delta: float) -> void:
+	for cid in _tips:
+		var tip: Dictionary = _tips[cid]
+		var label: Label = tip.label
+		tip.left = maxf(0.,tip.left-delta)
+		label.visible = tip.left > 0 and GameState.act > 1 and not GameState.is_notebook_open and not _map_open
+		if not label.visible:
+			continue
+		var owner_name := "P%d" % (int(tip.index)+1) if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL else tr("CHAR_"+str(cid).to_upper())
+		var hint := InputRouter.key_hint(cid,"Z","K","X")
+		label.text = " %s   [%s]   %s " % [owner_name, hint, tr("HINT_"+str(tip.id).to_upper())]
+		label.reset_size()
+		if _compact_coop and tip.index == 1:
+			label.position.x = size.x - 12 - label.size.x
+		label.modulate.a = smoothstep(0.,.45,tip.left)
 
 
 func _build_pause_tab() -> void:
@@ -406,6 +681,13 @@ func _build_pause_tab() -> void:
 	_pause_label = _label("", 15)
 	_pause_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pause_panel.add_child(_pause_label)
+	Glyph.attach(_pause_label)
+	_pause_panel.minimum_size_changed.connect(_align_pause)
+
+
+func _align_pause() -> void:
+	_pause_panel.reset_size()
+	_pause_panel.position = Vector2((size.x-_pause_panel.size.x)*.5,size.y-_pause_panel.size.y)
 
 
 func _build_skills_panel() -> void:
@@ -430,7 +712,7 @@ func _build_skills_panel() -> void:
 	_skills_header = _label("", 17)
 	vb.add_child(_skills_header)
 
-	for i: int in range(5):
+	for i: int in range(11):
 		var row: PanelContainer = PanelContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var rsb: StyleBoxFlat = _box(COL_PANEL_DARK, COL_BORDER_SOFT, 1, 5)
@@ -447,19 +729,16 @@ func _build_skills_panel() -> void:
 		var key_panel: PanelContainer = PanelContainer.new()
 		key_panel.custom_minimum_size = Vector2(22.0, 20.0)
 		key_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ksb: StyleBoxFlat = StyleBoxFlat.new()
-		ksb.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-		ksb.border_color = COL_TEXT_MUTED
-		ksb.set_border_width_all(1)
-		ksb.set_corner_radius_all(3)
-		ksb.content_margin_left = 3.0
-		ksb.content_margin_right = 3.0
-		key_panel.add_theme_stylebox_override("panel", ksb)
+		key_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		hb.add_child(key_panel)
 		var key_l: Label = _label("", 12, COL_TEXT, 2)
 		key_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key_panel.add_child(key_l)
+		Glyph.attach(key_l,21,"key")
 		var text_l: Label = _label("", 14, COL_TEXT, 2)
+		text_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_l.clip_text = true
+		text_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		hb.add_child(text_l)
 		_skill_rows.append({"key": key_l, "text": text_l})
 
@@ -504,13 +783,43 @@ func refresh() -> void:
 
 
 func _refresh_dynamic() -> void:
-	var active_id: String = InputRouter.active_character_id if InputRouter.is_ready else InputRouter.CHAR_MAXIMO
+	var coop := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
+	if coop != _compact_coop:
+		_layout(coop)
+	_map_open = coop and not _guide_keys.is_empty()
+	var mask := 0
+	if _map_open:
+		for i in 2:
+			if _guide_keys.has(-1) or _guide_keys.has(InputRouter.pad_for(InputRouter.PLAYABLE_IDS[i])):
+				mask |= 1 << i
+	_map.expanded = mask
+	var active_id := InputRouter.CHAR_MAXIMO if coop else InputRouter.active_character_id
+	var normal_hint := "[%s] %s" % [InputRouter.key_hint(active_id,"Z","K","X"),tr("HUD_TRAP_LABEL")]
+	_cycle_hint.text = normal_hint
+	var maximo := _find_twin(InputRouter.CHAR_MAXIMO)
+	if maximo and maximo.is_controlled:
+		if maximo.spare_parts:
+			_cycle_hint.text += "    " + tr("SPARE_COUNT") % maximo.spare_parts
+		if maximo.can_craft(maximo.selected_trap_id) and maximo.get_pocket_count(maximo.selected_trap_id)==0:
+			_cycle_hint.text += "    " + tr("CRAFT_TRAP").replace("[E]", "["+InputRouter.key_hint("maximo","E","L","A")+"]") % tr("TRAP_"+maximo.selected_trap_id.to_upper()) + " (−2)"
+		if not maximo.is_busy and get_tree().has_group("remnants"):
+			var scraps := maximo._find_nearest_interactable()
+			if scraps and scraps.is_in_group("remnants"):
+				_cycle_hint.text = tr("WORKBENCH_HINT") % [InputRouter.key_hint("maximo","Z","K","X"), InputRouter.key_hint("maximo","E","L","A"), scraps.get_prompt_text(maximo).trim_prefix("[E] "), maximo.spare_parts]
+	_cycle_hint.visible = not coop or _cycle_hint.text != normal_hint
+	_cycle_hint.position.y = size.y - (107. if coop else (138. if GameState.act > 1 else 112.))
 	_refresh_cards(active_id)
 	_refresh_banner()
 	_refresh_streak()
-	_refresh_hotbar(active_id)
+	if coop:
+		_refresh_belts()
+	else:
+		_refresh_hotbar(active_id)
 	_refresh_pause()
-	_refresh_skills(active_id)
+	get_node("PartnerPortraits").visible = not coop
+	get_node("SkillsPanel").visible = not coop or _map_open
+	if not coop or _map_open:
+		_refresh_skills(active_id)
 
 
 func _find_twin(char_id: String) -> BaseCharacter:
@@ -529,6 +838,8 @@ func _twin_status(twin: BaseCharacter, char_id: String) -> String:
 		return tr("HUD_BEING_CARRIED")
 	if twin.is_paralyzed:
 		return tr("HUD_PARALYZED")
+	if twin.is_busy:
+		return tr(twin._busy_label_key) % int(twin.get_busy_progress() * 100.0)
 	if twin.is_hyperfocused:
 		return tr("HUD_HYPERFOCUS")
 	if twin.is_carrying_chair:
@@ -545,38 +856,65 @@ func _refresh_cards(active_id: String) -> void:
 	for cid: String in _cards:
 		var c: Dictionary = _cards[cid]
 		var d: Dictionary = c["def"]
-		(c["name"] as Label).text = "[%s] %s" % [str(d["key"]), tr(str(d["name"])).to_upper()]
+		var key := str(d["key"])
+		if cid == "tiimo":
+			key = InputRouter.shared_hint("V", "V", tr("DPAD_UP"))
+		elif InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
+			key = "P1" if cid == InputRouter.CHAR_MAXIMO else "P2"
+		elif InputRouter.uses_pad(active_id):
+			key = "LB" if cid != active_id else "P1"
+		(c["name"] as Label).text = (("%s  " if key in ["P1","P2"] else "[%s] ") % key if cid != "tiimo" else "") + tr(str(d["name"])).to_upper()
 		var panel: Panel = c["panel"]
-		var is_active: bool = cid == active_id
+		var is_active: bool = cid == active_id or (cid == "tiimo" and GameState.tutorial_action in ["call","bond"])
 		if InputRouter.is_ready and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL and cid != "tiimo":
 			is_active = true
-		var sb: StyleBoxFlat = _box(COL_PANEL, COL_GOLD if is_active else COL_BORDER, 3 if is_active else 2)
-		if is_active:
-			sb.shadow_color = Color(0.95, 0.71, 0.2, 0.45)
-			sb.shadow_size = 7
-		panel.add_theme_stylebox_override("panel", sb)
+		var edge := COL_GOLD if is_active else COL_BORDER
+		if is_active and cid != "tiimo" and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
+			edge = PLAYER_COLORS[0 if cid == InputRouter.CHAR_MAXIMO else 1]
+		var sb := panel.get_theme_stylebox("panel") as StyleBoxFlat
+		var bg := Color(COL_PANEL,.75 if _compact_coop else .88)
+		if sb.bg_color != bg or sb.border_color != edge:
+			sb.bg_color = bg
+			sb.border_color = edge
+			sb.set_border_width_all(2 if is_active else 1)
+			sb.shadow_color = Color(edge,.23) if is_active else Color(0,0,0,.2)
+			sb.shadow_size = 4
+		(c.name as Label).add_theme_color_override("font_color", edge if _compact_coop and cid != "tiimo" else COL_TEXT)
 
 		if cid == "tiimo":
+			if _compact_coop:
+				var tutorial := GameState.tutorial_action in ["bond","call"]
+				c.root.visible = tutorial or _map_open or _bond_time > 0.
+				c.root.modulate.a = 1. if tutorial or _map_open else smoothstep(0.,.5,_bond_time)
+				c.root.position.y = size.y - (250. if GameState.tutorial_active else 89.)
+			else:
+				c.root.show()
+				c.root.modulate.a = 1.
 			var lvl: int = GameState.tiimo_bond_level if GameState.is_ready else 0
 			var pts: int = GameState.tiimo_bond_points if GameState.is_ready else 0
 			var thr: int = maxi(1, GameState.tiimo_bond_threshold if GameState.is_ready else 100)
 			(c["stat"] as Label).text = tr("HUD_BOND_LEVEL") % lvl
 			(c["pct"] as Label).text = "" if lvl >= 1 else "%d/%d" % [pts, thr]
 			(c["bar"] as ProgressBar).value = 100.0 if lvl >= 1 else clampf(100.0 * float(pts) / float(thr), 0.0, 100.0)
-			(c["status"] as Label).text = tr("HUD_TIIMO_TRUCE") if lvl >= 1 else tr("HUD_TIIMO_JEALOUS")
+			(c["status"] as Label).text = tr("HUD_TIIMO_TRUCE").replace("[V]", "[" + key + "]") if lvl >= 1 else tr("HUD_TIIMO_JEALOUS")
 			(c["badge"] as Label).text = ""
 			continue
 
 		var twin: BaseCharacter = _find_twin(cid)
-		var courage: float = 100.0 - (twin.fear_level if twin != null else 0.0)
-		(c["stat"] as Label).text = tr("HUD_COURAGE")
-		(c["pct"] as Label).text = "%d%%" % int(round(courage))
-		(c["bar"] as ProgressBar).value = courage
+		var fear := twin.fear_level if twin != null else 0.0
+		var safe := twin != null and twin.together
+		var stat := c["stat"] as Label
+		stat.text = tr("HUD_TOGETHER" if safe else "HUD_FEAR")
+		stat.add_theme_color_override("font_color", Color("#6ff1cb") if safe else (Color("#ff9481") if fear >= 55. else COL_TEXT_MUTED))
+		(c["pct"] as Label).text = "%d%%" % roundi(fear)
+		(c["bar"] as ProgressBar).value = fear
 		var status: String = _twin_status(twin, cid)
 		if GameState.is_ready and bool(GameState.captured_twins.get(cid, false)):
 			var hud: Node = get_parent()
 			var timers: Dictionary = hud.get("_rescue_timers") if hud != null and hud.get("_rescue_timers") != null else {}
 			status = "%s %ds" % [status, int(ceil(float(timers.get(cid, 0.0))))]
+		if GameState.tutorial_action != "call" and twin != null and not twin.is_busy and not twin.coop_prompt.is_empty():
+			status = twin.coop_prompt.replace("[E]", "[" + InputRouter.key_hint(cid, "E", "L", "A") + "]").replace("[Z]", "[" + InputRouter.key_hint(cid,"Z","K","X") + "]")
 		(c["status"] as Label).text = status
 		var fl_on: bool = twin.is_flashlight_on if twin != null else true
 		var icon: TextureRect = c["icon"]
@@ -589,6 +927,22 @@ func _fmt_time(seconds: float) -> String:
 	return "%02d:%02d" % [s / 60, s % 60]
 
 
+func _refresh_arrival() -> void:
+	_arrival.visible = GameState.phase == GameState.PHASE_PREP
+	if not _arrival.visible:
+		return
+	var locked := GameState.preparation_locked()
+	var urgent := not locked and prep_remaining <= 10.
+	var accent := Color("#98d8f6") if locked else (Color("#ff8877") if urgent else COL_GOLD)
+	_arrival_caption.text = tr("ARRIVAL_PAUSED" if locked else ("ARRIVAL_SOON" if urgent else "ARRIVAL_IN"))
+	_arrival_clock.text = _fmt_time(prep_remaining)
+	if _arrival_bar.modulate != accent:
+		_arrival_bar.modulate = accent
+		_arrival_clock.add_theme_color_override("font_color", accent)
+		_arrival_style.border_color = accent
+	_arrival_bar.value = 100. * prep_remaining / maxf(1., GameState.preparation_seconds(GameState.act))
+
+
 func _refresh_banner() -> void:
 	if _banner_title == null:
 		return
@@ -596,7 +950,8 @@ func _refresh_banner() -> void:
 	var total_th: int = GameState.total_thieves if GameState.is_ready else 2
 	var routed_th: int = GameState.routed_thieves if GameState.is_ready else 0
 	var remaining: int = maxi(0, total_th - routed_th)
-	_banner_title.text = tr("HUD_ACT1_TITLE")
+	_banner_title.text = tr("HUD_ACT1_TITLE") if GameState.act == 1 else tr("MENU_ACT_%d" % GameState.act).to_upper()
+	_refresh_arrival()
 	var pill_text: String = ""
 	var objective: String = ""
 	match phase:
@@ -605,8 +960,7 @@ func _refresh_banner() -> void:
 				_banner_sub.text = tr("HUD_PHASE_TUTORIAL") % [GameState.tutorial_step_index, GameState.tutorial_total_steps]
 			else:
 				_banner_sub.text = tr("HUD_PHASE_PREP").to_upper()
-				pill_text = "⏱ " + tr("HUD_PREP_COUNTDOWN") % _fmt_time(prep_remaining)
-			objective = tr("HUD_OBJECTIVE_PREP")
+			objective = tr("ARRIVAL_WAIT") if GameState.preparation_locked() else tr("HUD_OBJECTIVE_PREP")
 		GameState.PHASE_SIEGE:
 			_banner_sub.text = "%s  •  %s %d/%d" % [tr("HUD_PHASE_SIEGE").to_upper(), tr("HUD_THIEVES_LEFT"), remaining, total_th]
 			objective = tr("HUD_OBJECTIVE_SIEGE")
@@ -618,10 +972,20 @@ func _refresh_banner() -> void:
 			_banner_sub.text = tr("HUD_PHASE_DEFEAT")
 		_:
 			_banner_sub.text = ""
+	if GameState.act > 1 and phase == GameState.PHASE_SIEGE:
+		pill_text = _fmt_time(GameState.siege_remaining) + "   ·   " + tr("HOUSE_LOOT") % [GameState.stolen,GameState.theft_limit()]
+		objective = _noise if _noise_time > 0 else tr("HOUSE_SAVE")
 	_banner_pill.text = pill_text
 	_banner_pill_panel.visible = not pill_text.is_empty()
+	_banner_sub.get_parent().visible = not _compact_coop or not _arrival.visible
+	if _compact_coop:
+		_banner_objective.position.y = 63. if _banner_pill_panel.visible else (56. if _arrival.visible else 36.)
+		if phase == GameState.PHASE_PREP and not GameState.preparation_locked():
+			objective = _banner_title.text
+		_banner_objective.text = objective
+		return
 	_banner_objective.text = objective
-	_banner_objective.position.y = 99.0 if _banner_pill_panel.visible else 72.0
+	_banner_objective.position.y = 122. if _arrival.visible else (99. if _banner_pill_panel.visible else 72.)
 
 
 func _refresh_streak() -> void:
@@ -644,14 +1008,22 @@ func _refresh_streak() -> void:
 		if absf(burst.intensity - target) > 0.01:
 			burst.intensity = lerpf(burst.intensity, target, 0.2)
 			burst.queue_redraw()
+	_streak_root.visible = not _compact_coop or (timer > 0.0 and not _map_open)
 	_streak_root.modulate.a = 1.0 if timer > 0.0 else 0.82
 	_exp_label.text = tr("HUD_EXP_LABEL") % (GameState.session_exp if GameState.is_ready else 0)
 
 
 func _refresh_hotbar(active_id: String) -> void:
+	var hotbar: Control = get_node("Hotbar")
+	hotbar.offset_top = -116.0 if GameState.act > 1 else -90.0
 	var twin: BaseCharacter = _find_twin(active_id)
 	for sid: String in _slots:
 		var s: Dictionary = _slots[sid]
+		var unlocked := GameState.act >= int(s.def.get("act", 1))
+		s.slot.visible = unlocked
+		s.name.visible = unlocked
+		if not unlocked:
+			continue
 		var count_text: String = ""
 		var available: bool = true
 		var selected: bool = false
@@ -670,10 +1042,12 @@ func _refresh_hotbar(active_id: String) -> void:
 				available = charges > 0
 			_:
 				var n: int = twin.get_pocket_count(sid) if twin != null else 0
-				count_text = "x%d" % n
-				available = n > 0
-				selected = twin != null and twin.selected_trap_id == sid and not twin.is_carrying_chair
+				var recipe := n==0 and twin!=null and twin.can_craft(sid)
+				count_text = "−2" if recipe else "x%d" % n
+				available = n > 0 or recipe
+				selected = available and twin != null and twin.selected_trap_id == sid and not twin.is_carrying_chair
 		(s["count"] as Label).text = count_text
+		s.marker.visible = selected
 		(s["icon"] as TextureRect).modulate = Color.WHITE if available else Color(0.5, 0.53, 0.6, 0.75)
 		var sb: StyleBoxFlat = _box(COL_PANEL, COL_GOLD if selected else COL_BORDER, 3 if selected else 2, 7)
 		(s["slot"] as Panel).add_theme_stylebox_override("panel", sb)
@@ -681,8 +1055,30 @@ func _refresh_hotbar(active_id: String) -> void:
 
 func _refresh_pause() -> void:
 	var active: bool = InputRouter.is_ready and InputRouter.is_tactical_slowmo
-	_pause_label.text = tr("HUD_SLOWMO_ACTIVE") if active else tr("HUD_TACTICAL_PAUSE")
-	var sb: StyleBoxFlat = _box(Color(0.05, 0.35, 0.5, 0.95) if active else COL_PANEL, Color("#38bdf8") if active else COL_BORDER)
+	var player := InputRouter.hint_player()
+	var coop := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
+	var can_start := GameState.phase == GameState.PHASE_PREP and GameState.tutorial_can_start_wave
+	var help := coop and (_map_open or _help_time > 0.)
+	_pause_panel.visible = not coop or can_start or help
+	if not _pause_panel.visible:
+		return
+	_pause_panel.modulate.a = smoothstep(0.,.55,_help_time) if coop and not _map_open and not can_start else 1.
+	var caption := ""
+	if coop:
+		if help:
+			caption = tr("HUD_MAP_HELP") % InputRouter.shared_hint("Tab","Tab","LB")
+	elif InputRouter.uses_pad(player):
+		caption = tr("PAD_SLOWMO")
+	else:
+		caption = tr("HUD_SLOWMO_ACTIVE") if active else tr("HUD_TACTICAL_PAUSE")
+	if can_start:
+		caption = (caption + "     ·     " if help else "") + tr("PAD_WAVE") % InputRouter.shared_hint("G", "G", tr("DPAD_RIGHT"))
+	var border := Color("#38bdf8") if active else COL_BORDER
+	var current := _pause_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if _pause_label.text == caption and current and current.border_color == border:
+		return
+	_pause_label.text = caption
+	var sb: StyleBoxFlat = _box(Color(0.05, 0.35, 0.5, 0.95) if active else COL_PANEL, border)
 	sb.corner_radius_bottom_left = 0
 	sb.corner_radius_bottom_right = 0
 	sb.corner_radius_top_left = 12
@@ -693,17 +1089,56 @@ func _refresh_pause() -> void:
 func _refresh_skills(active_id: String) -> void:
 	var is_con: bool = active_id == InputRouter.CHAR_CONSTANTINO
 	var twin: BaseCharacter = _find_twin(active_id)
-	_skills_header.text = tr("CHAR_CONSTANTINO" if is_con else "CHAR_MAXIMO").to_upper()
+	var coop := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
+	_skills_header.text = (("P2  " if is_con else "P1  ") if coop else "") + tr("CHAR_CONSTANTINO" if is_con else "CHAR_MAXIMO").to_upper()
 	var charges: int = twin.fart_charges if twin != null else 3
 	var rows: Array = [
-		["Q", tr("HUD_SKILL_Q_CON") if is_con else tr("HUD_SKILL_Q_MAX")],
-		["E", tr("HUD_SKILL_E")],
-		["R", tr("HUD_SKILL_R_CON") % charges if is_con else tr("HUD_SKILL_R_MAX")],
-		["F", tr("HUD_SKILL_F")],
-		["N", tr("HUD_SKILL_N")],
+		[InputRouter.key_hint(active_id, "E", "L", "A"), tr("HUD_SKILL_E")],
+		[InputRouter.key_hint(active_id, "Shift", "M", "B"), tr("HUD_STATE_SNEAKING")],
+		[InputRouter.key_hint(active_id, "Q", "I", "Y"), tr("HUD_SKILL_Q_CON") if is_con else tr("HUD_SKILL_Q_MAX")],
+		[InputRouter.key_hint(active_id, "R", "O", "RB"), tr("HUD_SKILL_R_CON") % charges if is_con else tr("HUD_SKILL_R_MAX")],
+		[InputRouter.key_hint(active_id, "F", "Enter", "RT"), tr("HUD_SKILL_F")],
+		[InputRouter.key_hint(active_id, "N", "N", "View"), tr("HUD_SKILL_N")],
 	]
+	if coop:
+		_skills_header.text = "P1  /  P2      " + tr("HUD_EXP_LABEL") % GameState.session_exp
+		var con := _find_twin(InputRouter.CHAR_CONSTANTINO)
+		rows = [
+			[InputRouter.shared_hint("E", "L", "A"), tr("HUD_SKILL_E")],
+			[InputRouter.shared_hint("Shift", "M", "B"), tr("HUD_STATE_SNEAKING")],
+			[InputRouter.shared_hint("F", "Enter", "RT"), tr("HUD_SKILL_F")],
+			[InputRouter.shared_hint("H", "J", "LT"), tr("PEEK_STREET")],
+			[InputRouter.shared_hint("N", "N", "View"), tr("HUD_SKILL_N")],
+			[InputRouter.key_hint(active_id, "Q", "I", "Y"), "P1  " + tr("HUD_SKILL_Q_MAX")],
+			[InputRouter.key_hint(active_id, "R", "O", "RB"), "P1  " + tr("HUD_SKILL_R_MAX")],
+			[InputRouter.key_hint(InputRouter.CHAR_CONSTANTINO, "Q", "I", "Y"), "P2  " + tr("HUD_SKILL_Q_CON")],
+			[InputRouter.key_hint(InputRouter.CHAR_CONSTANTINO, "R", "O", "RB"), "P2  " + tr("HUD_SKILL_R_CON") % (con.fart_charges if con else 0)],
+			[InputRouter.shared_hint("V","V",tr("DPAD_UP")),tr("TUT_CALL")]
+		]
+	if GameState.tutorial_action == "call":
+		if coop and not InputRouter.uses_pad(InputRouter.CHAR_CONSTANTINO):
+			rows[7] = ["I", tr("TUT_CALL")]
+		elif not coop and not InputRouter.uses_pad(active_id):
+			rows.append(["V / I", tr("TUT_CALL")])
+	var p1_jump := ProgressionManager.knows_jump(active_id)
+	var p2_jump := coop and ProgressionManager.knows_jump(InputRouter.CHAR_CONSTANTINO)
+	if p1_jump or p2_jump:
+		var which := InputRouter.CHAR_CONSTANTINO if p2_jump else active_id
+		var key := InputRouter.key_hint(which,"X","U","LS")
+		var title := tr("JUMP")
+		if coop and p1_jump and p2_jump:
+			key = InputRouter.shared_hint("X","U","LS")
+		elif coop:
+			title = ("P2  " if p2_jump else "P1  ") + title
+		rows.append([key,title])
+	for i in _skill_rows.size():
+		var label: Label = _skill_rows[i].text
+		label.get_parent().get_parent().visible = i < rows.size()
+		label.add_theme_color_override("font_color", PLAYER_COLORS[int(i >= 7)] if coop and i >= 5 and i < 9 else COL_TEXT)
 	for i: int in range(mini(rows.size(), _skill_rows.size())):
-		(_skill_rows[i]["key"] as Label).text = str(rows[i][0])
+		var key_label: Label = _skill_rows[i]["key"]
+		if key_label.text != str(rows[i][0]):
+			key_label.text = str(rows[i][0])
 		(_skill_rows[i]["text"] as Label).text = str(rows[i][1])
 
 	var partner_id: String = InputRouter.CHAR_MAXIMO if is_con else InputRouter.CHAR_CONSTANTINO
@@ -714,4 +1149,4 @@ func _refresh_skills(active_id: String) -> void:
 		var follow: bool = not InputRouter.is_ready or InputRouter.partner_mode == InputRouter.PARTNER_FOLLOW
 		var partner_key: String = "CHAR_MAXIMO" if partner_id == InputRouter.CHAR_MAXIMO else "CHAR_CONSTANTINO"
 		_partner_label.text = "%s / %s" % [tr(partner_key).to_upper(), tr("CHAR_TIIMO").to_upper()]
-		_partner_label.tooltip_text = tr("HUD_PARTNER_FOLLOW") if follow else tr("HUD_PARTNER_STAY")
+		_partner_label.tooltip_text = tr("HUD_PARTNER_FOLLOW" if follow else "HUD_PARTNER_STAY").replace("[C]", "[" + InputRouter.key_hint(active_id, "C", "C", "↓") + "]")

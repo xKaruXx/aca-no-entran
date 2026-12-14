@@ -9,8 +9,10 @@ var stun_seconds: float = 2.0
 
 var _elapsed: float = 0.0
 var _hit_thieves: Dictionary = {}
-var _mesh: MeshInstance3D = null
-var _mat: StandardMaterial3D = null
+const PUFF_SHADER := preload("res://shaders/comic_puff.gdshader")
+const PUFF_COUNT := 11
+var _puffs: Array[MeshInstance3D] = []
+var _mat := ShaderMaterial.new()
 
 
 func setup(p_radius: float, p_duration: float, p_moral_damage: float, p_stun_seconds: float) -> void:
@@ -22,23 +24,33 @@ func setup(p_radius: float, p_duration: float, p_moral_damage: float, p_stun_sec
 
 func _ready() -> void:
 	add_to_group("gas_clouds")
-	_mesh = MeshInstance3D.new()
-	var sphere: SphereMesh = SphereMesh.new()
-	sphere.radius = radius * 0.62
-	sphere.height = radius * 0.9
-	_mesh.mesh = sphere
-	_mesh.position.y = 0.65
-	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mat.shader = PUFF_SHADER
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.material = _mat
+	for i in PUFF_COUNT:
+		var puff := MeshInstance3D.new()
+		puff.mesh = quad
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		puff.extra_cull_margin = 0.8
+		add_child(puff)
+		_puffs.append(puff)
 
-	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = Color(0.32, 0.85, 0.34, 0.36)
-	_mat.emission_enabled = true
-	_mat.emission = Color(0.28, 0.82, 0.30, 1.0)
-	_mat.emission_energy_multiplier = 0.85
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mesh.material_override = _mat
-	add_child(_mesh)
+
+func _animate_puffs(t: float) -> void:
+	var spread := smoothstep(0.0, 0.32, _elapsed)
+	var fade := 1.0 - smoothstep(0.72, 1.0, t)
+	_mat.set_shader_parameter("opacity", spread * fade * 0.90)
+	for i in PUFF_COUNT:
+		var phase := TAU * i / PUFF_COUNT
+		var bob := sin(phase * 3.0 + _elapsed * 3.6)
+		var angle := phase + 0.11 * _elapsed
+		var distance := radius * (0.40 + 0.34 * spread + 0.065 * bob)
+		var height := 0.43 + 0.13 * bob + 0.40 * (1.0 - fade)
+		var puff := _puffs[i]
+		puff.position = Vector3(cos(angle) * distance, height, sin(angle) * distance)
+		var size := radius * (0.34 + 0.07 * cos(phase * 5.0) + 0.03 * bob)
+		puff.scale = Vector3.ONE * size * lerpf(0.45, 1.0, spread)
 
 
 func _process(delta: float) -> void:
@@ -47,12 +59,7 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 
-	var t: float = _elapsed / duration
-	if _mesh != null:
-		var pulse: float = 1.0 + sin(_elapsed * 7.5) * 0.08
-		_mesh.scale = Vector3(pulse, 0.85 + sin(_elapsed * 5.0) * 0.06, pulse)
-	if _mat != null:
-		_mat.albedo_color.a = clampf((1.0 - t) * 0.42, 0.05, 0.42)
+	_animate_puffs(_elapsed / duration)
 
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
 		if not (node is ThiefNovato):

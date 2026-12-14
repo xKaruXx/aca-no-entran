@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EffekseerProject><Root><Name>Root</Name><Children>
+<Node><Name>Pompas</Name><CommonValues><MaxGeneration><Value>18</Value></MaxGeneration><Life><Center>37.72</Center><Max>46</Max><Min>29.44</Min></Life><GenerationTime><Center>1.24</Center><Max>1.24</Max><Min>1.24</Min></GenerationTime></CommonValues>
+ <LocationValues><Type>1</Type><PVA><Velocity><X><Center>0</Center><Max>0.033</Max><Min>-0.033</Min></X><Y><Center>0.0365</Center><Max>0.052</Max><Min>0.021</Min></Y><Z><Center>0</Center><Max>0.0198</Max><Min>-0.0198</Min></Z></Velocity><Acceleration><Y><Center>-0.00034</Center><Max>-0.00034</Max><Min>-0.00034</Min></Y></Acceleration></PVA></LocationValues>
+
+ <ScalingValues><Type>3</Type><SinglePVA><Scale><Center>0.28275</Center><Max>0.39</Max><Min>0.17550000000000002</Min></Scale><Velocity><Center>0</Center><Max>0</Max><Min>0</Min></Velocity></SinglePVA></ScalingValues>
+ <RendererCommonValues><ColorTexture>burbuja.png</ColorTexture><AlphaBlend>1</AlphaBlend><FadeInType>1</FadeInType><FadeIn><Frame>3</Frame></FadeIn><FadeOutType>1</FadeOutType><FadeOut><Frame>12</Frame></FadeOut></RendererCommonValues>
+ <DrawingValues><Type>2</Type><Sprite><Billboard>2</Billboard></Sprite></DrawingValues><Children/></Node>
+<Node><Name>Espuma</Name><CommonValues><MaxGeneration><Value>19</Value></MaxGeneration><Life><Center>27.060000000000002</Center><Max>33</Max><Min>21.12</Min></Life><GenerationTime><Center>0.42</Center><Max>0.42</Max><Min>0.42</Min></GenerationTime></CommonValues>
+ <LocationValues><Type>1</Type><PVA><Velocity><X><Center>0</Center><Max>0.048</Max><Min>-0.048</Min></X><Y><Center>0.0695</Center><Max>0.096</Max><Min>0.043</Min></Y><Z><Center>0</Center><Max>0.0288</Max><Min>-0.0288</Min></Z></Velocity><Acceleration><Y><Center>-0.005</Center><Max>-0.005</Max><Min>-0.005</Min></Y></Acceleration></PVA></LocationValues>
+ <RotationValues><Type>1</Type><PVA><Rotation><Z><Center>0</Center><Max>175</Max><Min>-175</Min></Z></Rotation><Velocity><Z><Center>0</Center><Max>3</Max><Min>-3</Min></Z></Velocity></PVA></RotationValues>
+ <ScalingValues><Type>3</Type><SinglePVA><Scale><Center>0.105125</Center><Max>0.145</Max><Min>0.06525</Min></Scale><Velocity><Center>0</Center><Max>0</Max><Min>0</Min></Velocity></SinglePVA></ScalingValues>
+ <RendererCommonValues><ColorTexture>mota.png</ColorTexture><AlphaBlend>1</AlphaBlend><FadeInType>1</FadeInType><FadeIn><Frame>3</Frame></FadeIn><FadeOutType>1</FadeOutType><FadeOut><Frame>12</Frame></FadeOut></RendererCommonValues>
+ <DrawingValues><Type>2</Type><Sprite><Billboard>2</Billboard></Sprite></DrawingValues><Children/></Node>
+</Children></Root><ToolVersion>1.43</ToolVersion><Version>3</Version><StartFrame>0</StartFrame><EndFrame>76</EndFrame><IsLoop>False</IsLoop></EffekseerProject>

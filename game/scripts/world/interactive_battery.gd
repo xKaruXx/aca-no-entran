@@ -44,3 +44,7 @@ func reset_interactable() -> void:
 	_uses_remaining = _max_uses
 	if _glow != null:
 		_glow.visible = true
+
+
+func get_use_seconds(_actor: BaseCharacter) -> float:
+	return .76

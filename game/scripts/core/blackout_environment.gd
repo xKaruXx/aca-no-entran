@@ -7,7 +7,7 @@ extends Node3D
 
 var _env_ref: Environment = null
 var _ambient_lit: float = 0.018
-var _ambient_adapted: float = 0.022
+
 var _blackout_ambient_color: Color = Color("#15223b")
 var _blackout_moon_energy: float = 0.04
 var _restored_ambient_energy: float = 0.48
@@ -29,7 +29,7 @@ func _ready() -> void:
 	_apply_moonlight(cfg)
 	_apply_window_spot(cfg)
 	if EventBus != null:
-		EventBus.dark_adaptation_changed.connect(_on_dark_adaptation_changed)
+
 		EventBus.power_restored_changed.connect(_on_power_restored_changed)
 
 
@@ -44,7 +44,7 @@ func _apply_world_environment(cfg: Dictionary) -> void:
 
 	_env_ref = env
 	_ambient_lit = float(cfg.get("ambient_energy_lit", cfg.get("ambient_energy", 0.018)))
-	_ambient_adapted = float(cfg.get("ambient_energy_adapted", 0.022))
+
 	_blackout_ambient_color = Color(str(cfg.get("ambient_color", "#15223b")))
 	_restored_ambient_energy = float(cfg.get("power_restored_ambient_energy", 0.48))
 	_restored_ambient_color = Color(str(cfg.get("power_restored_ambient_color", "#fff3d6")))
@@ -56,6 +56,11 @@ func _apply_world_environment(cfg: Dictionary) -> void:
 	env.ambient_light_color = _blackout_ambient_color
 	env.ambient_light_energy = _ambient_lit
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.ssao_enabled = bool(cfg.get("ssao_enabled", false)) and RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.ssao_radius = .86
+	env.ssao_intensity = 2.45
+	env.ssao_power = 1.73
+	env.ssao_light_affect = .27
 	env.glow_enabled = true
 	env.glow_intensity = float(cfg.get("glow_intensity", 0.35))
 	env.glow_bloom = float(cfg.get("glow_bloom", 0.12))
@@ -69,6 +74,8 @@ func _apply_moonlight(cfg: Dictionary) -> void:
 	moonlight.light_color = Color(str(cfg.get("moonlight_color", "#7aa2e3")))
 	moonlight.light_energy = _blackout_moon_energy
 	moonlight.shadow_enabled = true
+	moonlight.light_angular_distance = 1.55
+	moonlight.shadow_blur = 1.35
 
 	var rot_arr: Array = cfg.get("moonlight_rotation_deg", [-42.0, -32.0, 0.0])
 	if rot_arr.size() >= 3:
@@ -83,14 +90,16 @@ func _apply_window_spot(cfg: Dictionary) -> void:
 	window_moon_spot.light_energy = float(cfg.get("window_spot_energy", 2.4))
 	window_moon_spot.spot_range = float(cfg.get("window_spot_range", 11.0))
 	window_moon_spot.spot_angle = float(cfg.get("window_spot_angle_deg", 42.0))
+	# El vidrio no proyecta sombra, los parantes y las hojas móviles sí.
+	# La fuente exterior atraviesa el vano y dibuja el marco sobre el suelo.
+	window_moon_spot.position = Vector3(3.85,4.1,-10.35)
+	window_moon_spot.look_at(to_global(Vector3(1.4,0,-2.81)),Vector3.UP)
+	window_moon_spot.spot_attenuation = .53
+	window_moon_spot.spot_angle_attenuation = 1.1
+	window_moon_spot.light_size = .084
+	window_moon_spot.shadow_blur = 1.5
+	window_moon_spot.shadow_bias = .026
 	window_moon_spot.shadow_enabled = true
-
-
-func _on_dark_adaptation_changed(adaptation: float) -> void:
-	if _env_ref == null or _power_restored:
-		return
-	var blend: float = smoothstep(0.2, 1.0, clampf(adaptation, 0.0, 1.0))
-	_env_ref.ambient_light_energy = lerpf(_ambient_lit, _ambient_adapted, blend)
 
 
 func _on_power_restored_changed(restored: bool) -> void:

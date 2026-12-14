@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/traps/trap_base.gd" id="1_trap"]
 
@@ -8,18 +8,6 @@ radius = 1.0
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_chair_blocker"]
 size = Vector3(0.55, 0.85, 0.55)
-
-[sub_resource type="SphereMesh" id="SphereMesh_marble"]
-radius = 0.085
-height = 0.17
-
-[sub_resource type="StandardMaterial3D" id="Mat_marble_a"]
-albedo_color = Color(0.22, 0.74, 0.97, 1)
-roughness = 0.2
-
-[sub_resource type="StandardMaterial3D" id="Mat_marble_b"]
-albedo_color = Color(0.98, 0.75, 0.14, 1)
-roughness = 0.2
 
 [sub_resource type="BoxMesh" id="BoxMesh_chair_seat"]
 size = Vector3(0.54, 0.08, 0.54)
@@ -31,27 +19,8 @@ size = Vector3(0.54, 0.5, 0.08)
 size = Vector3(0.08, 0.42, 0.08)
 
 [sub_resource type="StandardMaterial3D" id="Mat_chair_wood"]
-albedo_color = Color(0.63, 0.38, 0.03, 1)
+albedo_color = Color(0.56, 0.32, 0.17, 1)
 roughness = 0.72
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_puddle"]
-top_radius = 1.05
-bottom_radius = 1.05
-height = 0.02
-
-[sub_resource type="StandardMaterial3D" id="Mat_soap_puddle"]
-albedo_color = Color(0.13, 0.77, 0.37, 0.72)
-transparency = 1
-roughness = 0.15
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_bottle"]
-top_radius = 0.06
-bottom_radius = 0.08
-height = 0.24
-
-[sub_resource type="StandardMaterial3D" id="Mat_soap_bottle"]
-albedo_color = Color(0.94, 0.98, 0.95, 1)
-roughness = 0.4
 
 [node name="TrapTier1" type="Area3D"]
 collision_layer = 0
@@ -72,31 +41,6 @@ disabled = true
 
 [node name="BolitasVisual" type="Node3D" parent="."]
 visible = false
-
-[node name="M1" type="MeshInstance3D" parent="BolitasVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.22, 0.085, -0.18)
-material_override = SubResource("Mat_marble_a")
-mesh = SubResource("SphereMesh_marble")
-
-[node name="M2" type="MeshInstance3D" parent="BolitasVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, 0.085, -0.12)
-material_override = SubResource("Mat_marble_b")
-mesh = SubResource("SphereMesh_marble")
-
-[node name="M3" type="MeshInstance3D" parent="BolitasVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 0.085, 0.04)
-material_override = SubResource("Mat_marble_a")
-mesh = SubResource("SphereMesh_marble")
-
-[node name="M4" type="MeshInstance3D" parent="BolitasVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.16, 0.085, 0.22)
-material_override = SubResource("Mat_marble_b")
-mesh = SubResource("SphereMesh_marble")
-
-[node name="M5" type="MeshInstance3D" parent="BolitasVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.085, 0.24)
-material_override = SubResource("Mat_marble_a")
-mesh = SubResource("SphereMesh_marble")
 
 [node name="SillaVisual" type="Node3D" parent="."]
 visible = false
@@ -133,13 +77,3 @@ mesh = SubResource("BoxMesh_chair_leg")
 
 [node name="DetergenteVisual" type="Node3D" parent="."]
 visible = false
-
-[node name="Puddle" type="MeshInstance3D" parent="DetergenteVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.012, 0)
-material_override = SubResource("Mat_soap_puddle")
-mesh = SubResource("CylinderMesh_puddle")
-
-[node name="Bottle" type="MeshInstance3D" parent="DetergenteVisual"]
-transform = Transform3D(0.94, 0, 0.34, 0.34, 0, -0.94, 0, 1, 0, 0.85, 0.08, 0.2)
-material_override = SubResource("Mat_soap_bottle")
-mesh = SubResource("CylinderMesh_bottle")

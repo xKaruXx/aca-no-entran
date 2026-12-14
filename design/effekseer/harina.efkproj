@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EffekseerProject><Root><Name>Root</Name><Children>
+<Node><Name>Nube</Name><CommonValues><MaxGeneration><Value>15</Value></MaxGeneration><Life><Center>51</Center><Max>65</Max><Min>37</Min></Life><GenerationTime><Center>0.145</Center><Max>0.21</Max><Min>0.08</Min></GenerationTime></CommonValues>
+ <LocationValues><Type>1</Type><PVA><Velocity><X><Center>0</Center><Max>0.026</Max><Min>-0.026</Min></X><Y><Center>0.034499999999999996</Center><Max>0.051</Max><Min>0.018</Min></Y><Z><Center>0</Center><Max>0.0156</Max><Min>-0.0156</Min></Z></Velocity><Acceleration><Y><Center>-0.00054</Center><Max>-0.00054</Max><Min>-0.00054</Min></Y></Acceleration></PVA></LocationValues>
+ <RotationValues><Type>1</Type><PVA><Rotation><Z><Center>0</Center><Max>175</Max><Min>-175</Min></Z></Rotation><Velocity><Z><Center>0</Center><Max>3</Max><Min>-3</Min></Z></Velocity></PVA></RotationValues>
+ <ScalingValues><Type>3</Type><SinglePVA><Scale><Center>0.3915</Center><Max>0.54</Max><Min>0.24300000000000002</Min></Scale><Velocity><Center>0.0115</Center><Max>0.014</Max><Min>0.009</Min></Velocity></SinglePVA></ScalingValues>
+ <RendererCommonValues><ColorTexture>polvo.png</ColorTexture><AlphaBlend>1</AlphaBlend><FadeInType>1</FadeInType><FadeIn><Frame>3</Frame></FadeIn><FadeOutType>1</FadeOutType><FadeOut><Frame>29</Frame></FadeOut></RendererCommonValues>
+ <DrawingValues><Type>2</Type><Sprite><Billboard>2</Billboard></Sprite></DrawingValues><Children/></Node>
+<Node><Name>Copos</Name><CommonValues><MaxGeneration><Value>42</Value></MaxGeneration><Life><Center>26.5</Center><Max>34</Max><Min>19</Min></Life><GenerationTime><Center>0.145</Center><Max>0.21</Max><Min>0.08</Min></GenerationTime></CommonValues>
+ <LocationValues><Type>1</Type><PVA><Velocity><X><Center>0</Center><Max>0.052</Max><Min>-0.052</Min></X><Y><Center>0.068</Center><Max>0.115</Max><Min>0.021</Min></Y><Z><Center>0</Center><Max>0.0312</Max><Min>-0.0312</Min></Z></Velocity><Acceleration><Y><Center>-0.0059</Center><Max>-0.0059</Max><Min>-0.0059</Min></Y></Acceleration></PVA></LocationValues>
+ <RotationValues><Type>1</Type><PVA><Rotation><Z><Center>0</Center><Max>175</Max><Min>-175</Min></Z></Rotation><Velocity><Z><Center>0</Center><Max>3</Max><Min>-3</Min></Z></Velocity></PVA></RotationValues>
+ <ScalingValues><Type>3</Type><SinglePVA><Scale><Center>0.0783</Center><Max>0.108</Max><Min>0.0486</Min></Scale><Velocity><Center>0</Center><Max>0</Max><Min>0</Min></Velocity></SinglePVA></ScalingValues>
+ <RendererCommonValues><ColorTexture>mota.png</ColorTexture><AlphaBlend>1</AlphaBlend><FadeInType>1</FadeInType><FadeIn><Frame>3</Frame></FadeIn><FadeOutType>1</FadeOutType><FadeOut><Frame>12</Frame></FadeOut></RendererCommonValues>
+ <DrawingValues><Type>2</Type><Sprite><Billboard>2</Billboard></Sprite></DrawingValues><Children/></Node>
+</Children></Root><ToolVersion>1.43</ToolVersion><Version>3</Version><StartFrame>0</StartFrame><EndFrame>85</EndFrame><IsLoop>False</IsLoop></EffekseerProject>

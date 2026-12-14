@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EffekseerProject><Root><Name>Root</Name><Children>
+<Node><Name>Tension</Name><CommonValues><MaxGeneration><Value>12</Value></MaxGeneration><Life><Center>31.16</Center><Max>38</Max><Min>24.32</Min></Life><GenerationTime><Center>1.44</Center><Max>1.44</Max><Min>1.44</Min></GenerationTime></CommonValues>
+ <LocationValues><Type>1</Type><PVA><Velocity><X><Center>0</Center><Max>0.053</Max><Min>-0.053</Min></X><Y><Center>0.0435</Center><Max>0.072</Max><Min>0.015</Min></Y><Z><Center>0</Center><Max>0.031799999999999995</Max><Min>-0.031799999999999995</Min></Z></Velocity><Acceleration><Y><Center>-0.0021</Center><Max>-0.0021</Max><Min>-0.0021</Min></Y></Acceleration></PVA></LocationValues>
+ <RotationValues><Type>1</Type><PVA><Rotation><Z><Center>0</Center><Max>175</Max><Min>-175</Min></Z></Rotation><Velocity><Z><Center>0</Center><Max>3</Max><Min>-3</Min></Z></Velocity></PVA></RotationValues>
+ <ScalingValues><Type>3</Type><SinglePVA><Scale><Center>0.2842</Center><Max>0.392</Max><Min>0.1764</Min></Scale><Velocity><Center>0</Center><Max>0</Max><Min>0</Min></Velocity></SinglePVA></ScalingValues>
+ <RendererCommonValues><ColorTexture>nudo.png</ColorTexture><AlphaBlend>1</AlphaBlend><FadeInType>1</FadeInType><FadeIn><Frame>3</Frame></FadeIn><FadeOutType>1</FadeOutType><FadeOut><Frame>12</Frame></FadeOut></RendererCommonValues>
+ <DrawingValues><Type>2</Type><Sprite><Billboard>2</Billboard></Sprite></DrawingValues><Children/></Node>
+<Node><Name>Fibras</Name><CommonValues><MaxGeneration><Value>17</Value></MaxGeneration><Life><Center>35.26</Center><Max>43</Max><Min>27.52</Min></Life><GenerationTime><Center>1.05</Center><Max>1.05</Max><Min>1.05</Min></GenerationTime></CommonValues>
+ <LocationValues><Type>1</Type><PVA><Velocity><X><Center>0</Center><Max>0.051</Max><Min>-0.051</Min></X><Y><Center>0.051000000000000004</Center><Max>0.079</Max><Min>0.023</Min></Y><Z><Center>0</Center><Max>0.030599999999999995</Max><Min>-0.030599999999999995</Min></Z></Velocity><Acceleration><Y><Center>-0.0031</Center><Max>-0.0031</Max><Min>-0.0031</Min></Y></Acceleration></PVA></LocationValues>
+ <RotationValues><Type>1</Type><PVA><Rotation><Z><Center>0</Center><Max>175</Max><Min>-175</Min></Z></Rotation><Velocity><Z><Center>0</Center><Max>3</Max><Min>-3</Min></Z></Velocity></PVA></RotationValues>
+ <ScalingValues><Type>3</Type><SinglePVA><Scale><Center>0.23925000000000002</Center><Max>0.33</Max><Min>0.14850000000000002</Min></Scale><Velocity><Center>0</Center><Max>0</Max><Min>0</Min></Velocity></SinglePVA></ScalingValues>
+ <RendererCommonValues><ColorTexture>hilo.png</ColorTexture><AlphaBlend>1</AlphaBlend><FadeInType>1</FadeInType><FadeIn><Frame>3</Frame></FadeIn><FadeOutType>1</FadeOutType><FadeOut><Frame>12</Frame></FadeOut></RendererCommonValues>
+ <DrawingValues><Type>2</Type><Sprite><Billboard>2</Billboard></Sprite></DrawingValues><Children/></Node>
+</Children></Root><ToolVersion>1.43</ToolVersion><Version>3</Version><StartFrame>0</StartFrame><EndFrame>76</EndFrame><IsLoop>False</IsLoop></EffekseerProject>

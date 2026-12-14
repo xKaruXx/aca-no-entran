@@ -5,6 +5,7 @@ uniform vec3 color_a : source_color = vec3(0.145, 0.251, 0.165);
 uniform vec3 color_b : source_color = vec3(0.110, 0.196, 0.125);
 uniform float toon_bands = 3.0;
 uniform float rim_strength = 0.08;
+uniform bool garden = false;
 uniform float roughness_val = 0.94;
 
 varying vec3 v_world_pos;
@@ -32,6 +33,19 @@ void fragment() {
 	float patch_n = smooth_noise(v_world_pos.xz * 0.75);
 	float blades = smooth_noise(v_world_pos.xz * 7.5);
 	vec3 col = mix(color_a, color_b, patch_n) * mix(0.92, 1.08, blades);
+	if(garden){
+		vec2 p=v_world_pos.xz;
+		col *= .84+.28*hash21(floor(p*83.))+.095*sin(4.*p.x);
+		float drift = .17*sin(p.y*2.6);
+		vec2 stones = vec2(p.x-4.5+drift,(p.y-16.)/.69);
+		float n=hash21(vec2(floor(stones.y),.31));
+		float d=length(vec2(stones.x*.84,fract(stones.y)-.5));
+		float rough=blades*.058+.021*sin(17.*p.x);
+		float path=(1.-smoothstep(.417,.446,d+rough))*(1.-smoothstep(19.85,20.,p.y));
+		vec3 rock=mix(vec3(.26,.196,.15),vec3(.46,.37,.27),n);
+		rock *= .82+.31*blades-.37*smoothstep(.294,.421,d+rough);
+		col=mix(col,rock,path);
+	}
 	ALBEDO = col;
 	ROUGHNESS = roughness_val;
 }

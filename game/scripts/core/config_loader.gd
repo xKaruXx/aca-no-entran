@@ -168,7 +168,19 @@ func get_enemy_config(enemy_id: String) -> Dictionary:
 	if not enemies.has(enemy_id):
 		push_error("[ConfigLoader] FAIL FAST: Enemigo desconocido en balance_config.json: %s" % enemy_id)
 		return {}
-	return enemies[enemy_id]
+	var profile: Dictionary = enemies[enemy_id]
+	if not profile.has("base"):
+		return profile
+	var stats: Dictionary = enemies[profile.base].duplicate(true)
+	stats.merge(profile, true)
+	var variant: Dictionary = stats.model_variants[int(profile.model_variant)]
+	for key in ["model_scene_path","model_scale"]:
+		if profile.has(key):
+			variant[key] = profile[key]
+	variant.display_name_key = profile.display_name_key
+	variant.flashlight_seconds = profile.flashlight_seconds
+	stats.model_variants = [variant]
+	return stats
 
 
 func get_trap_config(trap_id: String) -> Dictionary:
@@ -199,12 +211,13 @@ func get_difficulty(diff_key: String) -> Dictionary:
 	return diffs[diff_key]
 
 
-func get_difficulty_wave_roster(diff_key: String) -> Array[String]:
+# En el tutorial la dificultad modifica la preparación, el reparto lo fija el acto.
+func get_act1_wave_roster(diff_key: String) -> Array[String]:
 	var roster: Array[String] = []
 	if not is_valid:
 		return roster
 	var diff_cfg: Dictionary = get_difficulty(diff_key)
-	var raw_roster: Variant = diff_cfg.get("wave_roster", [])
+	var raw_roster: Variant = get_act1_wave_config().get("wave_roster", diff_cfg.get("wave_roster", []))
 	if raw_roster is Array:
 		for item: Variant in (raw_roster as Array):
 			var eid: String = str(item).strip_edges()

@@ -1,0 +1,618 @@
+{
+  "units": "m",
+  "axes": "x derecha, z hacia el fondo, calle en z=-6",
+  "rooms": [
+    {
+      "id": "living",
+      "floor": 0,
+      "x": -8,
+      "z": -6,
+      "width": 9,
+      "depth": 12,
+      "act": 1,
+      "name": "Living",
+      "loot": "TV y consola"
+    },
+    {
+      "id": "comedor",
+      "floor": 0,
+      "x": 1,
+      "z": -6,
+      "width": 7,
+      "depth": 12,
+      "act": 1,
+      "name": "Comedor",
+      "loot": "Vajilla"
+    },
+    {
+      "id": "garage",
+      "floor": 0,
+      "x": 8,
+      "z": -6,
+      "width": 9,
+      "depth": 12,
+      "act": 3,
+      "name": "Garaje",
+      "loot": "Herramientas"
+    },
+    {
+      "id": "aseo",
+      "floor": 0,
+      "x": -8,
+      "z": 6,
+      "width": 5,
+      "depth": 3,
+      "act": 2,
+      "name": "Baño",
+      "loot": "Botiquín"
+    },
+    {
+      "id": "lavadero",
+      "floor": 0,
+      "x": -8,
+      "z": 9,
+      "width": 5,
+      "depth": 7,
+      "act": 2,
+      "name": "Lavadero",
+      "loot": "Pilas y ropa"
+    },
+    {
+      "id": "hall",
+      "floor": 0,
+      "x": -3,
+      "z": 6,
+      "width": 4,
+      "depth": 10,
+      "act": 2,
+      "name": "Hall",
+      "loot": "Escalera"
+    },
+    {
+      "id": "cocina",
+      "floor": 0,
+      "x": 1,
+      "z": 6,
+      "width": 7,
+      "depth": 10,
+      "act": 2,
+      "name": "Cocina",
+      "loot": "Cafetera"
+    },
+    {
+      "id": "patio",
+      "floor": 0,
+      "x": -8,
+      "z": 16,
+      "width": 25,
+      "depth": 9,
+      "act": 3,
+      "name": "Patio trasero",
+      "loot": "Bicicletas"
+    },
+    {
+      "id": "lateral",
+      "floor": 0,
+      "x": 8,
+      "z": 6,
+      "width": 9,
+      "depth": 10,
+      "act": 3,
+      "name": "Galería",
+      "loot": "Paso exterior"
+    },
+    {
+      "id": "padres",
+      "floor": 1,
+      "x": -8,
+      "z": -6,
+      "width": 10,
+      "depth": 8,
+      "act": 4,
+      "name": "Dorm. padres",
+      "loot": "Joyero"
+    },
+    {
+      "id": "gemelos",
+      "floor": 1,
+      "x": 2,
+      "z": -6,
+      "width": 9,
+      "depth": 8,
+      "act": 4,
+      "name": "Gemelos",
+      "loot": "Consola"
+    },
+    {
+      "id": "pasillo",
+      "floor": 1,
+      "x": -8,
+      "z": 2,
+      "width": 19,
+      "depth": 4,
+      "act": 4,
+      "name": "Distribuidor",
+      "loot": "Pasillo común"
+    },
+    {
+      "id": "baño",
+      "floor": 1,
+      "x": -8,
+      "z": 6,
+      "width": 5,
+      "depth": 4,
+      "act": 4,
+      "name": "Baño",
+      "loot": "Botiquín"
+    },
+    {
+      "id": "pa",
+      "floor": 1,
+      "x": -3,
+      "z": 6,
+      "width": 4,
+      "depth": 4,
+      "act": 4,
+      "name": "Escalera",
+      "loot": ""
+    },
+    {
+      "id": "estudio",
+      "floor": 1,
+      "x": 1,
+      "z": 6,
+      "width": 10,
+      "depth": 4,
+      "act": 4,
+      "name": "Estudio",
+      "loot": "Portátil"
+    },
+    {
+      "id": "deposito",
+      "floor": -1,
+      "x": -8,
+      "z": 2,
+      "width": 5,
+      "depth": 10,
+      "act": 5,
+      "name": "Depósito",
+      "loot": "Camping"
+    },
+    {
+      "id": "ss",
+      "floor": -1,
+      "x": -3,
+      "z": 2,
+      "width": 4,
+      "depth": 10,
+      "act": 5,
+      "name": "Descanso",
+      "loot": "Escalera"
+    },
+    {
+      "id": "taller",
+      "floor": -1,
+      "x": 1,
+      "z": 2,
+      "width": 10,
+      "depth": 10,
+      "act": 5,
+      "name": "Taller",
+      "loot": "Auto RC"
+    },
+    {
+      "id": "altillo",
+      "floor": 2,
+      "x": -7,
+      "z": 2,
+      "width": 4,
+      "depth": 10,
+      "act": 6,
+      "name": "Altillo",
+      "loot": "Álbum"
+    },
+    {
+      "id": "aa",
+      "floor": 2,
+      "x": -3,
+      "z": 2,
+      "width": 4,
+      "depth": 10,
+      "act": 6,
+      "name": "Escalera",
+      "loot": ""
+    },
+    {
+      "id": "baules",
+      "floor": 2,
+      "x": 1,
+      "z": 2,
+      "width": 9,
+      "depth": 10,
+      "act": 6,
+      "name": "Baúles",
+      "loot": "Recuerdos"
+    }
+  ],
+  "doors": [
+    {
+      "a": "living",
+      "b": "comedor",
+      "x": 1,
+      "z": 0
+    },
+    {
+      "a": "comedor",
+      "b": "garage",
+      "x": 8,
+      "z": 1
+    },
+    {
+      "a": "comedor",
+      "b": "cocina",
+      "x": 4,
+      "z": 6
+    },
+    {
+      "a": "living",
+      "b": "hall",
+      "x": -1,
+      "z": 6
+    },
+    {
+      "a": "aseo",
+      "b": "hall",
+      "x": -3,
+      "z": 7.5
+    },
+    {
+      "a": "lavadero",
+      "b": "hall",
+      "x": -3,
+      "z": 11.5
+    },
+    {
+      "a": "hall",
+      "b": "cocina",
+      "x": 1,
+      "z": 11.5
+    },
+    {
+      "a": "cocina",
+      "b": "patio",
+      "x": 4.5,
+      "z": 16
+    },
+    {
+      "a": "lavadero",
+      "b": "patio",
+      "x": -5,
+      "z": 16
+    },
+    {
+      "a": "garage",
+      "b": "lateral",
+      "x": 11,
+      "z": 6
+    },
+    {
+      "a": "lateral",
+      "b": "patio",
+      "x": 11,
+      "z": 16
+    },
+    {
+      "a": "lateral",
+      "b": "cocina",
+      "x": 8,
+      "z": 9
+    },
+    {
+      "a": "padres",
+      "b": "pasillo",
+      "x": -4,
+      "z": 2
+    },
+    {
+      "a": "gemelos",
+      "b": "pasillo",
+      "x": 5,
+      "z": 2
+    },
+    {
+      "a": "pasillo",
+      "b": "baño",
+      "x": -5.5,
+      "z": 6
+    },
+    {
+      "a": "pasillo",
+      "b": "pa",
+      "x": -1,
+      "z": 6
+    },
+    {
+      "a": "pasillo",
+      "b": "estudio",
+      "x": 4.5,
+      "z": 6
+    },
+    {
+      "a": "ss",
+      "b": "deposito",
+      "x": -3,
+      "z": 5
+    },
+    {
+      "a": "ss",
+      "b": "taller",
+      "x": 1,
+      "z": 5
+    },
+    {
+      "a": "aa",
+      "b": "altillo",
+      "x": -3,
+      "z": 5
+    },
+    {
+      "a": "aa",
+      "b": "baules",
+      "x": 1,
+      "z": 5
+    }
+  ],
+  "stairs": [
+    [
+      "hall",
+      "pa"
+    ],
+    [
+      "hall",
+      "ss"
+    ],
+    [
+      "pa",
+      "aa"
+    ]
+  ],
+  "stairsXZ": [
+    -1,
+    8
+  ],
+  "entries": [
+    {
+      "room": "living",
+      "x": -4.5,
+      "z": -6,
+      "name": "Puerta",
+      "act": 1
+    },
+    {
+      "room": "comedor",
+      "x": 2.5,
+      "z": -6,
+      "name": "Ventanal",
+      "act": 1
+    },
+    {
+      "room": "lavadero",
+      "x": -8,
+      "z": 11,
+      "name": "Servicio",
+      "act": 2
+    },
+    {
+      "room": "cocina",
+      "x": 6.7,
+      "z": 16,
+      "name": "Ventana",
+      "act": 2
+    },
+    {
+      "room": "garage",
+      "x": 11,
+      "z": -6,
+      "name": "Portón",
+      "act": 3
+    },
+    {
+      "room": "lateral",
+      "x": 17,
+      "z": 10,
+      "name": "Portón lateral",
+      "act": 3
+    },
+    {
+      "room": "padres",
+      "x": -3,
+      "z": -6,
+      "name": "Balcón",
+      "act": 4
+    },
+    {
+      "room": "gemelos",
+      "x": 5,
+      "z": -6,
+      "name": "Ventana alta",
+      "act": 4
+    },
+    {
+      "room": "deposito",
+      "x": -8,
+      "z": 6,
+      "name": "Puerta al jardín",
+      "act": 5
+    },
+    {
+      "room": "taller",
+      "x": 11,
+      "z": 6,
+      "name": "Respiradero",
+      "act": 5
+    },
+    {
+      "room": "baules",
+      "x": 10,
+      "z": 7,
+      "name": "Claraboya",
+      "act": 6
+    }
+  ],
+  "shortcuts": [
+    {
+      "from": "pasillo",
+      "to": "lavadero",
+      "act": 4,
+      "name": "Conducto de ropa",
+      "via": "baño",
+      "xz": [
+        -5.5,
+        9.5
+      ],
+      "actor": "constantino"
+    }
+  ],
+  "acts": [
+    [
+      "20:45",
+      "Dos novatos",
+      "Vigilá el frente. Cerrá la puerta y el ventanal después del cruce."
+    ],
+    [
+      "21:15",
+      "Puerta de servicio",
+      "El comedor conecta la cocina con el frente. El hall da una segunda ruta al living."
+    ],
+    [
+      "21:50",
+      "El patio",
+      "Se abre el circuito por el garaje y la galería. Cuidá también el portón y el acceso del patio."
+    ],
+    [
+      "22:30",
+      "Planta alta",
+      "El balcón y la ventana saltean la planta baja. Constantino baja al lavadero por el conducto del baño."
+    ],
+    [
+      "23:10",
+      "A oscuras",
+      "La entrada de jardín y el respiradero amenazan el taller desde dos lados."
+    ],
+    [
+      "23:40",
+      "Toda la casa",
+      "Defendé hasta medianoche. Interceptá a cada ladrón cuando vuelva con el botín a su punto de entrada."
+    ]
+  ],
+  "roster": [
+    "chorro_novato",
+    "chorro_novato",
+    "chorro_fiambre",
+    "chorro_fuerte",
+    "chorro_acrobata",
+    "chorro_cerebro",
+    "chorro_jefe"
+  ],
+  "waves": [
+    [
+      1,
+      0
+    ],
+    [
+      1,
+      0,
+      2
+    ],
+    [
+      1,
+      0,
+      2,
+      4
+    ],
+    [
+      1,
+      0,
+      2,
+      4,
+      7
+    ],
+    [
+      1,
+      0,
+      2,
+      4,
+      7,
+      9
+    ],
+    [
+      1,
+      0,
+      2,
+      4,
+      7,
+      9,
+      10
+    ]
+  ],
+  "targets": [
+    [
+      -2.3,
+      -1
+    ],
+    [
+      2.15,
+      2.65
+    ],
+    [
+      -5.55,
+      12.6
+    ],
+    [
+      3.3,
+      10.2
+    ],
+    [
+      10.8,
+      3.65
+    ],
+    [
+      12,
+      19.5
+    ],
+    [
+      -2,
+      -0.2
+    ],
+    [
+      5,
+      0
+    ],
+    [
+      -5.3,
+      3.7
+    ],
+    [
+      6,
+      9.5
+    ],
+    [
+      4,
+      5
+    ]
+  ],
+  "floorNames": {
+    "0": "Planta baja",
+    "1": "Planta alta",
+    "2": "Altillo",
+    "-1": "Sótano"
+  },
+  "siegeSeconds": [
+    0,
+    85,
+    100,
+    115,
+    130,
+    145
+  ]
+}

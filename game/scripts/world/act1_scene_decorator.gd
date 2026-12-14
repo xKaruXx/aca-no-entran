@@ -1,5 +1,6 @@
 @tool
 extends Node3D
+const HOME_ART := preload("res://scripts/world/home_furniture.gd")
 ## Decora proceduralmente el escenario del Acto 1 con materiales cel-shaded y mobiliario estilizado manteniendo intactas colisiones e interactuables.
 
 const ART_CONFIG_PATH: String = "res://config/art_style_config.json"
@@ -16,8 +17,17 @@ var _palette: Dictionary = {}
 var _shader_params: Dictionary = {}
 var _lamps_cfg: Dictionary = {}
 var _mat_cache: Dictionary = {}
+var _cushion_meshes: Dictionary[Vector3, ArrayMesh] = {}
 var _lamp_lights: Array[OmniLight3D] = []
 var _lamp_shade_mats: Array[ShaderMaterial] = []
+var _curtain: MeshInstance3D
+var _pendant: Node3D
+var _pane: Node3D
+var _door: Node3D
+var _draft := 0.
+var _angle := 0.
+var _angular_speed := 0.
+var _opening := 0.
 
 
 func _ready() -> void:
@@ -69,6 +79,14 @@ func _make_prop_mat(color_val: Color, roughness_val: float = 0.78, variation: fl
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = SHADER_TOON_PROP
 	mat.set_shader_parameter("albedo_color", color_val)
+	var finish := 0
+	if color_val.to_html(false) in ["96643c", "563723", "6c4a32", "422b1e", "784435", "684036", "986448", "b97f50", "885037", "663e30", "734025", "b7896c", "9f6b4e", "824d38", "955734", "ac7343", "a66b4d"]:
+		finish = 1
+	elif color_val.to_html(false) in ["bbaa92", "c95d4a", "467380", "ddd4c2"]:
+		finish = 2
+	elif color_val.g > color_val.r * 1.13 and color_val.g > color_val.b:
+		finish = 3
+	mat.set_shader_parameter("finish", finish)
 	mat.set_shader_parameter("roughness_val", roughness_val)
 	mat.set_shader_parameter("variation_strength", variation)
 	mat.set_shader_parameter("emission_color", emission_col)
@@ -120,9 +138,11 @@ func _make_brick_mat() -> ShaderMaterial:
 	return mat
 
 
-func _make_rug_mat() -> ShaderMaterial:
+func _make_rug_mat(rug: MeshInstance3D) -> ShaderMaterial:
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = SHADER_RUG
+	var size := rug.get_aabb().size
+	mat.set_shader_parameter("rug_size", Vector2(size.x, size.z))
 	mat.set_shader_parameter("rug_base", _col("rug_base", "#d8ccb4"))
 	mat.set_shader_parameter("rug_border", _col("rug_border", "#9e8d74"))
 	mat.set_shader_parameter("rug_accent", _col("wood_trim", "#d9cdb8"))
@@ -164,6 +184,10 @@ func _build_stylized_scene() -> void:
 	add_child(dressing)
 	_build_wall_art_and_plants(dressing)
 	_build_lamps(dressing)
+	if not Engine.is_editor_hint():
+		var neighborhood := preload("res://scripts/world/neighborhood.gd").new()
+		neighborhood.name = "Neighborhood"
+		add_child(neighborhood)
 
 
 func _add_box(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -177,6 +201,40 @@ func _add_box(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, ma
 	mi.rotation_degrees = rot_deg
 	parent.add_child(mi)
 	return mi
+
+
+## Redondea sólo el tapizado. La estructura y la colisión conservan sus medidas.
+func _add_cushion(parent: Node3D, label: String, size: Vector3, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> void:
+	if not _cushion_meshes.has(size):
+		var box := BoxMesh.new()
+		box.size = Vector3.ONE
+		box.subdivide_width = 4
+		box.subdivide_height = 4
+		box.subdivide_depth = 4
+		var arrays := box.get_mesh_arrays()
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var radius := minf(0.075, size[size.min_axis_index()] * 0.42)
+		var inner := size * 0.5 - Vector3.ONE * radius
+		# Dos bandas por arista y un tramo plano en el centro de cada cara.
+		for i in range(vertices.size()):
+			var unit := vertices[i] * 2.0
+			var normal := (unit - unit.clampf(-0.2, 0.2)).normalized()
+			vertices[i] = unit.sign() * inner + normal * radius
+			normals[i] = normal
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TANGENT] = null
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_cushion_meshes[size] = mesh
+	var mi := MeshInstance3D.new()
+	mi.name = label
+	mi.mesh = _cushion_meshes[size]
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot
+	parent.add_child(mi)
 
 
 func _add_cyl(parent: Node3D, node_name: String, top_r: float, bot_r: float, height: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -227,11 +285,9 @@ func _style_structure() -> void:
 	var divider_plaster_mat: ShaderMaterial = _make_plaster_wall_mat(2.8)
 	var brick_mat: ShaderMaterial = _make_brick_mat()
 	var trim_mat: ShaderMaterial = _make_prop_mat(_col("wood_trim", "#d9cdb8"), 0.72)
+	var warm_wood_mat: ShaderMaterial = _make_prop_mat(_col("wood_warm", "#96643c"), 0.74)
 	var dark_wood_mat: ShaderMaterial = _make_prop_mat(_col("wood_dark", "#563723"), 0.68)
-	var warm_wood_mat: ShaderMaterial = _make_prop_mat(_col("wood_warm", "#96643c"), 0.72)
 	var cutaway_mat: ShaderMaterial = _make_prop_mat(_col("wall_cutaway_top", "#5a514c"), 0.85, 0.02)
-	var brass_mat: ShaderMaterial = _make_prop_mat(_col("brass", "#d8b25c"), 0.35, 0.02)
-	var curtain_mat: ShaderMaterial = _make_prop_mat(_col("curtain", "#ddd4c2"), 0.92, 0.04)
 
 	var floor_living: MeshInstance3D = get_node_or_null("Structure/FloorLiving/Mesh") as MeshInstance3D
 	if floor_living != null:
@@ -296,22 +352,19 @@ func _style_structure() -> void:
 		if lintel != null:
 			lintel.material_override = plaster_mat
 		var d_holder: Node3D = _get_styled_container(front_door)
+		HOME_ART.spawn(d_holder,"MarcoPuerta").scale = Vector3(.81,1.062,1.)
 		_add_box(d_holder, "BrickLintel", Vector3(1.4, 0.9, 0.05), Vector3(0.0, 2.75, -0.15), brick_mat)
 		_add_box(d_holder, "FrameLeft", Vector3(0.10, 2.30, 0.30), Vector3(-0.68, 1.15, 0.0), dark_wood_mat)
 		_add_box(d_holder, "FrameRight", Vector3(0.10, 2.30, 0.30), Vector3(0.68, 1.15, 0.0), dark_wood_mat)
 		_add_box(d_holder, "FrameTop", Vector3(1.48, 0.12, 0.30), Vector3(0.0, 2.28, 0.0), dark_wood_mat)
-		_add_box(d_holder, "PorchStep", Vector3(1.5, 0.08, 0.75), Vector3(0.0, 0.03, -0.55), _make_prop_mat(_col("pathway_stone", "#8c857b"), 0.85))
+		# El piso físico del porche está a nivel de la entrada.
+		_add_box(d_holder, "PorchStep", Vector3(1.5, 0.08, 0.75), Vector3(0.0, -0.037, -0.55), _make_prop_mat(_col("pathway_stone", "#8c857b"), 0.85))
 
 		var door_leaf: MeshInstance3D = front_door.get_node_or_null("DoorLeaf") as MeshInstance3D
 		if door_leaf != null:
 			door_leaf.material_override = dark_wood_mat
 			var leaf_styled: Node3D = _get_styled_container(door_leaf)
-			for side_sign: float in [-1.0, 1.0]:
-				for row_y: float in [-0.46, 0.40]:
-					_add_box(leaf_styled, "Panel_%.0f_%.0f" % [side_sign, row_y * 10.0], Vector3(0.42, 0.65, 0.15), Vector3(side_sign * 0.28, row_y, 0.0), warm_wood_mat)
-			_add_sphere(leaf_styled, "KnobIn", 0.045, 0.09, Vector3(0.48, -0.10, 0.09), brass_mat)
-			_add_sphere(leaf_styled, "KnobOut", 0.045, 0.09, Vector3(0.48, -0.10, -0.09), brass_mat)
-			_add_cyl(leaf_styled, "Peephole", 0.025, 0.025, 0.15, Vector3(0.0, 0.45, 0.0), brass_mat, Vector3(90.0, 0.0, 0.0))
+			HOME_ART.spawn(leaf_styled,"Puerta")
 
 		var barricade_chair: Node3D = front_door.get_node_or_null("BarricadeChairVisual") as Node3D
 		if barricade_chair != null:
@@ -336,32 +389,37 @@ func _style_structure() -> void:
 		_add_box(w_holder, "FrameTop", Vector3(3.46, 0.10, 0.28), Vector3(0.0, 2.38, 0.0), trim_mat)
 		_add_box(w_holder, "FrameLeft", Vector3(0.10, 1.54, 0.28), Vector3(-1.65, 1.65, 0.0), trim_mat)
 		_add_box(w_holder, "FrameRight", Vector3(0.10, 1.54, 0.28), Vector3(1.65, 1.65, 0.0), trim_mat)
-		_add_box(w_holder, "MullionL", Vector3(0.07, 1.50, 0.16), Vector3(-0.55, 1.65, 0.0), trim_mat)
-		_add_box(w_holder, "MullionR", Vector3(0.07, 1.50, 0.16), Vector3(0.55, 1.65, 0.0), trim_mat)
-		_add_box(w_holder, "Transom", Vector3(3.30, 0.06, 0.14), Vector3(0.0, 1.88, 0.0), trim_mat)
-		_add_cyl(w_holder, "CurtainRod", 0.025, 0.025, 3.85, Vector3(0.0, 2.52, 0.20), dark_wood_mat, Vector3(0.0, 0.0, 90.0))
-		_add_box(w_holder, "CurtainL1", Vector3(0.36, 1.72, 0.12), Vector3(-1.55, 1.66, 0.18), curtain_mat)
-		_add_box(w_holder, "CurtainL2", Vector3(0.24, 1.72, 0.14), Vector3(-1.32, 1.66, 0.19), curtain_mat)
-		_add_box(w_holder, "CurtainR1", Vector3(0.36, 1.72, 0.12), Vector3(1.55, 1.66, 0.18), curtain_mat)
-		_add_box(w_holder, "CurtainR2", Vector3(0.24, 1.72, 0.14), Vector3(1.32, 1.66, 0.19), curtain_mat)
+		for pane_name in ["Glass", "GlassRight"]:
+			var pane := _get_styled_container(bay_window.get_node(pane_name))
+			var side := 1.0 if pane_name == "Glass" else -1.0
+			_add_box(pane, "Stile", Vector3(0.065, 1.48, 0.11), Vector3(side * 0.792, 0, 0), trim_mat)
+			_add_box(pane, "Mullion", Vector3(0.045, 1.44, 0.09), Vector3.ZERO, trim_mat)
+			for y: float in [-0.69, 0.23, 0.69]:
+				_add_box(pane, "Rail", Vector3(1.64, 0.055, 0.10), Vector3(0, y, 0), trim_mat)
+			_add_box(pane, "Handle", Vector3(0.046, 0.18, 0.055), Vector3(side * 0.76, -0.24, 0.08), dark_wood_mat)
+		_curtain = HOME_ART.spawn(w_holder,"Cortinas")
+		_curtain.extra_cull_margin = .43
+		_pane = bay_window.get_node("Glass")
+		_door = get_node("Structure/FrontDoor/DoorLeaf")
 
 
 func _style_furniture() -> void:
 	var warm_wood: ShaderMaterial = _make_prop_mat(_col("wood_warm", "#96643c"), 0.74)
-	var dark_wood: ShaderMaterial = _make_prop_mat(_col("wood_dark", "#563723"), 0.70)
-	var trim_cream: ShaderMaterial = _make_prop_mat(_col("wood_trim", "#d9cdb8"), 0.78)
 	var sofa_fabric: ShaderMaterial = _make_prop_mat(_col("sofa_fabric", "#cdc3b0"), 0.90, 0.04)
-	var cushion_a: ShaderMaterial = _make_prop_mat(_col("sofa_cushion_a", "#c95d4a"), 0.88, 0.04)
-	var cushion_b: ShaderMaterial = _make_prop_mat(_col("sofa_cushion_b", "#467380"), 0.88, 0.04)
-	var brass_mat: ShaderMaterial = _make_prop_mat(_col("brass", "#d8b25c"), 0.35, 0.02)
 
 	var rug: MeshInstance3D = get_node_or_null("Furniture/LivingRug") as MeshInstance3D
 	if rug != null:
-		rug.material_override = _make_rug_mat()
+		var fabric := PlaneMesh.new()
+		fabric.size = Vector2(4.4,3.6)
+		fabric.subdivide_depth = 63
+		fabric.subdivide_width = 34
+		rug.mesh = fabric
+		rug.extra_cull_margin = .27
+		rug.material_override = _make_rug_mat(rug)
 
 	var doormat: MeshInstance3D = get_node_or_null("Furniture/Doormat") as MeshInstance3D
 	if doormat != null:
-		var mat_door: ShaderMaterial = _make_rug_mat()
+		var mat_door: ShaderMaterial = _make_rug_mat(doormat)
 		mat_door.set_shader_parameter("rug_base", _col("wood_plank_a", "#9e6f47"))
 		mat_door.set_shader_parameter("rug_border", _col("wood_grout", "#4a311e"))
 		mat_door.set_shader_parameter("rug_accent", _col("wood_warm", "#96643c"))
@@ -375,18 +433,7 @@ func _style_furniture() -> void:
 			if old_m != null:
 				old_m.visible = false
 		var s_vis: Node3D = _get_styled_container(sofa)
-		_add_box(s_vis, "BasePlinth", Vector3(2.76, 0.14, 0.94), Vector3(0.0, -0.26, 0.02), dark_wood)
-		for lx: float in [-1.26, 1.26]:
-			for lz: float in [-0.36, 0.38]:
-				_add_cyl(s_vis, "Leg_%.0f_%.0f" % [lx * 10.0, lz * 10.0], 0.045, 0.03, 0.14, Vector3(lx, -0.38, lz), dark_wood)
-		for cx: float in [-0.78, 0.0, 0.78]:
-			_add_box(s_vis, "SeatCushion_%.0f" % (cx * 10.0), Vector3(0.75, 0.18, 0.80), Vector3(cx, -0.10, -0.06), sofa_fabric)
-			_add_box(s_vis, "BackCushion_%.0f" % (cx * 10.0), Vector3(0.75, 0.42, 0.22), Vector3(cx, 0.16, 0.28), sofa_fabric, Vector3(-8.0, 0.0, 0.0))
-		_add_box(s_vis, "BackFrame", Vector3(2.80, 0.56, 0.14), Vector3(0.0, 0.09, 0.42), sofa_fabric)
-		for ax: float in [-1.29, 1.29]:
-			_add_box(s_vis, "Armrest_%.0f" % (ax * 10.0), Vector3(0.22, 0.42, 0.96), Vector3(ax, 0.02, 0.0), sofa_fabric)
-		_add_box(s_vis, "PillowL", Vector3(0.28, 0.28, 0.12), Vector3(-1.02, 0.10, 0.06), cushion_a, Vector3(-14.0, 25.0, -8.0))
-		_add_box(s_vis, "PillowR", Vector3(0.28, 0.28, 0.12), Vector3(1.02, 0.10, 0.06), cushion_b, Vector3(-14.0, -25.0, 8.0))
+		HOME_ART.spawn(s_vis,"Sofa",Vector3.DOWN*.45)
 
 	# Armchair (-1.2, 0.375, 3.6)
 	var armchair: Node3D = get_node_or_null("Furniture/Armchair") as Node3D
@@ -396,15 +443,7 @@ func _style_furniture() -> void:
 			a_old.visible = false
 		var a_vis: Node3D = _get_styled_container(armchair)
 		a_vis.rotation_degrees.y = 22.0
-		_add_box(a_vis, "Base", Vector3(0.96, 0.14, 0.94), Vector3(0.0, -0.18, 0.0), dark_wood)
-		for lx: float in [-0.38, 0.38]:
-			for lz: float in [-0.36, 0.36]:
-				_add_cyl(a_vis, "Leg_%.0f_%.0f" % [lx * 10.0, lz * 10.0], 0.04, 0.025, 0.14, Vector3(lx, -0.30, lz), dark_wood)
-		_add_box(a_vis, "Seat", Vector3(0.68, 0.18, 0.74), Vector3(0.0, -0.02, -0.06), sofa_fabric)
-		_add_box(a_vis, "Back", Vector3(0.92, 0.54, 0.20), Vector3(0.0, 0.16, 0.36), sofa_fabric, Vector3(-8.0, 0.0, 0.0))
-		for ax: float in [-0.42, 0.42]:
-			_add_box(a_vis, "Arm_%.0f" % (ax * 10.0), Vector3(0.18, 0.38, 0.90), Vector3(ax, 0.06, 0.0), sofa_fabric)
-		_add_box(a_vis, "Pillow", Vector3(0.24, 0.24, 0.10), Vector3(0.12, 0.14, 0.16), cushion_a, Vector3(-16.0, -18.0, 0.0))
+		HOME_ART.spawn(a_vis,"Butaca",Vector3.DOWN*.375)
 
 	# CoffeeTable (-3.8, 0.225, -0.8) — keep center (0, 0) clear for RemoteBatteries!
 	var coffee: Node3D = get_node_or_null("Furniture/CoffeeTable") as Node3D
@@ -413,87 +452,30 @@ func _style_furniture() -> void:
 		if c_old != null:
 			c_old.visible = false
 		var c_vis: Node3D = _get_styled_container(coffee)
-		_add_box(c_vis, "Top", Vector3(1.62, 0.07, 0.92), Vector3(0.0, 0.19, 0.0), warm_wood)
-		_add_box(c_vis, "Shelf", Vector3(1.36, 0.04, 0.68), Vector3(0.0, -0.06, 0.0), dark_wood)
-		for lx: float in [-0.68, 0.68]:
-			for lz: float in [-0.36, 0.36]:
-				_add_cyl(c_vis, "Leg_%.0f_%.0f" % [lx * 10.0, lz * 10.0], 0.04, 0.028, 0.40, Vector3(lx, -0.025, lz), dark_wood)
-		_add_box(c_vis, "Sketchbook", Vector3(0.34, 0.03, 0.26), Vector3(-0.46, 0.24, 0.08), trim_cream, Vector3(0.0, 14.0, 0.0))
-		_add_cyl(c_vis, "Mug", 0.055, 0.048, 0.11, Vector3(0.50, 0.28, -0.14), cushion_b)
+		HOME_ART.spawn(c_vis,"Ratona",Vector3.DOWN*.225)
+		HOME_ART.spawn(c_vis,"Merienda",Vector3.UP*.225)
 
-	# TvStand (-7.1, 0.325, -0.6) + flanking speakers
-	var tv_stand: Node3D = get_node_or_null("Furniture/TvStand") as Node3D
-	if tv_stand != null:
-		var cab: MeshInstance3D = tv_stand.get_node_or_null("Cabinet") as MeshInstance3D
-		if cab != null:
-			cab.material_override = warm_wood
-		var tvs: MeshInstance3D = tv_stand.get_node_or_null("TvScreen") as MeshInstance3D
-		if tvs != null:
-			tvs.material_override = _make_prop_mat(_col("tv_screen", "#10151c"), 0.25, 0.01)
-		var con: MeshInstance3D = tv_stand.get_node_or_null("Console") as MeshInstance3D
-		if con != null:
-			con.material_override = _make_prop_mat(_col("tv_frame", "#1c2026"), 0.45, 0.02)
-		var rad: MeshInstance3D = tv_stand.get_node_or_null("BatteryRadio") as MeshInstance3D
-		if rad != null:
-			rad.material_override = _make_prop_mat(_col("radio_body", "#b34232"), 0.55, 0.03)
-
-		var tv_vis: Node3D = _get_styled_container(tv_stand)
-		var bezel_mat: ShaderMaterial = _make_prop_mat(_col("tv_frame", "#1c2026"), 0.42, 0.02)
-		var spk_body: ShaderMaterial = _make_prop_mat(_col("speaker_body", "#422b1e"), 0.68, 0.03)
-		var spk_cone: ShaderMaterial = _make_prop_mat(_col("speaker_cone", "#1e2128"), 0.55, 0.02)
-
-		for dz: float in [-0.64, 0.0, 0.64]:
-			_add_box(tv_vis, "DoorPanel_%.0f" % (dz * 10.0), Vector3(0.04, 0.48, 0.56), Vector3(0.36, 0.0, dz), dark_wood)
-			_add_sphere(tv_vis, "Knob_%.0f" % (dz * 10.0), 0.025, 0.05, Vector3(0.39, 0.06, dz + 0.18), brass_mat)
-		_add_box(tv_vis, "TopLip", Vector3(0.76, 0.05, 2.06), Vector3(0.0, 0.32, 0.0), dark_wood)
-		_add_box(tv_vis, "TvFrame", Vector3(0.10, 0.84, 1.42), Vector3(-0.08, 0.72, 0.0), bezel_mat)
-		_add_box(tv_vis, "TvStandNeck", Vector3(0.12, 0.14, 0.24), Vector3(-0.07, 0.38, 0.0), bezel_mat)
-		for sz: float in [-1.26, 1.26]:
-			_add_box(tv_vis, "Speaker_%.0f" % (sz * 10.0), Vector3(0.34, 1.12, 0.34), Vector3(-0.06, 0.24, sz), spk_body)
-			_add_cyl(tv_vis, "Woofer_%.0f" % (sz * 10.0), 0.11, 0.11, 0.04, Vector3(0.11, 0.10, sz), spk_cone, Vector3(0.0, 0.0, 90.0))
-			_add_cyl(tv_vis, "Tweeter_%.0f" % (sz * 10.0), 0.06, 0.06, 0.04, Vector3(0.11, 0.46, sz), spk_cone, Vector3(0.0, 0.0, 90.0))
-		_add_box(tv_vis, "RadioDial", Vector3(0.03, 0.08, 0.18), Vector3(0.26, 0.44, -0.62), trim_cream)
-		_add_cyl(tv_vis, "RadioAntenna", 0.008, 0.012, 0.32, Vector3(0.10, 0.68, -0.74), brass_mat, Vector3(-12.0, 0.0, 0.0))
-
-	# Bookshelf (-7.2, 0.625, 3.0)
-	var bookshelf: Node3D = get_node_or_null("Furniture/Bookshelf") as Node3D
-	if bookshelf != null:
-		var b_old: MeshInstance3D = bookshelf.get_node_or_null("Mesh") as MeshInstance3D
-		if b_old != null:
-			b_old.visible = false
-		var b_vis: Node3D = _get_styled_container(bookshelf)
-		_add_box(b_vis, "BackBoard", Vector3(0.06, 1.24, 2.18), Vector3(-0.29, 0.0, 0.0), dark_wood)
-		for end_z: float in [-1.06, 1.06]:
-			_add_box(b_vis, "Side_%.0f" % (end_z * 10.0), Vector3(0.64, 1.24, 0.08), Vector3(0.0, 0.0, end_z), warm_wood)
-		for sy: float in [-0.56, -0.14, 0.26, 0.60]:
-			_add_box(b_vis, "Shelf_%.0f" % ((sy + 1.0) * 10.0), Vector3(0.64, 0.05, 2.16), Vector3(0.0, sy, 0.0), warm_wood)
-		var book_hexes: Array = _palette.get("book_colors", ["#b84238", "#35638c", "#3b754e", "#d49e39", "#6c4b7a"])
-		for row_idx: int in range(3):
-			var base_y: float = [-0.42, -0.02, 0.38][row_idx]
-			for bi: int in range(9):
-				var bz: float = -0.88 + float(bi) * 0.21
-				var hex_col: String = str(book_hexes[(row_idx * 3 + bi) % book_hexes.size()])
-				var b_mat: ShaderMaterial = _make_prop_mat(Color(hex_col), 0.72, 0.04)
-				var h: float = 0.24 + float((bi + row_idx) % 3) * 0.04
-				_add_box(b_vis, "Book_%d_%d" % [row_idx, bi], Vector3(0.24, h, 0.09), Vector3(0.05, base_y + (h - 0.24) * 0.5, bz), b_mat)
-		_add_cyl(b_vis, "TopPot", 0.11, 0.08, 0.14, Vector3(0.06, 0.70, 0.55), _make_prop_mat(_col("terracotta", "#ba5d3b"), 0.85))
-		_add_sphere(b_vis, "TopPlant", 0.14, 0.20, Vector3(0.06, 0.82, 0.55), _make_prop_mat(_col("bush_b", "#3f6b3e"), 0.88))
-
-	# CoatRack (-7.1, 0.9, -4.8)
-	var coat_rack: Node3D = get_node_or_null("Furniture/CoatRack") as Node3D
-	if coat_rack != null:
-		var cr_old: MeshInstance3D = coat_rack.get_node_or_null("Mesh") as MeshInstance3D
-		if cr_old != null:
-			cr_old.visible = false
-		var cr_vis: Node3D = _get_styled_container(coat_rack)
-		_add_box(cr_vis, "BaseA", Vector3(0.56, 0.08, 0.10), Vector3(0.0, -0.86, 0.0), dark_wood)
-		_add_box(cr_vis, "BaseB", Vector3(0.10, 0.08, 0.56), Vector3(0.0, -0.86, 0.0), dark_wood)
-		_add_cyl(cr_vis, "Pole", 0.045, 0.06, 1.72, Vector3(0.0, -0.02, 0.0), warm_wood)
-		_add_sphere(cr_vis, "Finial", 0.07, 0.14, Vector3(0.0, 0.86, 0.0), brass_mat)
-		for ang_deg: float in [0.0, 90.0, 180.0, 270.0]:
-			var rad: float = deg_to_rad(ang_deg)
-			_add_cyl(cr_vis, "Hook_%.0f" % ang_deg, 0.015, 0.022, 0.22, Vector3(cos(rad) * 0.11, 0.72, sin(rad) * 0.11), brass_mat, Vector3(sin(rad) * 45.0, 0.0, -cos(rad) * 45.0))
-		_add_box(cr_vis, "HungCoat", Vector3(0.24, 0.62, 0.26), Vector3(0.14, 0.34, 0.0), cushion_b, Vector3(0.0, 0.0, -8.0))
+	var tv: Node3D = get_node("Furniture/TvStand")
+	for piece in ["Cabinet","TvScreen","Console","BatteryRadio"]:
+		tv.get_node(piece).hide()
+	var console := HOME_ART.spawn(_get_styled_container(tv),"Televisor",Vector3.DOWN*.325)
+	console.rotation.y = PI*.5
+	var dial := HOME_ART.spawn(console,"DialRadio",Vector3(.511,.852,.269))
+	if not Engine.is_editor_hint():
+		tv.get_node("RadioInteractable").dial = dial
+	tv.get_node("RadioLed").position = Vector3(.281,.56,-.637)
+	var shelf: Node3D = get_node("Furniture/Bookshelf")
+	shelf.get_node("Mesh").hide()
+	var vis := _get_styled_container(shelf)
+	var rack := HOME_ART.spawn(vis,"Biblioteca",Vector3.DOWN*.625)
+	rack.rotation.y = PI*.5
+	rack.scale = Vector3(1.056,.817,1.12)
+	if not Engine.is_editor_hint():
+		shelf.get_node("ContainerInteractable").bind_drawer(rack,HOME_ART.spawn(vis,"Repuestos"))
+	_add_potted_plant(vis,"Pothos",Vector3(0,.724,.571),.486)
+	var coat: Node3D = get_node("Furniture/CoatRack")
+	coat.get_node("Mesh").hide()
+	HOME_ART.spawn(_get_styled_container(coat),"Perchero",Vector3.DOWN*.9)
 
 	# DiningTable (4.6, 0.39, 0.8)
 	var dining_table: Node3D = get_node_or_null("Furniture/DiningTable") as Node3D
@@ -502,16 +484,8 @@ func _style_furniture() -> void:
 		if dt_old != null:
 			dt_old.visible = false
 		var dt_vis: Node3D = _get_styled_container(dining_table)
-		_add_box(dt_vis, "TableTop", Vector3(2.44, 0.08, 1.44), Vector3(0.0, 0.35, 0.0), warm_wood)
-		_add_box(dt_vis, "Apron", Vector3(2.14, 0.10, 1.14), Vector3(0.0, 0.26, 0.0), dark_wood)
-		for lx: float in [-1.02, 1.02]:
-			for lz: float in [-0.52, 0.52]:
-				_add_cyl(dt_vis, "Leg_%.0f_%.0f" % [lx * 10.0, lz * 10.0], 0.055, 0.036, 0.72, Vector3(lx, -0.03, lz), dark_wood)
-		_add_box(dt_vis, "Runner", Vector3(1.90, 0.015, 0.38), Vector3(0.0, 0.398, 0.0), trim_cream)
-		_add_cyl(dt_vis, "FruitBowl", 0.22, 0.12, 0.11, Vector3(0.0, 0.455, 0.0), _make_prop_mat(_col("plate_ceramic", "#8fa5b8"), 0.42))
-		_add_sphere(dt_vis, "Orange1", 0.055, 0.11, Vector3(-0.06, 0.51, 0.03), _make_prop_mat(_col("fruit_orange", "#e8842c"), 0.55))
-		_add_sphere(dt_vis, "Orange2", 0.052, 0.10, Vector3(0.06, 0.505, 0.04), _make_prop_mat(_col("fruit_orange", "#e8842c"), 0.55))
-		_add_sphere(dt_vis, "AppleGreen", 0.052, 0.10, Vector3(0.0, 0.52, -0.05), _make_prop_mat(_col("fruit_green", "#7cb342"), 0.50))
+		HOME_ART.spawn(dt_vis,"Comedor",Vector3.DOWN*.39)
+		HOME_ART.spawn(dt_vis,"VajillaMesa",Vector3.UP*.39)
 
 	var chair_yaws: Dictionary = {
 		"ChairNorth": 0.0,
@@ -535,87 +509,45 @@ func _style_furniture() -> void:
 		if sb_old != null:
 			sb_old.visible = false
 		var sb_vis: Node3D = _get_styled_container(sideboard)
-		_add_box(sb_vis, "Body", Vector3(0.76, 0.78, 2.16), Vector3(0.0, -0.02, 0.0), dark_wood)
-		_add_box(sb_vis, "TopSlab", Vector3(0.84, 0.07, 2.26), Vector3(0.0, 0.40, 0.0), warm_wood)
-		for lx: float in [-0.30, 0.30]:
-			for lz: float in [-0.94, 0.94]:
-				_add_cyl(sb_vis, "Leg_%.0f_%.0f" % [lx * 10.0, lz * 10.0], 0.04, 0.028, 0.14, Vector3(lx, -0.43, lz), dark_wood)
-		for dz: float in [-0.68, 0.0, 0.68]:
-			_add_box(sb_vis, "Door_%.0f" % (dz * 10.0), Vector3(0.04, 0.64, 0.60), Vector3(-0.39, -0.02, dz), warm_wood)
-			_add_sphere(sb_vis, "Pull_%.0f" % (dz * 10.0), 0.025, 0.05, Vector3(-0.42, 0.08, dz + 0.18), brass_mat)
-		_add_cyl(sb_vis, "VaseTall", 0.09, 0.11, 0.28, Vector3(-0.08, 0.58, -0.52), cushion_b)
-		_add_cyl(sb_vis, "VaseShort", 0.07, 0.09, 0.18, Vector3(0.08, 0.53, -0.32), trim_cream)
+		var cabinet := HOME_ART.spawn(sb_vis,"Aparador",Vector3.DOWN*.5)
+		if not Engine.is_editor_hint():
+			sideboard.get_node("ContainerInteractable").bind_drawer(cabinet,HOME_ART.spawn(sb_vis,"Repuestos"))
 
 	# EmptyFlowerPot (4.6, 0.275, -4.8)
 	var pot: Node3D = get_node_or_null("Furniture/EmptyFlowerPot") as Node3D
 	if pot != null:
-		var terra_mat: ShaderMaterial = _make_prop_mat(_col("terracotta", "#ba5d3b"), 0.84)
-		var pot_m: MeshInstance3D = pot.get_node_or_null("Mesh") as MeshInstance3D
-		if pot_m != null:
-			pot_m.material_override = terra_mat
-		var p_vis: Node3D = _get_styled_container(pot)
-		_add_cyl(p_vis, "Rim", 0.32, 0.30, 0.09, Vector3(0.0, 0.24, 0.0), terra_mat)
-		_add_cyl(p_vis, "Soil", 0.25, 0.25, 0.04, Vector3(0.0, 0.25, 0.0), _make_prop_mat(_col("soil", "#3d281c"), 0.96))
+		pot.get_node("Mesh").hide()
+		_add_potted_plant(_get_styled_container(pot),"Ficus",Vector3.DOWN*.275,1.09)
 
 
-func _build_chair_geometry(parent: Node3D, wood_mat: Material, cushion_mat: Material, yaw_deg: float) -> void:
+func _build_chair_geometry(parent: Node3D, _wood_mat: Material, _cushion_mat: Material, yaw_deg: float) -> void:
 	parent.rotation_degrees.y = yaw_deg
-	_add_box(parent, "SeatFrame", Vector3(0.48, 0.06, 0.48), Vector3(0.0, -0.02, 0.0), wood_mat)
-	_add_box(parent, "SeatCushion", Vector3(0.44, 0.05, 0.44), Vector3(0.0, 0.035, 0.0), cushion_mat)
-	for lx: float in [-0.19, 0.19]:
-		for lz: float in [-0.19, 0.19]:
-			_add_cyl(parent, "Leg_%.0f_%.0f" % [lx * 100.0, lz * 100.0], 0.028, 0.020, 0.40, Vector3(lx, -0.225, lz), wood_mat)
-	for bx: float in [-0.19, 0.19]:
-		_add_box(parent, "Stile_%.0f" % (bx * 100.0), Vector3(0.05, 0.46, 0.05), Vector3(bx, 0.20, -0.20), wood_mat)
-	_add_box(parent, "TopRail", Vector3(0.44, 0.12, 0.05), Vector3(0.0, 0.36, -0.20), wood_mat)
-	_add_box(parent, "MidRail", Vector3(0.36, 0.06, 0.04), Vector3(0.0, 0.20, -0.20), wood_mat)
+	HOME_ART.spawn(parent,"Silla")
 
 
 func _style_pickups() -> void:
-	var slipper_mat: ShaderMaterial = _make_prop_mat(_col("slipper_leather", "#9c663d"), 0.80)
-	var sole_mat: ShaderMaterial = _make_prop_mat(_col("wood_dark", "#563723"), 0.88)
-	var plate_mat: ShaderMaterial = _make_prop_mat(_col("plate_ceramic", "#8fa5b8"), 0.42)
-	var biscuit_mat: ShaderMaterial = _make_prop_mat(_col("biscuit_tan", "#c9985b"), 0.86)
-	var bag_mat: ShaderMaterial = _make_prop_mat(_col("backpack_blue", "#2f5fa8"), 0.75)
-	var strap_mat: ShaderMaterial = _make_prop_mat(_col("tv_frame", "#1c2026"), 0.65)
-	var battery_mat: ShaderMaterial = _make_prop_mat(_col("brass", "#d8b25c"), 0.38)
-
-	var slipper: Node3D = get_node_or_null("Furniture/DadSlipper") as Node3D
-	if slipper != null:
-		var sl_old: MeshInstance3D = slipper.get_node_or_null("Mesh") as MeshInstance3D
-		if sl_old != null:
-			sl_old.visible = false
-		var sl_vis: Node3D = _get_styled_container(slipper)
-		_add_box(sl_vis, "Sole", Vector3(0.22, 0.03, 0.36), Vector3(0.0, -0.025, 0.0), sole_mat)
-		_add_sphere(sl_vis, "Upper", 0.12, 0.16, Vector3(0.0, 0.02, -0.04), slipper_mat, Vector3(0.95, 0.65, 1.45))
-
-	var biscuit_plate: Node3D = get_node_or_null("Furniture/DogBiscuitPlate") as Node3D
-	if biscuit_plate != null:
-		var bp_old: MeshInstance3D = biscuit_plate.get_node_or_null("Mesh") as MeshInstance3D
-		if bp_old != null:
-			bp_old.visible = false
-		var bp_vis: Node3D = _get_styled_container(biscuit_plate)
-		_add_cyl(bp_vis, "Bowl", 0.22, 0.18, 0.09, Vector3(0.0, 0.01, 0.0), plate_mat)
-		_add_box(bp_vis, "BiscuitA", Vector3(0.14, 0.03, 0.06), Vector3(-0.03, 0.055, 0.03), biscuit_mat, Vector3(0.0, 22.0, 0.0))
-		_add_box(bp_vis, "BiscuitB", Vector3(0.13, 0.03, 0.06), Vector3(0.04, 0.065, -0.04), biscuit_mat, Vector3(0.0, -35.0, 8.0))
-
-	# Keep SchoolBackpack/Mesh visible (InteractiveBackpack toggles Mesh.visible directly)
-	var backpack_mesh: MeshInstance3D = get_node_or_null("Furniture/SchoolBackpack/Mesh") as MeshInstance3D
-	if backpack_mesh != null:
-		backpack_mesh.material_override = bag_mat
-		var bp_child: Node3D = _get_styled_container(backpack_mesh)
-		_add_box(bp_child, "FrontPocket", Vector3(0.30, 0.20, 0.08), Vector3(0.0, -0.08, 0.14), _make_prop_mat(_col("sofa_cushion_b", "#467380"), 0.72))
-		_add_box(bp_child, "TopHandle", Vector3(0.14, 0.07, 0.05), Vector3(0.0, 0.25, -0.02), strap_mat)
-		for sx: float in [-0.11, 0.11]:
-			_add_box(bp_child, "Strap_%.0f" % (sx * 100.0), Vector3(0.05, 0.34, 0.04), Vector3(sx, 0.0, -0.13), strap_mat)
-
-	var remote_mesh: MeshInstance3D = get_node_or_null("Furniture/RemoteBatteries/Mesh") as MeshInstance3D
-	if remote_mesh != null:
-		remote_mesh.material_override = strap_mat
-		var rb_vis: Node3D = _get_styled_container(remote_mesh)
-		_add_sphere(rb_vis, "PowerBtn", 0.012, 0.024, Vector3(-0.02, 0.022, -0.08), _make_prop_mat(_col("radio_body", "#b34232"), 0.50))
-		_add_cyl(rb_vis, "Bat1", 0.014, 0.014, 0.06, Vector3(0.08, 0.0, -0.03), battery_mat, Vector3(90.0, 12.0, 0.0))
-		_add_cyl(rb_vis, "Bat2", 0.014, 0.014, 0.06, Vector3(0.115, 0.0, 0.02), battery_mat, Vector3(90.0, -8.0, 0.0))
+	# Los interactuables conservan la visibilidad de su propio indicador.
+	for node in get_node("Furniture").find_children("*Glow", "MeshInstance3D", true, false):
+		if node.name not in ["SearchGlow", "Glow"] or not node.mesh is SphereMesh:
+			continue
+		var glint := ShaderMaterial.new()
+		glint.shader = preload("res://shaders/pickup_glint.gdshader")
+		if node.material_override is StandardMaterial3D:
+			glint.set_shader_parameter("tint", node.material_override.albedo_color)
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.38, 0.38)
+		node.mesh = quad
+		node.material_override = glint
+	for key in ["DadSlipper","DogBiscuitPlate","SchoolBackpack","RemoteBatteries"]:
+		var original: MeshInstance3D = get_node("Furniture/"+key+"/Mesh")
+		var model: String = {"DadSlipper":"Pantufla","DogBiscuitPlate":"Comedero","SchoolBackpack":"Mochila","RemoteBatteries":"Control"}[key]
+		# El nodo original sigue controlando el brillo y la visibilidad al recogerlo.
+		original.mesh = null
+		original.material_override = null
+		var at: Vector3 = {"DadSlipper":Vector3.DOWN*.05,"DogBiscuitPlate":Vector3.DOWN*.04,"SchoolBackpack":Vector3.UP*.019,"RemoteBatteries":Vector3.DOWN*.03}[key]
+		var part := HOME_ART.spawn(_get_styled_container(original),model,at)
+		if key == "SchoolBackpack":
+			part.rotation.y = .39
 
 
 func _style_exterior() -> void:
@@ -648,42 +580,27 @@ func _style_exterior() -> void:
 		for si: int in range(4):
 			_add_box(p_vis, "SteppingStone_%d" % si, Vector3(1.42, 0.025, 0.62), Vector3(0.0, 0.015, -1.1 + float(si) * 0.72), stone_mat)
 
-	var fence_wood_mat: ShaderMaterial = _make_prop_mat(_col("fence_wood", "#6c4a32"), 0.82, 0.06)
 	var fence_post_mat: ShaderMaterial = _make_prop_mat(_col("wood_dark", "#563723"), 0.80, 0.04)
 
-	_dress_horizontal_fence("Exterior/FenceWest", 2.2, 0.9, fence_wood_mat, fence_post_mat)
-	_dress_horizontal_fence("Exterior/FenceCenter", 3.8, 0.9, fence_wood_mat, fence_post_mat)
-	_dress_horizontal_fence("Exterior/FenceEast", 4.2, 0.9, fence_wood_mat, fence_post_mat)
-	_dress_side_fence("Exterior/SideFenceWest", 4.5, 1.1, fence_wood_mat, fence_post_mat)
-	_dress_side_fence("Exterior/SideFenceEast", 4.5, 1.1, fence_wood_mat, fence_post_mat)
+	_dress_horizontal_fence("Exterior/FenceWest", 2.2, 0.9, fence_post_mat)
+	_dress_horizontal_fence("Exterior/FenceCenter", 3.8, 0.9, fence_post_mat)
+	_dress_horizontal_fence("Exterior/FenceEast", 4.2, 0.9, fence_post_mat)
+	_dress_side_fence("Exterior/SideFenceWest", 4.5, 1.1, fence_post_mat)
+	_dress_side_fence("Exterior/SideFenceEast", 4.5, 1.1, fence_post_mat)
 
-	var bush_a: ShaderMaterial = _make_prop_mat(_col("bush_a", "#2d5432"), 0.90, 0.06)
-	var bush_b: ShaderMaterial = _make_prop_mat(_col("bush_b", "#3f6b3e"), 0.88, 0.06)
-	var flower_mat: ShaderMaterial = _make_prop_mat(_col("flower_accent", "#e68a5c"), 0.75, 0.04)
-
-	for b_name: String in ["FrontBushLeft", "FrontBushRight"]:
-		var b_node: MeshInstance3D = get_node_or_null("Exterior/%s" % b_name) as MeshInstance3D
-		if b_node != null:
-			b_node.material_override = bush_a
-			var b_vis: Node3D = _get_styled_container(b_node)
-			_add_sphere(b_vis, "LobeL", 0.42, 0.65, Vector3(-0.42, -0.05, 0.10), bush_b)
-			_add_sphere(b_vis, "LobeR", 0.38, 0.58, Vector3(0.40, -0.08, -0.08), bush_b)
-			_add_sphere(b_vis, "FlowerA", 0.07, 0.14, Vector3(-0.22, 0.30, 0.25), flower_mat)
-			_add_sphere(b_vis, "FlowerB", 0.06, 0.12, Vector3(0.24, 0.26, 0.16), flower_mat)
+	# Las jardineras de la calle ya ocupan estos canteros.
+	for bush in ["FrontBushLeft","FrontBushRight"]:
+		var proxy := get_node_or_null("Exterior/"+bush) as MeshInstance3D
+		if proxy:
+			proxy.hide()
 
 	var street_lamp: Node3D = get_node_or_null("Exterior/StreetLampOff") as Node3D
 	if street_lamp != null:
-		var metal_mat: ShaderMaterial = _make_prop_mat(_col("tv_frame", "#1c2026"), 0.50, 0.02)
-		var pole: MeshInstance3D = street_lamp.get_node_or_null("Pole") as MeshInstance3D
-		if pole != null:
-			pole.material_override = metal_mat
-		var head: MeshInstance3D = street_lamp.get_node_or_null("Head") as MeshInstance3D
-		if head != null:
-			head.material_override = metal_mat
-		var sl_vis: Node3D = _get_styled_container(street_lamp)
-		_add_cyl(sl_vis, "BasePlinth", 0.16, 0.20, 0.28, Vector3(0.0, 0.14, 0.0), metal_mat)
+		street_lamp.get_node("Pole").hide()
+		street_lamp.get_node("Head").hide()
+		var sl_vis := _get_styled_container(street_lamp)
 		var lantern_shade_mat: ShaderMaterial = _make_prop_mat(_col("lamp_shade", "#f6e8c8"), 0.45, 0.02, 0.0, _col("lamp_glow", "#ffcf7a"), false)
-		_add_box(sl_vis, "LanternLens", Vector3(0.32, 0.08, 0.18), Vector3(0.0, 3.31, -0.15), lantern_shade_mat)
+		HOME_ART.lamp(sl_vis,"Farol",Vector3.ZERO,lantern_shade_mat)
 		_lamp_shade_mats.append(lantern_shade_mat)
 
 		var street_cfg: Dictionary = _lamps_cfg.get("street_lamp", {})
@@ -699,7 +616,7 @@ func _style_exterior() -> void:
 		_lamp_lights.append(st_light)
 
 
-func _dress_horizontal_fence(path: String, length_x: float, height_y: float, wood_mat: Material, post_mat: Material) -> void:
+func _dress_horizontal_fence(path: String, length_x: float, height_y: float, post_mat: Material) -> void:
 	var node: Node3D = get_node_or_null(path) as Node3D
 	if node == null:
 		return
@@ -713,12 +630,13 @@ func _dress_horizontal_fence(path: String, length_x: float, height_y: float, woo
 	var step: float = (length_x - 0.18) / float(maxi(1, picket_count - 1))
 	for i: int in range(picket_count):
 		var px: float = -0.5 * (length_x - 0.18) + float(i) * step
-		_add_box(f_vis, "Picket_%d" % i, Vector3(0.14, height_y, 0.045), Vector3(px, 0.0, 0.04), wood_mat)
+		var board := HOME_ART.spawn(f_vis,"Piquete",Vector3(px,0,.04))
+		board.scale.y = height_y*(1.+.045*cos(TAU*i/(picket_count-1)))
 	for post_x: float in [-length_x * 0.48, length_x * 0.48]:
 		_add_box(f_vis, "Post_%.0f" % (post_x * 10.0), Vector3(0.13, height_y + 0.14, 0.13), Vector3(post_x, 0.06, 0.0), post_mat)
 
 
-func _dress_side_fence(path: String, length_z: float, height_y: float, wood_mat: Material, post_mat: Material) -> void:
+func _dress_side_fence(path: String, length_z: float, height_y: float, post_mat: Material) -> void:
 	var node: Node3D = get_node_or_null(path) as Node3D
 	if node == null:
 		return
@@ -732,18 +650,18 @@ func _dress_side_fence(path: String, length_z: float, height_y: float, wood_mat:
 	var step: float = (length_z - 0.18) / float(maxi(1, picket_count - 1))
 	for i: int in range(picket_count):
 		var pz: float = -0.5 * (length_z - 0.18) + float(i) * step
-		_add_box(f_vis, "Picket_%d" % i, Vector3(0.05, height_y, 0.15), Vector3(0.0, 0.0, pz), wood_mat)
+		var board := HOME_ART.spawn(f_vis,"Piquete",Vector3(.04,0,pz))
+		board.rotation.y = PI*.5
+		board.scale.y = height_y*(1.+.04*cos(2.*TAU*i/(picket_count-1)))
 	for post_z: float in [-length_z * 0.47, 0.0, length_z * 0.47]:
 		_add_box(f_vis, "Post_%.0f" % (post_z * 10.0), Vector3(0.14, height_y + 0.12, 0.14), Vector3(0.0, 0.05, post_z), post_mat)
 
 
 func _build_wall_art_and_plants(dressing: Node3D) -> void:
 	var dark_wood: ShaderMaterial = _make_prop_mat(_col("wood_dark", "#563723"), 0.70)
-	var warm_wood: ShaderMaterial = _make_prop_mat(_col("wood_warm", "#96643c"), 0.72)
 	var canvas_a: ShaderMaterial = _make_prop_mat(_col("sofa_cushion_b", "#467380"), 0.85, 0.06)
 	var canvas_b: ShaderMaterial = _make_prop_mat(_col("sofa_cushion_a", "#c95d4a"), 0.85, 0.06)
 	var canvas_c: ShaderMaterial = _make_prop_mat(_col("wood_trim", "#d9cdb8"), 0.85, 0.04)
-	var brass_mat: ShaderMaterial = _make_prop_mat(_col("brass", "#d8b25c"), 0.35, 0.02)
 
 	# Framed wall paintings on back/left walls
 	_add_painting(dressing, "PaintingWestMain", Vector3(-7.85, 1.95, -0.6), Vector3(0.06, 0.76, 1.12), dark_wood, canvas_a)
@@ -751,22 +669,17 @@ func _build_wall_art_and_plants(dressing: Node3D) -> void:
 	_add_painting(dressing, "PaintingNorthLiving", Vector3(-1.5, 1.90, -5.85), Vector3(1.10, 0.72, 0.06), dark_wood, canvas_c)
 	_add_painting(dressing, "PaintingNorthDining", Vector3(6.1, 1.90, -5.85), Vector3(0.84, 0.62, 0.06), dark_wood, canvas_a)
 
-	# Key rack on DividerNorth living side
-	_add_box(dressing, "KeyRackBoard", Vector3(0.06, 0.14, 0.42), Vector3(0.86, 1.38, -3.9), warm_wood)
-	for kz: float in [-4.02, -3.9, -3.78]:
-		_add_sphere(dressing, "KeyHook_%.0f" % (absf(kz) * 100.0), 0.018, 0.036, Vector3(0.83, 1.36, kz), brass_mat)
+	HOME_ART.spawn(dressing,"Llaves",Vector3(.79,1.38,-3.9)).rotation.y = -PI*.5
 
 	# Indoor corner potted plants (clear of walkways)
+	HOME_ART.spawn(dressing,"Zapatillas",Vector3(-5.82,.005,-5.51)).rotation.y = .57
+	HOME_ART.spawn(dressing,"ColganteVerde",Vector3(4.93,1.58,-5.59))
 	_add_potted_plant(dressing, "LivingCornerPlant", Vector3(-7.15, 0.0, 4.95), 1.0)
 	_add_potted_plant(dressing, "DiningCornerPlant", Vector3(7.15, 0.0, 4.95), 0.92)
 
-	# Exterior border bushes hugging wall edges (never blocking FrontDoor -4.5 or FrontBayWindow 2.5)
-	var ext_bush_a: ShaderMaterial = _make_prop_mat(_col("bush_a", "#2d5432"), 0.90, 0.06)
-	var ext_bush_b: ShaderMaterial = _make_prop_mat(_col("bush_b", "#3f6b3e"), 0.88, 0.06)
-	for pos: Vector3 in [Vector3(-1.5, 0.28, -6.55), Vector3(5.8, 0.28, -6.55), Vector3(0.4, 0.26, -9.85)]:
-		var idx: String = "%.0f" % (absf(pos.x) * 10.0)
-		_add_sphere(dressing, "BorderBush_%s" % idx, 0.42, 0.56, pos, ext_bush_a)
-		_add_sphere(dressing, "BorderBushTop_%s" % idx, 0.28, 0.40, pos + Vector3(0.24, -0.05, 0.12), ext_bush_b)
+	# Macetas bajas junto a la pared, fuera del recorrido de las entradas.
+	for pos: Vector3 in [Vector3(-1.5,0,-6.61),Vector3(5.8,0,-6.61)]:
+		HOME_ART.spawn(dressing,"Ficus",pos).scale = Vector3.ONE*.69
 
 
 func _add_painting(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, frame_mat: Material, canvas_mat: Material) -> void:
@@ -776,30 +689,24 @@ func _add_painting(parent: Node3D, node_name: String, pos: Vector3, size: Vector
 		size.y - 0.10,
 		size.z + 0.01 if size.z <= 0.1 else size.z - 0.10
 	)
-	_add_box(frame, "Canvas", inner_size, Vector3.ZERO, canvas_mat)
+	var trim := HOME_ART.spawn(frame,"Marco")
+	trim.scale = Vector3(maxf(size.x,size.z),size.y,1.)
+	if size.x < .1:
+		trim.rotation.y = PI*.5
+	var painting := ShaderMaterial.new()
+	painting.shader = preload("res://shaders/landscape.gdshader")
+	painting.set_shader_parameter("variant", absf(pos.x+pos.z) * 0.17)
+	_add_box(frame, "Canvas", inner_size, Vector3.ZERO, painting)
 
 
 func _add_potted_plant(parent: Node3D, node_name: String, pos: Vector3, scale_factor: float) -> void:
-	var plant_root: Node3D = Node3D.new()
-	plant_root.name = node_name
-	plant_root.position = pos
-	plant_root.scale = Vector3.ONE * scale_factor
-	parent.add_child(plant_root)
-
-	var pot_mat: ShaderMaterial = _make_prop_mat(_col("terracotta", "#ba5d3b"), 0.84)
-	var leaf_a: ShaderMaterial = _make_prop_mat(_col("bush_a", "#2d5432"), 0.88, 0.05)
-	var leaf_b: ShaderMaterial = _make_prop_mat(_col("bush_b", "#3f6b3e"), 0.86, 0.05)
-
-	_add_cyl(plant_root, "Pot", 0.24, 0.16, 0.36, Vector3(0.0, 0.18, 0.0), pot_mat)
-	_add_cyl(plant_root, "Rim", 0.26, 0.24, 0.06, Vector3(0.0, 0.36, 0.0), pot_mat)
-	_add_sphere(plant_root, "FoliageCore", 0.30, 0.44, Vector3(0.0, 0.56, 0.0), leaf_a)
-	_add_sphere(plant_root, "FoliageTop", 0.22, 0.34, Vector3(0.10, 0.72, -0.06), leaf_b)
-	_add_sphere(plant_root, "FoliageSide", 0.20, 0.30, Vector3(-0.14, 0.54, 0.10), leaf_b)
+	var plant := HOME_ART.spawn(parent,"Ficus",pos)
+	plant.name = node_name
+	plant.scale = Vector3.ONE * scale_factor
+	plant.rotation.y = fmod(pos.z*1.68,TAU)
 
 
 func _build_lamps(dressing: Node3D) -> void:
-	var dark_wood: ShaderMaterial = _make_prop_mat(_col("wood_dark", "#563723"), 0.70)
-	var brass_mat: ShaderMaterial = _make_prop_mat(_col("brass", "#d8b25c"), 0.35, 0.02)
 	var shade_base_col: Color = _col("lamp_shade", "#f6e8c8")
 	var glow_col: Color = _col("lamp_glow", "#ffcf7a")
 
@@ -811,10 +718,8 @@ func _build_lamps(dressing: Node3D) -> void:
 	floor_lamp.name = "LivingFloorLamp"
 	floor_lamp.position = fl_pos
 	dressing.add_child(floor_lamp)
-	_add_cyl(floor_lamp, "Base", 0.20, 0.22, 0.05, Vector3(0.0, 0.025, 0.0), brass_mat)
-	_add_cyl(floor_lamp, "Stand", 0.028, 0.032, 1.55, Vector3(0.0, 0.80, 0.0), brass_mat)
 	var fl_shade_mat: ShaderMaterial = _make_prop_mat(shade_base_col, 0.65, 0.02, 0.0, glow_col, false)
-	_add_cyl(floor_lamp, "Shade", 0.16, 0.28, 0.34, Vector3(0.0, 1.66, 0.0), fl_shade_mat)
+	HOME_ART.lamp(floor_lamp,"Lampara",Vector3.ZERO,fl_shade_mat)
 	_lamp_shade_mats.append(fl_shade_mat)
 	_lamp_lights.append(_create_lamp_omni(floor_lamp, Vector3(0.18, 1.58, 0.0), floor_cfg))
 
@@ -824,11 +729,15 @@ func _build_lamps(dressing: Node3D) -> void:
 	var dn_pos: Vector3 = Vector3(float(dn_pos_arr[0]), float(dn_pos_arr[1]), float(dn_pos_arr[2]))
 	var pendant: Node3D = Node3D.new()
 	pendant.name = "DiningPendantLamp"
-	pendant.position = dn_pos
-	dressing.add_child(pendant)
-	_add_cyl(pendant, "Cord", 0.015, 0.015, 0.85, Vector3(0.0, 0.50, 0.0), dark_wood)
+	# Punto de suspensión real del cable. La pantalla y su luz comparten el giro.
+	_pendant = Node3D.new()
+	_pendant.name = "PendantHook"
+	_pendant.position = dn_pos+Vector3.UP*1.29
+	dressing.add_child(_pendant)
+	pendant.position = Vector3.DOWN*1.29
+	_pendant.add_child(pendant)
 	var dn_shade_mat: ShaderMaterial = _make_prop_mat(shade_base_col, 0.60, 0.02, 0.0, glow_col, false)
-	_add_cyl(pendant, "Shade", 0.10, 0.34, 0.24, Vector3(0.0, 0.0, 0.0), dn_shade_mat)
+	HOME_ART.lamp(pendant,"Colgante",Vector3.ZERO,dn_shade_mat)
 	_lamp_shade_mats.append(dn_shade_mat)
 	_lamp_lights.append(_create_lamp_omni(pendant, Vector3(0.0, -0.18, 0.0), din_cfg))
 
@@ -840,11 +749,9 @@ func _build_lamps(dressing: Node3D) -> void:
 	side_lamp.name = "SideTableLamp"
 	side_lamp.position = Vector3(st_pos.x, 0.0, st_pos.z)
 	dressing.add_child(side_lamp)
-	_add_cyl(side_lamp, "TableTop", 0.32, 0.32, 0.05, Vector3(0.0, st_pos.y - 0.025, 0.0), dark_wood)
-	_add_cyl(side_lamp, "TableLeg", 0.04, 0.14, st_pos.y - 0.05, Vector3(0.0, (st_pos.y - 0.05) * 0.5, 0.0), dark_wood)
-	_add_cyl(side_lamp, "LampNeck", 0.05, 0.08, 0.18, Vector3(0.0, st_pos.y + 0.09, 0.0), brass_mat)
+	HOME_ART.spawn(side_lamp,"Pedestal").scale.y = st_pos.y/.582
 	var st_shade_mat: ShaderMaterial = _make_prop_mat(shade_base_col, 0.65, 0.02, 0.0, glow_col, false)
-	_add_cyl(side_lamp, "Shade", 0.11, 0.19, 0.22, Vector3(0.0, st_pos.y + 0.26, 0.0), st_shade_mat)
+	HOME_ART.lamp(side_lamp,"Velador",Vector3.UP*st_pos.y,st_shade_mat)
 	_lamp_shade_mats.append(st_shade_mat)
 	_lamp_lights.append(_create_lamp_omni(side_lamp, Vector3(0.0, st_pos.y + 0.32, 0.0), st_cfg))
 
@@ -857,9 +764,30 @@ func _create_lamp_omni(parent: Node3D, local_pos: Vector3, cfg: Dictionary) -> O
 	omni.light_energy = float(cfg.get("energy", 2.0))
 	omni.omni_range = float(cfg.get("range", 7.0))
 	omni.omni_attenuation = 1.35
-	omni.shadow_enabled = false
+	omni.shadow_enabled = true
+	omni.shadow_blur = 2.1
+	omni.light_size = .137
+	omni.shadow_bias = .046
 	parent.add_child(omni)
 	return omni
+
+
+func _physics_process(delta: float) -> void:
+	if Engine.is_editor_hint() or not is_instance_valid(_pane) or not is_instance_valid(_pendant):
+		return
+	if GameState.is_notebook_open or GameState.phase == GameState.PHASE_MENU:
+		return
+	var gap := absf(sin(_pane.rotation.y))
+	var opening := gap+.38*absf(sin(_door.rotation.y))
+	# Un cambio de presión da un impulso al colgante, que se amortigua por gravedad.
+	_angular_speed += .29*(opening-_opening)
+	_opening = opening
+	_angular_speed -= (7.6*sin(_angle)+1.12*_angular_speed)*delta
+	_angle += _angular_speed*delta
+	_pendant.rotation.x = _angle
+	_pendant.rotation.z = _angle*.33
+	_draft = lerpf(_draft,gap,1.-exp(-delta*(4.1 if gap>_draft else 1.9)))
+	_curtain.set_instance_shader_parameter("breeze",_draft)
 
 
 func _on_power_restored_changed(restored: bool) -> void:

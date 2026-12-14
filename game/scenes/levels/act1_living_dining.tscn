@@ -274,10 +274,13 @@ size = Vector3(3.4, 0.9, 0.25)
 size = Vector3(3.4, 0.8, 0.25)
 
 [sub_resource type="BoxMesh" id="BoxMesh_window_glass"]
-size = Vector3(3.3, 1.5, 0.06)
+size = Vector3(1.65, 1.5, 0.06)
+
+[sub_resource type="BoxShape3D" id="BoxShape_window_sill"]
+size = Vector3(3.4, 0.9, 0.25)
 
 [sub_resource type="BoxShape3D" id="BoxShape_window"]
-size = Vector3(3.4, 3.2, 0.25)
+size = Vector3(3.4, 2.3, 0.25)
 
 [sub_resource type="BoxMesh" id="BoxMesh_wall_n_right"]
 size = Vector3(3.8, 3.2, 0.25)
@@ -455,7 +458,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("BoxShape_door")
 
 [node name="BarricadeChairVisual" type="Node3D" parent="Structure/FrontDoor"]
-transform = Transform3D(1, 0, 0, 0, 0.94, 0.34, 0, -0.34, 0.94, 0, 0.35, 0.42)
+transform = Transform3D(1, 0, 0, 0, 0.94, 0.34, 0, -0.34, 0.94, 0, 0.48, 0.42)
 visible = false
 
 [node name="Seat" type="MeshInstance3D" parent="Structure/FrontDoor/BarricadeChairVisual"]
@@ -508,13 +511,23 @@ material_override = SubResource("Mat_wall_back")
 mesh = SubResource("BoxMesh_window_lintel")
 
 [node name="Glass" type="MeshInstance3D" parent="Structure/FrontBayWindow"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.825, 1.65, 0)
 cast_shadow = 0
 material_override = SubResource("Mat_glass")
 mesh = SubResource("BoxMesh_window_glass")
 
+[node name="GlassRight" type="MeshInstance3D" parent="Structure/FrontBayWindow"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.825, 1.65, 0)
+cast_shadow = 0
+material_override = SubResource("Mat_glass")
+mesh = SubResource("BoxMesh_window_glass")
+
+[node name="SillCollision" type="CollisionShape3D" parent="Structure/FrontBayWindow"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+shape = SubResource("BoxShape_window_sill")
+
 [node name="Collision" type="CollisionShape3D" parent="Structure/FrontBayWindow"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
 shape = SubResource("BoxShape_window")
 
 [node name="EntryMarker" type="MeshInstance3D" parent="Structure/FrontBayWindow"]
@@ -532,6 +545,7 @@ inside_offset = Vector3(0, 0, 1.15)
 collision_shape_path = NodePath("../Collision")
 entry_marker_path = NodePath("../EntryMarker")
 glass_mesh_path = NodePath("../Glass")
+glass_right_path = NodePath("../GlassRight")
 
 [node name="WallNorthRight" type="StaticBody3D" parent="Structure"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.1, 1.6, -6)
@@ -637,7 +651,6 @@ shape = SubResource("BoxShape_big_sofa")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
 script = ExtResource("4_hide")
 interact_radius = 2.25
-hide_offset = Vector3(0, 0, 1.05)
 prompt_key = "PROMPT_HIDE_SOFA"
 
 [node name="Armchair" type="StaticBody3D" parent="Furniture"]
@@ -772,7 +785,7 @@ shape = SubResource("BoxShape_dining_table")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.39, 0)
 script = ExtResource("4_hide")
 interact_radius = 2.25
-hide_offset = Vector3(0, 0, 0)
+table = true
 prompt_key = "PROMPT_HIDE_TABLE"
 
 [node name="PizzaInteractable" type="Node3D" parent="Furniture/DiningTable"]

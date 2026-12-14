@@ -33,6 +33,8 @@ var _route_markers_root: Node3D = null
 var _route_reveal_remaining: float = 0.0
 var _wave_roster: Array[String] = []
 var _type_spawn_counts: Dictionary = {}
+var house: Node3D
+var _approaches: Array = []
 var _is_ready: bool = false
 
 
@@ -50,6 +52,7 @@ func _ready() -> void:
 		push_error("[WaveDirector] FAIL FAST: Faltan referencias a contenedores en escena.")
 		return
 
+	_rebuild_house()
 	_load_wave_config()
 	_cache_initial_spawns()
 	_cache_entries()
@@ -83,13 +86,18 @@ func _process(delta: float) -> void:
 			_route_markers_root.visible = false
 
 	if GameState.phase == GameState.PHASE_PREP:
-		if GameState.tutorial_active:
+		if GameState.preparation_locked():
 			return
 		_prep_remaining = maxf(0.0, _prep_remaining - delta)
 		EventBus.wave_progress_changed.emit(GameState.routed_thieves, _thieves_to_spawn, _prep_remaining)
 		if _prep_remaining <= 0.0:
 			_begin_siege()
 	elif GameState.phase == GameState.PHASE_SIEGE:
+		if GameState.act > 1:
+			GameState.siege_remaining = maxf(0, GameState.siege_remaining - delta)
+			if GameState.siege_remaining <= 0:
+				GameState.set_phase(GameState.PHASE_CLEANUP)
+				return
 		if _spawned_count < _thieves_to_spawn:
 			_spawn_timer -= delta
 			if _spawn_timer <= 0.0:
@@ -120,26 +128,34 @@ func place_free_chair_trap(world_pos: Vector3, placer_id: String) -> bool:
 	return _spawn_trap_node("silla", world_pos, placer_id)
 
 
-func place_pocket_trap(trap_id: String, world_pos: Vector3, placer_id: String) -> bool:
+func place_pocket_trap(trap_id: String, world_pos: Vector3, placer_id: String, recycled := false) -> bool:
 	if not _is_ready or trap_scene == null:
 		return false
 	if not (GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]):
 		return false
-	return _spawn_trap_node(trap_id, world_pos, placer_id)
+	return _spawn_trap_node(trap_id, world_pos, placer_id, recycled)
 
 
-func _spawn_trap_node(trap_id: String, world_pos: Vector3, placer_id: String) -> bool:
+func _spawn_trap_node(trap_id: String, world_pos: Vector3, placer_id: String, recycled := false) -> bool:
 	var clamped_pos: Vector3 = Vector3(
 		clampf(world_pos.x, _bounds_min.x, _bounds_max.x),
 		0.0,
 		clampf(world_pos.z, _bounds_min.y, _bounds_max.y)
 	)
 
+	if GameState.act > 1:
+		clamped_pos = Vector3(world_pos.x, 0, world_pos.z)
+		if house.room_at(clamped_pos).is_empty():
+			return false
 	var trap_node: Node = trap_scene.instantiate()
+	if trap_node is TrapBase:
+		trap_node.trap_id = trap_id
+		trap_node.placer_id = placer_id
+		trap_node.recycled = recycled
 	_traps_container.add_child(trap_node)
 	if trap_node is Node3D:
 		(trap_node as Node3D).global_position = clamped_pos
-	if trap_node.has_method("setup"):
+	if not trap_node is TrapBase and trap_node.has_method("setup"):
 		trap_node.call("setup", trap_id)
 
 	EventBus.trap_placed.emit(trap_id, clamped_pos, placer_id)
@@ -152,6 +168,10 @@ func _begin_siege() -> void:
 	GameState.set_phase(GameState.PHASE_SIEGE)
 	_spawned_count = 0
 	_type_spawn_counts.clear()
+	_approaches = GameState.plan.waves[GameState.act-1].duplicate()
+	# En cada nueva ala se alternan los dos posibles puntos de ingreso.
+	for i in range(2,mini(6,_approaches.size())):
+		_approaches[i] = 2*(i-1) + randi_range(0,1)
 	_spawn_timer = _spawn_interval
 	EventBus.wave_progress_changed.emit(GameState.routed_thieves, _thieves_to_spawn, 0.0)
 	_spawn_next_thief()
@@ -178,7 +198,18 @@ func _spawn_next_thief() -> void:
 	_enemies_container.add_child(thief_node)
 
 	var wp_start: int = (idx * 2) % max(1, _patrol_waypoints.size())
-	if not _entries.is_empty():
+	if GameState.act > 1:
+		var index := int(_approaches[idx])
+		var access: InteractiveEntry = house.gateways[index]
+		var obj: Node3D = house.items[index]
+		var start := access.global_position + access.outside_offset.normalized() * (4.9 if index < 2 else 2.55)
+		var intruder := thief_node as ThiefNovato
+		intruder.global_position = start
+		intruder.house = house
+		intruder.loot = obj
+		intruder.setup_entry(access, [], obj.global_position, _rescue_seconds)
+		EventBus.approach_heard.emit(str(GameState.plan.entries[index].name))
+	elif not _entries.is_empty():
 		var entry: InteractiveEntry = _entries[idx % _entries.size()]
 		var spawn_pos: Vector3 = Vector3(entry.get_outside_position().x, 0.0, _street_spawn_z)
 		if thief_node is Node3D:
@@ -199,7 +230,7 @@ func _spawn_next_thief() -> void:
 func _on_start_wave_requested() -> void:
 	if GameState.phase != GameState.PHASE_PREP:
 		return
-	if GameState.tutorial_active and not GameState.tutorial_can_start_wave:
+	if GameState.preparation_locked():
 		var prompt_pos: Vector3 = Vector3.ZERO
 		for node: Node in get_tree().get_nodes_in_group("twins"):
 			if node is BaseCharacter and (node as BaseCharacter).is_controlled:
@@ -213,14 +244,23 @@ func _on_start_wave_requested() -> void:
 
 
 func _on_restart_act_requested() -> void:
+	if GameState.in_prologue:
+		return
+	if GameState.can_advance():
+		GameState.act += 1
+	elif GameState.phase == GameState.PHASE_VICTORY:
+		GameState.act = 1
+	GameState.act = clampi(GameState.act,1,GameState.unlocked_act)
 	_reset_world_actors(false)
 
 
 func _on_start_game_requested() -> void:
+	GameState.act = clampi(GameState.act,1,GameState.unlocked_act)
 	_reset_world_actors(false)
 
 
 func _on_return_to_menu_requested() -> void:
+	GameState.act = 1
 	_reset_world_actors(true)
 
 
@@ -231,6 +271,16 @@ func _on_difficulty_changed(_diff_key: String) -> void:
 func _on_phase_changed(new_phase: String) -> void:
 	if new_phase == GameState.PHASE_CLEANUP:
 		_start_express_cleanup()
+
+
+func _rebuild_house() -> void:
+	if house != null:
+		remove_child(house)
+		house.queue_free()
+	house = preload("res://scripts/world/house_expansion.gd").new()
+	house.name = "House"
+	add_child(house)
+	house.build(get_node("../Act1LivingDining"), GameState.act)
 
 
 func _reset_world_actors(start_in_menu: bool) -> void:
@@ -254,7 +304,15 @@ func _reset_world_actors(start_in_menu: bool) -> void:
 			var twin: BaseCharacter = child as BaseCharacter
 			var spawn_pos: Vector3 = _initial_spawns.get(twin.character_id, twin.global_position)
 			twin.reset_for_act(spawn_pos)
+			if GameState.act > 1:
+				var extra := [["bloques","alarma"],["harina","bloques"],["alarma","harina"],["red","alarma"],["harina","red"]]
+				twin.add_pocket_item(extra[GameState.act-2][int(twin.character_id == "constantino")],1)
 
+	_rebuild_house()
+	_cache_entries()
+	_route_markers_root.queue_free()
+	_build_route_markers()
+	get_node("../Tiimo")._on_restart_act_requested()
 	_spawned_count = 0
 	_type_spawn_counts.clear()
 	_spawn_timer = 0.0
@@ -279,7 +337,7 @@ func _start_express_cleanup() -> void:
 
 	var mess_positions: Array[Vector3] = []
 	for child: Node in _traps_container.get_children():
-		if child is Node3D and not (child is InteractiveCleanupMess):
+		if child is TrapBase:
 			mess_positions.append((child as Node3D).global_position)
 		child.queue_free()
 
@@ -313,12 +371,9 @@ func _get_active_twin_node() -> Node3D:
 
 
 func _refresh_difficulty_numbers() -> void:
-	var cfg: Dictionary = ConfigLoader.get_act1_wave_config()
-	var diff_key: String = GameState.selected_difficulty if GameState != null else "chorros_novatos"
-	var diff_cfg: Dictionary = ConfigLoader.get_difficulty(diff_key)
-	_wave_roster = ConfigLoader.get_difficulty_wave_roster(diff_key)
+	_wave_roster = GameState.wave_roster()
 	_thieves_to_spawn = maxi(2, _wave_roster.size())
-	_prep_duration = float(diff_cfg.get("prep_seconds", cfg.get("prep_seconds", 60.0)))
+	_prep_duration = GameState.preparation_seconds(GameState.act)
 
 
 func _on_thief_routed(_thief_name: String) -> void:
@@ -345,7 +400,15 @@ func _build_route_markers() -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
-	for wp: Vector3 in _patrol_waypoints:
+	var points := _patrol_waypoints.duplicate()
+	if GameState.act > 1:
+		points.clear()
+		for index in house.gateways:
+			var entry: InteractiveEntry = house.gateways[index]
+			var track: PackedVector3Array = house.path(entry.get_inside_position(),house.items[index].global_position)
+			for i in range(0,track.size(),3):
+				points.append(track[i])
+	for wp: Vector3 in points:
 		var marker: MeshInstance3D = MeshInstance3D.new()
 		var torus: TorusMesh = TorusMesh.new()
 		torus.inner_radius = 0.25

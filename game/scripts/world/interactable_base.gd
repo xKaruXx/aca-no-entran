@@ -32,6 +32,18 @@ func get_use_seconds(_actor: BaseCharacter) -> float:
 	return 0.0
 
 
+func get_busy_label() -> String:
+	return "PROMPT_BUSY_ACTION"
+
+
+func update_use(_actor: BaseCharacter, _progress: float) -> void:
+	pass
+
+
+func cancel_use(_actor: BaseCharacter) -> void:
+	pass
+
+
 func get_prompt_world_pos() -> Vector3:
 	return global_position + prompt_offset
 

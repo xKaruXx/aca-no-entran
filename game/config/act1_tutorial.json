@@ -3,7 +3,7 @@
     "color_hex": "#fbbf24",
     "ring_radius": 0.95,
     "bob_height": 0.25,
-    "bob_speed": 4.0,
+    "bob_speed": 4,
     "arrow_base_y": 1.9
   },
   "steps": [
@@ -14,6 +14,20 @@
       "title_key": "TUT_1_TITLE",
       "desc_key": "TUT_1_DESC",
       "target_node_path": "",
+      "allows_start_wave": false
+    },
+    {
+      "id": "sneak",
+      "action_type": "sneak",
+      "title_key": "TUT_SNEAK",
+      "desc_key": "TIP_SNEAK",
+      "allows_start_wave": false
+    },
+    {
+      "id": "light",
+      "action_type": "light",
+      "title_key": "TUT_LIGHT",
+      "desc_key": "TIP_LIGHT",
       "allows_start_wave": false
     },
     {
@@ -41,12 +55,52 @@
       "allows_start_wave": false
     },
     {
+      "id": "peek",
+      "action_type": "peek",
+      "title_key": "TUT_PEEK",
+      "desc_key": "TIP_PEEK",
+      "allows_start_wave": false,
+      "target_node_path": "Act1LivingDining/Structure/FrontBayWindow"
+    },
+    {
+      "id": "cycle",
+      "action_type": "cycle",
+      "title_key": "TUT_CYCLE",
+      "desc_key": "TIP_CYCLE",
+      "allows_start_wave": false
+    },
+    {
       "id": "place_trap",
       "action_type": "trap_placed",
       "title_key": "TUT_5_TITLE",
       "desc_key": "TUT_5_DESC",
       "target_node_path": "",
-      "target_position": [2.5, 0.0, -4.4],
+      "target_position": [
+        2.5,
+        0,
+        -3.05
+      ],
+      "allows_start_wave": false
+    },
+    {
+      "id": "plan",
+      "action_type": "plan",
+      "title_key": "TUT_PLAN",
+      "desc_key": "TIP_PLAN",
+      "allows_start_wave": false
+    },
+    {
+      "id": "lure",
+      "action_type": "lure",
+      "title_key": "TUT_LURE",
+      "desc_key": "TIP_LURE",
+      "allows_start_wave": false
+    },
+    {
+      "id": "comic",
+      "action_type": "comic",
+      "title_key": "TUT_COMIC",
+      "desc_key": "TIP_COMIC",
       "allows_start_wave": false
     },
     {
@@ -63,6 +117,37 @@
       "title_key": "TUT_7_TITLE",
       "desc_key": "TUT_7_DESC",
       "target_node_path": "Act1LivingDining/Furniture/TvStand",
+      "allows_start_wave": false
+    },
+    {
+      "id": "backpack",
+      "action_type": "backpack",
+      "title_key": "TUT_BACKPACK",
+      "desc_key": "TIP_BACKPACK",
+      "target_node_path": "Act1LivingDining/Furniture/SchoolBackpack",
+      "allows_start_wave": false
+    },
+    {
+      "id": "bond",
+      "action_type": "bond",
+      "title_key": "TUT_BOND",
+      "desc_key": "TIP_BOND",
+      "target_node_path": "Act1LivingDining/Furniture/DogBiscuitPlate",
+      "allows_start_wave": false
+    },
+    {
+      "id": "call",
+      "action_type": "call",
+      "title_key": "TUT_CALL",
+      "desc_key": "TIP_CALL",
+      "target_node_path": "",
+      "allows_start_wave": false
+    },
+    {
+      "id": "book",
+      "action_type": "book",
+      "title_key": "TUT_BOOK",
+      "desc_key": "TIP_BOOK",
       "allows_start_wave": false
     },
     {

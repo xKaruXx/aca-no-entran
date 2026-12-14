@@ -7,10 +7,18 @@ const PHASE_SIEGE: String = "SIEGE"
 const PHASE_CLEANUP: String = "EXPRESS_CLEANUP"
 const PHASE_VICTORY: String = "VICTORY"
 const PHASE_DEFEAT: String = "DEFEAT"
-const TRAP_ORDER: Array[String] = ["bolitas", "detergente"]
-const ALL_STOCK_TRAPS: Array[String] = ["bolitas", "detergente", "silla"]
+const TRAP_ORDER: Array[String] = ["bolitas", "detergente", "bloques", "alarma", "harina", "red"]
+const ALL_STOCK_TRAPS: Array[String] = ["bolitas", "detergente", "silla", "bloques", "alarma", "harina", "red"]
 
 var phase: String = PHASE_MENU
+var power_on := false
+var act := 1
+var unlocked_act := 1
+var in_prologue := false
+var progress_file := "user://house_progress.cfg"
+var stolen := 0
+var siege_remaining := 0.0
+var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://config/house_plan.json"))
 var selected_difficulty: String = "chorros_novatos"
 var trap_stock: Dictionary = {}
 var captured_twins: Dictionary = {}
@@ -20,11 +28,13 @@ var finish_reason_key: String = ""
 var is_ready: bool = false
 var is_notebook_open: bool = false
 var tutorial_active: bool = false
+var tutorial_action := ""
 var tutorial_can_start_wave: bool = true
 var tutorial_completed_once: bool = false
 var tutorial_step_index: int = 0
 var tutorial_total_steps: int = 0
 var session_exp: int = 0
+var twin_exp := {"maximo": 0, "constantino": 0}
 var act_exp_earned: int = 0
 var tiimo_bond_points: int = 0
 var tiimo_bond_level: int = 0
@@ -38,7 +48,52 @@ var final_rank: String = "C"
 var final_rank_comment_key: String = "RANK_C_COMMENT"
 
 
+func load_campaign() -> void:
+	var data := ConfigFile.new()
+	unlocked_act = 1
+	if progress_file != "" and data.load(progress_file) == OK:
+		unlocked_act = clampi(int(data.get_value("campaign","unlocked",1)),1,plan.acts.size())
+
+
+func _unlock_next() -> void:
+	var next := mini(act+1,plan.acts.size())
+	if act != unlocked_act or next <= unlocked_act:
+		return
+	unlocked_act = next
+	if progress_file.is_empty():
+		return
+	var data := ConfigFile.new()
+	data.set_value("campaign","unlocked",unlocked_act)
+	if data.save(progress_file) != OK:
+		push_warning("No se pudo guardar el avance de la casa.")
+
+
+func wave_roster() -> Array[String]:
+	if act == 1:
+		return ConfigLoader.get_act1_wave_roster(selected_difficulty)
+	var list: Array[String] = []
+	list.assign(plan.roster.slice(0, act + 1))
+	return list
+
+
+func can_advance() -> bool:
+	return phase == PHASE_VICTORY and act < plan.acts.size()
+
+
+func theft_limit() -> int:
+	return ceili(total_thieves * 0.5)
+
+
+func record_theft() -> void:
+	stolen += 1
+	if stolen >= theft_limit():
+		finish_act(false, "RESULTS_LOOT_LOST")
+
+
+
 func _ready() -> void:
+	load_campaign()
+	EventBus.power_restored_changed.connect(func(on: bool): power_on = on)
 	if not ConfigLoader.is_valid:
 		push_error("[GameState] FAIL FAST: ConfigLoader no es valido.")
 		return
@@ -65,12 +120,16 @@ func reset_for_act1(start_in_menu: bool = false) -> void:
 		"constantino": false,
 	}
 	routed_thieves = 0
-	var roster: Array[String] = ConfigLoader.get_difficulty_wave_roster(selected_difficulty)
+	stolen = 0
+	siege_remaining = float(plan.siegeSeconds[act - 1])
+	var roster := wave_roster()
 	total_thieves = maxi(2, roster.size())
 	finish_reason_key = ""
 	is_notebook_open = false
 	had_any_capture = false
 	max_streak_mult = 1.0
+	for cid in twin_exp:
+		twin_exp[cid] = 0
 	act_exp_earned = 0
 	cleanup_total_mess = 0
 	cleanup_cleaned_mess = 0
@@ -80,8 +139,9 @@ func reset_for_act1(start_in_menu: bool = false) -> void:
 
 	var tiimo_cfg: Dictionary = ConfigLoader.get_tiimo_config()
 	tiimo_bond_threshold = int(tiimo_cfg.get("bond_level_1_threshold", 100))
-	tiimo_bond_points = 0
-	tiimo_bond_level = 0
+	if act == 1:
+		tiimo_bond_points = 0
+		tiimo_bond_level = 0
 	if EventBus != null:
 		EventBus.exp_changed.emit(session_exp, 0, "")
 		EventBus.tiimo_bond_changed.emit(tiimo_bond_points, tiimo_bond_level, tiimo_bond_threshold)
@@ -93,7 +153,7 @@ func set_difficulty(diff_key: String) -> void:
 	if diff_cfg.is_empty():
 		return
 	selected_difficulty = diff_key
-	total_thieves = maxi(2, ConfigLoader.get_difficulty_wave_roster(selected_difficulty).size())
+	total_thieves = maxi(2, wave_roster().size())
 	if EventBus != null:
 		EventBus.difficulty_changed.emit(selected_difficulty)
 
@@ -107,6 +167,10 @@ func set_phase(new_phase: String) -> void:
 		return
 	phase = new_phase
 	EventBus.phase_changed.emit(phase)
+
+
+func knows_trap(id: String) -> bool:
+	return id in TRAP_ORDER and act >= int(ConfigLoader.get_trap_config(id).get("act",1))
 
 
 func get_trap_stock(trap_id: String) -> int:
@@ -135,12 +199,15 @@ func add_trap_stock(trap_id: String, amount: int) -> void:
 	EventBus.trap_stock_changed.emit(trap_id, next_val)
 
 
-func register_thief_routed(thief_name: String) -> void:
+func register_thief_routed(thief_name: String, escaped_with_loot := false) -> void:
 	if phase != PHASE_SIEGE:
 		return
-	add_exp("thief_routed")
 	routed_thieves += 1
-	EventBus.thief_routed.emit(thief_name)
+	if escaped_with_loot:
+		EventBus.wave_progress_changed.emit(routed_thieves,total_thieves,0.)
+	else:
+		add_exp("thief_routed")
+		EventBus.thief_routed.emit(thief_name)
 	if routed_thieves >= total_thieves:
 		set_phase(PHASE_CLEANUP)
 
@@ -176,7 +243,7 @@ func register_cleanup_cleaned() -> void:
 func finish_express_cleanup() -> void:
 	if phase != PHASE_CLEANUP:
 		return
-	if not had_any_capture:
+	if not had_any_capture and stolen == 0:
 		add_exp("perfect_act_no_capture")
 	_compute_final_rank()
 	finish_act(true, "HUD_REASON_ALL_ROUTED")
@@ -189,7 +256,7 @@ func _compute_final_rank() -> void:
 	var a_thr: float = float(cleanup_cfg.get("rank_a_cleanup_ratio", 0.6))
 	var b_thr: float = float(cleanup_cfg.get("rank_b_cleanup_ratio", 0.3))
 
-	if ratio >= s_thr and not had_any_capture:
+	if ratio >= s_thr and not had_any_capture and stolen == 0:
 		final_rank = "S"
 		final_rank_comment_key = "RANK_S_COMMENT"
 	elif ratio >= a_thr:
@@ -212,6 +279,8 @@ func notify_rescue_timeout(_char_id: String) -> void:
 func finish_act(victory: bool, reason_key: String) -> void:
 	if phase == PHASE_VICTORY or phase == PHASE_DEFEAT:
 		return
+	if victory:
+		_unlock_next()
 	finish_reason_key = reason_key
 	if not victory:
 		final_rank = "C"
@@ -220,11 +289,29 @@ func finish_act(victory: bool, reason_key: String) -> void:
 	EventBus.act_finished.emit(victory, reason_key)
 
 
-func set_tutorial_state(active: bool, can_start_wave: bool, step_index: int, total_steps: int) -> void:
+func preparation_seconds(for_act: int) -> float:
+	var difficulty := ConfigLoader.get_difficulty(selected_difficulty)
+	var base := float(difficulty.get("prep_seconds", ConfigLoader.get_act1_wave_config().get("prep_seconds", 60.)))
+	return base + (for_act - 1) * 10.
+
+
+func preparation_locked() -> bool:
+	return tutorial_active and not tutorial_can_start_wave
+
+
+func set_tutorial_state(active: bool, can_start_wave: bool, step_index: int, total_steps: int, action := "") -> void:
+	tutorial_action = action if active else ""
 	tutorial_active = active
 	tutorial_can_start_wave = can_start_wave
 	tutorial_step_index = step_index
 	tutorial_total_steps = total_steps
+
+
+# Aporte del acto al total compartido que financia el cuaderno.
+func reward_twin(cid: String, reward_key: String) -> void:
+	if twin_exp.has(cid):
+		var points := add_exp(reward_key)
+		twin_exp[cid] += points
 
 
 func add_exp(reward_key: String) -> int:

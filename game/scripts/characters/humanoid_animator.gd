@@ -15,7 +15,7 @@ extends Node
 ## Encima corre HumanoidOverlayModifier (linterna, cargar, cuaderno, pánico, cabeza, inclinación).
 
 const LOOP_CLIPS: Array[String] = [
-	"Idle", "Walk", "Jog_Fwd", "Sprint", "Crouch_Fwd", "Crouch_Idle", "Sitting_Idle", "Jump", "Push",
+	"Idle", "Walk", "Jog_Fwd", "Sprint", "Crouch_Fwd", "Crouch_Idle", "Sitting_Idle", "Push",
 ]
 const DEFAULT_SPEEDS: Dictionary = {"walk": 0.7, "jog": 3.9, "sprint": 5.8, "crouch": 0.4}
 ## Velocidad natural (m/s, con la escala del modelo) a la que avanza cada clip. Se midió simulando
@@ -29,6 +29,9 @@ const MODEL_SPEEDS: Dictionary = {
 	"ladron_novato_2": {"walk": 0.82, "jog": 4.25, "sprint": 6.3, "crouch": 0.55},
 	"ladron_salame_1": {"walk": 0.76, "jog": 4.1, "sprint": 6.1, "crouch": 0.55},
 	"ladron_fuerte_1": {"walk": 0.93, "jog": 5.0, "sprint": 7.4, "crouch": 0.66},
+	"ladron_acrobata": {"walk": 0.82, "jog": 4.25, "sprint": 6.3, "crouch": 0.55},
+	"ladron_cerebro": {"walk": 0.86, "jog": 4.46, "sprint": 6.61, "crouch": 0.58},
+	"ladron_jefe": {"walk": 0.93, "jog": 5.0, "sprint": 7.4, "crouch": 0.66},
 }
 ## Cuánto se puede acelerar/frenar cada clip antes de pasar a otro paso.
 const WALK_MAX_SCALE: float = 3.2
@@ -58,6 +61,7 @@ var _speed_target: float = 0.0
 var _crouch_target: float = 0.0
 var _prev_yaw: float = 0.0
 var _turn_lean: float = 0.0
+var _cycle_lengths := Vector3.ZERO
 
 
 ## `model_key`: nombre del archivo del modelo sin extensión (elige las velocidades de MODEL_SPEEDS).
@@ -85,6 +89,9 @@ func setup(skeleton: Skeleton3D, model_key: String = "") -> bool:
 	overlay.name = "OverlayModifier"
 	skeleton.add_child(overlay)
 	overlay.setup_from_skeleton(skeleton)
+	if model_key.begins_with("ladron_"):
+		overlay.gait = preload("res://scripts/enemies/thief_stride.gd").new(skeleton,model_key)
+		_cycle_lengths = Vector3(lib.get_animation("Walk").length,lib.get_animation("Jog_Fwd").length,lib.get_animation("Sprint").length)
 
 	# La Transition arranca sin estado (índice -1) y entonces no sale nada: se fija "loco".
 	_transition.xfade_time = 0.0
@@ -122,6 +129,8 @@ func _process(delta: float) -> void:
 	var rate: float = 14.0 if _speed_target > _speed_smooth else 9.0
 	_speed_smooth = lerpf(_speed_smooth, _speed_target, clampf(rate * delta, 0.0, 1.0))
 	_crouch_blend = lerpf(_crouch_blend, _crouch_target, clampf(10.0 * delta, 0.0, 1.0))
+	if overlay.gait:
+		overlay.gait.advance(delta,_speed_target,0. if _pose_slot!=-1 else 1.-_crouch_blend)
 	_update_gait(_speed_smooth)
 	_update_turn_lean(delta)
 
@@ -146,9 +155,16 @@ func _update_gait(speed: float) -> void:
 	_tree.set("parameters/Move/blend_amount", move)
 	_tree.set("parameters/WalkJog/blend_amount", w2j)
 	_tree.set("parameters/RunMix/blend_amount", j2s)
-	_tree.set("parameters/WalkSpeed/scale", clampf(speed / vw, 0.75, WALK_MAX_SCALE * 1.3))
-	_tree.set("parameters/JogSpeed/scale", clampf(speed / vj, JOG_MIN_SCALE * 0.9, JOG_MAX_SCALE * 1.08))
-	_tree.set("parameters/SprintSpeed/scale", clampf(speed / vs, 0.7, SPRINT_MAX_SCALE))
+	if overlay.gait:
+		# Un ciclo de dos pasos por clip. Evitar que el trote ralentice los hombros.
+		var cycles: float = overlay.gait.cadence*.5
+		_tree.set("parameters/WalkSpeed/scale",cycles*_cycle_lengths.x)
+		_tree.set("parameters/JogSpeed/scale",cycles*_cycle_lengths.y)
+		_tree.set("parameters/SprintSpeed/scale",cycles*_cycle_lengths.z)
+	else:
+		_tree.set("parameters/WalkSpeed/scale", clampf(speed / vw, 0.75, WALK_MAX_SCALE * 1.3))
+		_tree.set("parameters/JogSpeed/scale", clampf(speed / vj, JOG_MIN_SCALE * 0.9, JOG_MAX_SCALE * 1.08))
+		_tree.set("parameters/SprintSpeed/scale", clampf(speed / vs, 0.7, SPRINT_MAX_SCALE))
 
 	_tree.set("parameters/CrouchMove/blend_amount", smoothstep(0.04, 0.25, speed))
 	_tree.set("parameters/CrouchSpeed/scale", clampf(speed / vc, 0.8, CROUCH_MAX_SCALE))

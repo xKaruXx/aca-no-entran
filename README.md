@@ -31,8 +31,50 @@
 
 ---
 
+## Cómo jugar los seis actos del prototipo
+
+[Plano de la casa por acto](design/08-plano-casa.html) · [Pruebas, controles y habilidades en equipo](design/09-acto-1-y-defensa.md) · [Prólogo, gestos y muebles](design/10-arte-y-animacion.md)
+
+Al principio solo se puede jugar el Acto 1. El prólogo avanza solo y también podés pasar de viñeta con **A / Enter** o saltarlo con **B / Esc**. El primer acto enseña las acciones con dos novatos. Al ganar se guarda el desbloqueo del siguiente acto en el equipo. Cada acto siguiente conserva los ambientes anteriores y suma un ladrón. El último abre los 21 espacios de la casa, con 11 accesos posibles y 7 intrusos. Después de ganar avanzás con **Y** o **F4**. Si perdés, el mismo botón reinicia ese acto.
+
+Para esconderte, acercate a una esquina de la mesa o al sillón y tocá **A**, **E** o **L**. Dejá que termine el recorrido. Volvé a tocar el botón o soltá el control de movimiento y movete para salir. En las escaleras usá el mismo botón de interacción para cambiar de planta.
+
+Elegí **Coop Local 2P** en el menú. Con dos mandos, el primero controla a Máximo y el segundo a Constantino. Con un solo mando, usá el teclado para Máximo y el mando para Constantino. En 2P el panel conserva los dos juegos de controles. La tarjeta azul corresponde a Máximo y la roja a Constantino. Cada una muestra la acción disponible cerca de ese jugador.
+
+| Acción | Mando Xbox | Teclado P1 | Teclado P2 |
+|---|---|---|---|
+| Moverse | Stick izquierdo | WASD | Flechas |
+| Sigilo | B | Shift | M |
+| Interactuar, armar o escapar | A | E | L |
+| Elegir trampa | X | Z | K |
+| Habilidad especial | Y | Q | I |
+| Habilidad cómica | RB | R | O |
+| Linterna | RT | F | Enter |
+| Mirar por el ventanal | Mantener LT | Mantener H | Mantener J |
+| Cuaderno | View | N | N |
+| Llamar a Tiimo con vínculo | Cruceta arriba | V | — |
+| Iniciar la oleada | Cruceta derecha | G | G |
+| Cambiar de personaje en 1P | LB | Tab | — |
+| Ver mapa y controles en 2P | Mantener LB | Mantener Tab | Mantener Tab |
+| Pausa táctica en 1P | Start | Espacio | — |
+| Seguir o quedarse en 1P | Cruceta abajo | C | — |
+
+En los actos siguientes se agregan **bloques y alarma** (2), **harina con ventilador** (3) y **red** (5). Buscá las cajas con destello para reponer trampas. En el [detalle de inventario](design/09-acto-1-y-defensa.md) figuran los objetos iniciales de cada hermano y dónde conseguir más.
+
+Con teclado y mouse también podés usar el clic izquierdo para la linterna, el derecho para interactuar y la rueda para elegir trampa.
+
+En pantalla dividida cada hermano tiene su tarjeta, su inventario y un mapa translúcido de su planta. LB amplía el plano del jugador que lo mantiene apretado. Tab muestra los de ambos. La guía se oculta al soltar.
+
+Acercate al ventanal del comedor durante la preparación o el asedio. Podés mirar con el pasador puesto. En pantalla dividida, la vista de la calle aparece del lado de quien se asoma. Soltá el control o alejate para cerrar la vista.
+
+**¡En equipo!** Probá dejar una trampa con Máximo y atraer a un ladrón con el chamuyo de Constantino. También podés hacerlo al revés usando la radio o un objeto de cuerda. Si el ladrón cae mientras investiga ese ruido, los dos hermanos ganan experiencia adicional. Desde el acto 2, acercate al destello de un mecanismo y usá la acción de interactuar. Tenés tres segundos para esconderte antes de que suene.
+
+En el tutorial entran únicamente dos novatos. El primero prueba el ventanal y el segundo, la puerta. Cuando terminen de cruzar, acercate y tocá **A** (teclado **E** o **L**) para cerrar. Volvé a interactuar para poner el pasador o trabar la puerta si llevás una silla.
+
+El mismo botón inicia el rescate de tu hermano (2 segundos) o te permite ponerte la mochila (1,5 segundos). Si te interrumpen, tenés que volver a empezar.
+
 ## Hoja de Ruta
 
 - **Fase 1 (Completa):** Historia, personajes, modalidades, niveles, catálogo de trampas, progresión limitada y economía/UX (`design/01` a `06`).
-- **Fase 2 (En curso — Setup y Arquitectura):** Godot 4.7.2 portable + `godot-ai` + arquitectura técnica ([07-arquitectura-tecnica.md](design/07-arquitectura-tecnica.md)) + proyecto base en `game/` → próximo paso: Vertical Slice jugable del Acto 1.
+- **Fase 2 (En curso — Setup y Arquitectura):** Godot 4.7.2 portable + `godot-ai` + arquitectura técnica ([07-arquitectura-tecnica.md](design/07-arquitectura-tecnica.md)) + proyecto base en `game/` con un prototipo jugable de los seis actos.
 - **Fase 3:** Producción completa de los 6 actos, `GodotSteam` (Logros, Lobbies, Remote Play), audio/VFX cómicos y lanzamiento en Steam.

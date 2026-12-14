@@ -24,6 +24,7 @@ var _remote_p2_input: Dictionary = {
 	"cycle_trap_pressed": false,
 	"ability_1_pressed": false,
 	"ability_2_pressed": false,
+	"jump_pressed": false,
 }
 
 
@@ -148,6 +149,7 @@ func _clear_remote_p2_input() -> void:
 	_remote_p2_input["cycle_trap_pressed"] = false
 	_remote_p2_input["ability_1_pressed"] = false
 	_remote_p2_input["ability_2_pressed"] = false
+	_remote_p2_input["jump_pressed"] = false
 
 
 func _capture_local_client_p2_input() -> Dictionary:
@@ -161,6 +163,7 @@ func _capture_local_client_p2_input() -> Dictionary:
 		"cycle_trap_pressed": Input.is_action_just_pressed("cycle_trap"),
 		"ability_1_pressed": Input.is_action_just_pressed("ability_1"),
 		"ability_2_pressed": Input.is_action_just_pressed("ability_2"),
+		"jump_pressed": Input.is_action_just_pressed("jump"),
 	}
 
 
@@ -192,7 +195,7 @@ func _rpc_submit_p2_input(input_dict: Dictionary) -> void:
 	_remote_p2_input["move_x"] = clampf(float(input_dict.get("move_x", 0.0)), -1.0, 1.0)
 	_remote_p2_input["move_y"] = clampf(float(input_dict.get("move_y", 0.0)), -1.0, 1.0)
 	_remote_p2_input["sneak"] = bool(input_dict.get("sneak", false))
-	for edge_key: String in ["flashlight_pressed", "interact_pressed", "cycle_trap_pressed", "ability_1_pressed", "ability_2_pressed"]:
+	for edge_key: String in ["flashlight_pressed", "interact_pressed", "cycle_trap_pressed", "ability_1_pressed", "ability_2_pressed", "jump_pressed"]:
 		if bool(input_dict.get(edge_key, false)):
 			_remote_p2_input[edge_key] = true
 

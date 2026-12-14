@@ -1,4 +1,5 @@
 extends CanvasLayer
+const Glyph := preload("res://scripts/ui/control_glyph.gd")
 ## HUD Cuaderno de Máximo (Hito 2.4): Menú Principal, Dificultad/Idioma, LAN ENet, Cuaderno 10pts, Racha, Limpieza Exprés y Resultados.
 
 @onready var top_left_panel: PanelContainer = $TopLeftPanel
@@ -67,6 +68,7 @@ var _cleanup_label: Label = null
 var _main_menu_overlay: PanelContainer = null
 var _menu_title_label: Label = null
 var _menu_subtitle_label: Label = null
+var _comic: Control
 var _menu_play_btn: Button = null
 var _menu_notebook_btn: Button = null
 var _menu_diff_btn: Button = null
@@ -84,15 +86,17 @@ var _menu_tagline_label: Label = null
 var _menu_no_entry_label: Label = null
 var _menu_photo_caption_label: Label = null
 var _menu_map_title_label: Label = null
-var _menu_act_labels: Array[Label] = []
+var _menu_act_labels: Array[Button] = []
+var _selected_act := 1
 var _menu_tab_buttons: Array[Button] = []
 
 var _notebook_overlay: PanelContainer = null
-var _nb_title_label: Label = null
-var _nb_points_label: Label = null
+var _book
 var _nb_char_buttons: Dictionary = {}
-var _nb_body_vbox: VBoxContainer = null
-var _nb_close_btn: Button = null
+var _menu_controls: Label
+var _menu_pad := false
+var _menu_sticks := {}
+var _return_focus: Control
 var _nb_selected_char: String = "maximo"
 
 var _results_overlay: PanelContainer = null
@@ -104,12 +108,10 @@ var _res_notebook_btn: Button = null
 var _res_retry_btn: Button = null
 var _res_menu_btn: Button = null
 
-var _escape_qte_panel: PanelContainer = null
-var _qte_label: Label = null
-var _qte_track: ColorRect = null
-var _qte_sweet_spot: ColorRect = null
-var _qte_cursor: ColorRect = null
-var _qte_timer_bar: ProgressBar = null
+var _escape_panels := {}
+var _fear_p2: ColorRect
+@onready var _rig = get_node_or_null("../CameraRig")
+@onready var _dog_label := get_node_or_null("../Tiimo/StatusLabel") as Label3D
 
 const EXIT_CONFIRM_WINDOW_MSEC: int = 2500
 var _exit_confirm_panel: PanelContainer = null
@@ -121,6 +123,7 @@ var _design_layer: HudDesignLayer = null
 
 
 func _ready() -> void:
+	_selected_act = GameState.unlocked_act
 	if ConfigLoader.is_valid:
 		var max_cfg: Dictionary = ConfigLoader.get_character_config(InputRouter.CHAR_MAXIMO)
 		var con_cfg: Dictionary = ConfigLoader.get_character_config(InputRouter.CHAR_CONSTANTINO)
@@ -136,9 +139,16 @@ func _ready() -> void:
 	_build_main_menu_overlay()
 	_build_notebook_overlay()
 	_build_results_overlay()
-	_build_escape_qte_panel()
+	_fear_p2 = fear_overlay.duplicate() as ColorRect
+	_fear_p2.name = "FearP2"
+	add_child(_fear_p2)
+	move_child(_fear_p2,1)
+	_fear_p2.anchor_left = .5
+	for cid in InputRouter.PLAYABLE_IDS:
+		_build_escape_qte_panel(cid)
 	_build_exit_confirm_panel()
 	_build_design_layer()
+	add_child(preload("res://scripts/ui/window_view.gd").new())
 
 	if center_banner != null:
 		center_banner.visible = false
@@ -151,6 +161,7 @@ func _connect_signals() -> void:
 	if EventBus == null:
 		return
 	EventBus.active_character_changed.connect(_on_simple_refresh)
+	InputRouter.hints_changed.connect(_refresh_hud)
 	EventBus.coop_mode_changed.connect(_on_simple_refresh)
 	EventBus.partner_mode_changed.connect(_on_simple_refresh)
 	EventBus.tactical_slowmo_changed.connect(_on_slowmo_changed)
@@ -187,6 +198,8 @@ func _connect_signals() -> void:
 
 
 func _process(_delta: float) -> void:
+	if is_split_screen() != _fear_p2.visible:
+		_refresh_fear_overlay()
 	if _exit_confirm_deadline_msec > 0 and Time.get_ticks_msec() >= _exit_confirm_deadline_msec:
 		_hide_exit_confirm()
 	if _prompt_visible and interact_prompt_panel != null:
@@ -212,12 +225,15 @@ func _build_design_layer() -> void:
 		if old_panel != null:
 			old_panel.visible = false
 	if tutorial_panel != null:
+		Glyph.attach(tutorial_desc_label,23)
+		_build_guide_chips()
 		tutorial_panel.offset_left = -270.0
 		tutorial_panel.offset_right = 270.0
-		tutorial_panel.offset_top = -156.0
+		tutorial_panel.offset_top = -176.0
 		tutorial_panel.offset_bottom = -64.0
 		tutorial_panel.add_theme_stylebox_override("panel", _design_box(Color("#f2b632")))
 	if interact_prompt_panel != null:
+		Glyph.attach(interact_prompt_label,22)
 		interact_prompt_panel.add_theme_stylebox_override("panel", _design_box(Color("#7fb3e6")))
 	if _cleanup_banner != null:
 		_cleanup_banner.offset_top = 150.0
@@ -341,148 +357,81 @@ func _build_main_menu_overlay() -> void:
 	root.add_child(canvas)
 	_menu_font = _make_menu_font()
 
-	# ---- Hoja derecha: título, ¡JUGAR! de cartón y papelitos ----
-	_menu_title_label = _menu_label(canvas, Rect2(690.0, 58.0, 470.0, 64.0), 46, NotebookTheme.COLOR_INK, HORIZONTAL_ALIGNMENT_CENTER)
+	# Posiciones sobre las tiras y las pestañas de la ilustración.
+	var ink := Color("#231b18")
+	_menu_title_label = _menu_label(canvas,Rect2(710,59,425,73),48,ink,HORIZONTAL_ALIGNMENT_CENTER)
 	_menu_title_label.name = "MenuTitleLabel"
-	_menu_title_label.rotation = deg_to_rad(-1.5)
-	var underline: ColorRect = ColorRect.new()
-	underline.color = Color("#dc2626")
-	underline.position = Vector2(745.0, 122.0)
-	underline.size = Vector2(360.0, 4.0)
-	underline.rotation = deg_to_rad(-1.2)
-	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.add_child(underline)
-	_menu_tagline_label = _menu_label(canvas, Rect2(700.0, 130.0, 450.0, 26.0), 17, NotebookTheme.COLOR_INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_menu_subtitle_label = _menu_label(canvas, Rect2(712.0, 156.0, 430.0, 22.0), 13, NotebookTheme.COLOR_INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_menu_subtitle_label.name = "MenuSubtitleLabel"
-
-	_menu_play_btn = _menu_button(canvas, "PlayAct1Button", Rect2(745.0, 190.0, 360.0, 82.0), -1.5, Color("#c99a5f"), Color("#b91c1c"), 4, 34)
+	_menu_title_label.rotation_degrees = -1.4
+	_menu_title_label.add_theme_constant_override("outline_size",2)
+	_menu_title_label.add_theme_color_override("font_outline_color",ink)
+	_menu_tagline_label = _menu_label(canvas,Rect2(714,130,411,29),17,ink,HORIZONTAL_ALIGNMENT_CENTER)
+	_menu_subtitle_label = _menu_label(canvas,Rect2(704,161,430,23),13,ink,HORIZONTAL_ALIGNMENT_CENTER)
+	_menu_play_btn = _menu_button(canvas,"PlayAct1Button",Rect2(753,200,345,72),-1.5,34)
 	_menu_play_btn.pressed.connect(_on_menu_play_pressed)
-	_add_tape(canvas, Vector2(732.0, 180.0), -28.0)
-	_add_tape(canvas, Vector2(1062.0, 254.0), -28.0)
-
-	_menu_notebook_btn = _menu_button(canvas, "OpenNotebookButton", Rect2(735.0, 294.0, 320.0, 46.0), 1.2, Color("#fffdf6"), NotebookTheme.COLOR_INK, 2, 20)
+	_menu_play_btn.add_theme_constant_override("outline_size",5)
+	_menu_play_btn.add_theme_color_override("font_outline_color",Color("#391d16"))
+	_menu_play_btn.add_theme_constant_override("shadow_offset_y",2)
+	for state in ["font_color","font_focus_color","font_hover_color","font_pressed_color"]:
+		_menu_play_btn.add_theme_color_override(state,Color("#ffcf59") if state=="font_color" else Color("#fff6a1"))
+	_menu_notebook_btn = _menu_button(canvas,"OpenNotebookButton",Rect2(740,299,311,41),1,18)
 	_menu_notebook_btn.pressed.connect(_on_notebook_toggle_requested)
-
-	_menu_diff_btn = _menu_button(canvas, "DifficultyButton", Rect2(735.0, 356.0, 320.0, 44.0), -1.0, Color("#fffdf6"), NotebookTheme.COLOR_INK, 2, 19)
+	_add_shortcut(_menu_notebook_btn,23)
+	_menu_diff_btn = _menu_button(canvas,"DifficultyButton",Rect2(740,359,320,42),-.9,15)
 	_menu_diff_btn.pressed.connect(_on_menu_cycle_difficulty_pressed)
-	_menu_diff_info_label = _menu_label(canvas, Rect2(735.0, 402.0, 320.0, 20.0), 13, NotebookTheme.COLOR_INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_menu_diff_info_label.name = "DifficultyInfoLabel"
-
-	_menu_mode_btn = _menu_button(canvas, "ModeButton", Rect2(722.0, 432.0, 210.0, 42.0), 1.5, Color("#fffdf6"), NotebookTheme.COLOR_INK, 2, 17)
+	_menu_diff_info_label = _menu_label(canvas,Rect2(723,402,349,27),14,ink,HORIZONTAL_ALIGNMENT_CENTER)
+	_menu_mode_btn = _menu_button(canvas,"ModeButton",Rect2(725,435,178,41),1,15)
 	_menu_mode_btn.pressed.connect(_on_menu_toggle_mode_pressed)
-	_menu_locale_btn = _menu_button(canvas, "LocaleButton", Rect2(944.0, 432.0, 150.0, 42.0), -1.5, Color("#fffdf6"), NotebookTheme.COLOR_INK, 2, 17)
+	_menu_locale_btn = _menu_button(canvas,"LocaleButton",Rect2(946,435,110,41),-1,15)
 	_menu_locale_btn.pressed.connect(_on_menu_cycle_locale_pressed)
-	_menu_tutorial_btn = _menu_button(canvas, "TutorialToggleButton", Rect2(755.0, 490.0, 300.0, 40.0), -0.6, Color("#eef2f7"), NotebookTheme.COLOR_INK_MUTED, 2, 16)
+	_menu_tutorial_btn = _menu_button(canvas,"TutorialToggleButton",Rect2(759,492,288,40),-.6,17)
 	_menu_tutorial_btn.pressed.connect(_on_menu_toggle_tutorial_pressed)
-
-	# Pestañas de colores en el borde del cuaderno (atajos).
-	var tab_defs: Array = [
-		["MENU_TAB_PLAY", Color("#4ade80"), _on_menu_play_pressed],
-		["MENU_TAB_NOTEBOOK", Color("#60a5fa"), _on_notebook_toggle_requested],
-		["MENU_TAB_DIFF", Color("#fde047"), _on_menu_cycle_difficulty_pressed],
-		["MENU_TAB_MODE", Color("#f87171"), _on_menu_toggle_mode_pressed],
-		["MENU_TAB_LANG", Color("#fb923c"), _on_menu_cycle_locale_pressed],
+	var tab_defs := [
+		["MENU_TAB_PLAY",_on_menu_play_pressed],
+		["MENU_TAB_NOTEBOOK",_on_notebook_toggle_requested],
+		["MENU_TAB_DIFF",_on_menu_cycle_difficulty_pressed],
+		["MENU_TAB_MODE",_on_menu_toggle_mode_pressed],
+		["MENU_TAB_LANG",_on_menu_cycle_locale_pressed],
 	]
-	_menu_tab_buttons.clear()
-	for i: int in range(tab_defs.size()):
-		var td: Array = tab_defs[i]
-		var tab: Button = _menu_button(canvas, "Tab%d" % i, Rect2(1150.0, 150.0 + float(i) * 66.0, 120.0, 44.0), 3.0 if i % 2 == 0 else -2.5, td[1], (td[1] as Color).darkened(0.35), 0, 16)
-		tab.set_meta("label_key", td[0])
-		tab.pressed.connect(td[2])
+	for i in tab_defs.size():
+		var tab := _menu_button(canvas,"Tab%d"%i,Rect2(1150,154+65*i,111,42),3 if i%2==0 else -3,15)
+		tab.set_meta("label_key",tab_defs[i][0])
+		tab.pressed.connect(tab_defs[i][1])
 		_menu_tab_buttons.append(tab)
-
-	# ---- Hoja izquierda: foto del equipo, cartel, mapa de la casa y LAN ----
-	_build_menu_polaroid(canvas)
-	var sticky: PanelContainer = PanelContainer.new()
-	var st_sb: StyleBoxFlat = StyleBoxFlat.new()
-	st_sb.bg_color = Color("#fde68a")
-	st_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.3)
-	st_sb.shadow_size = 5
-	st_sb.content_margin_left = 10.0
-	st_sb.content_margin_right = 10.0
-	sticky.add_theme_stylebox_override("panel", st_sb)
-	sticky.position = Vector2(392.0, 88.0)
-	sticky.size = Vector2(176.0, 104.0)
-	sticky.rotation = deg_to_rad(6.0)
-	sticky.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.add_child(sticky)
-	_menu_no_entry_label = _menu_label(sticky, Rect2(), 22, Color("#b91c1c"), HORIZONTAL_ALIGNMENT_CENTER)
-	_menu_no_entry_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_menu_photo_caption_label = _menu_label(canvas,Rect2(142,229,230,32),18,ink,HORIZONTAL_ALIGNMENT_CENTER)
+	_menu_photo_caption_label.rotation_degrees = -4
+	_menu_no_entry_label = _menu_label(canvas,Rect2(394,108,165,76),21,Color("#ae281b"),HORIZONTAL_ALIGNMENT_CENTER)
+	_menu_no_entry_label.rotation_degrees = 6
 	_menu_no_entry_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
-	_menu_map_title_label = _menu_label(canvas, Rect2(112.0, 286.0, 440.0, 34.0), 24, NotebookTheme.COLOR_INK, HORIZONTAL_ALIGNMENT_LEFT)
-	_menu_act_labels.clear()
-	for act_i: int in range(6):
-		var row_y: float = 326.0 + float(act_i) * 34.0
-		if act_i == 0:
-			var marker: ColorRect = ColorRect.new()
-			marker.color = Color(0.99, 0.87, 0.28, 0.6)
-			marker.position = Vector2(106.0, row_y + 4.0)
-			marker.size = Vector2(450.0, 26.0)
-			marker.rotation = deg_to_rad(-0.8)
-			marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			canvas.add_child(marker)
-		var col: Color = NotebookTheme.COLOR_INK if act_i == 0 else Color(0.35, 0.38, 0.44, 0.75)
-		var act_l: Label = _menu_label(canvas, Rect2(114.0, row_y, 450.0, 30.0), 17 if act_i == 0 else 15, col, HORIZONTAL_ALIGNMENT_LEFT)
-		_menu_act_labels.append(act_l)
-
-	var lan_card: PanelContainer = PanelContainer.new()
-	var lan_sb: StyleBoxFlat = StyleBoxFlat.new()
-	lan_sb.bg_color = Color("#fffdf6")
-	lan_sb.border_color = Color("#60a5fa")
-	lan_sb.border_width_top = 4
-	lan_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.25)
-	lan_sb.shadow_size = 4
-	lan_sb.content_margin_left = 10.0
-	lan_sb.content_margin_right = 10.0
-	lan_sb.content_margin_top = 6.0
-	lan_sb.content_margin_bottom = 6.0
-	lan_card.add_theme_stylebox_override("panel", lan_sb)
-	lan_card.position = Vector2(104.0, 548.0)
-	lan_card.custom_minimum_size = Vector2(400.0, 0.0)
-	lan_card.rotation = deg_to_rad(-1.0)
-	canvas.add_child(lan_card)
-
-	var lan_vbox: VBoxContainer = VBoxContainer.new()
-	lan_vbox.add_theme_constant_override("separation", 4)
-	lan_card.add_child(lan_vbox)
-	_menu_lan_title_label = Label.new()
-	_menu_lan_title_label.add_theme_font_override("font", _menu_font)
-	_menu_lan_title_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-	_menu_lan_title_label.add_theme_font_size_override("font_size", 15)
-	lan_vbox.add_child(_menu_lan_title_label)
-	var lan_row: HBoxContainer = HBoxContainer.new()
-	lan_row.add_theme_constant_override("separation", 6)
-	lan_vbox.add_child(lan_row)
+	_menu_map_title_label = _menu_label(canvas,Rect2(108,284,398,42),21,ink,HORIZONTAL_ALIGNMENT_LEFT)
+	for i in 6:
+		var option := _menu_button(canvas,"Act%d"%(i+1),Rect2(140,328+33.5*i,293,31),-.35,16)
+		option.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		option.pressed.connect(_select_act.bind(i+1))
+		_menu_act_labels.append(option)
+	_menu_lan_title_label = _menu_label(canvas,Rect2(119,550,380,32),15,ink,HORIZONTAL_ALIGNMENT_LEFT)
 	_menu_lan_ip_edit = LineEdit.new()
 	_menu_lan_ip_edit.name = "LanHostInput"
-	_menu_lan_ip_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var net_cfg: Dictionary = ConfigLoader.get_network_config() if ConfigLoader.is_valid else {}
-	_menu_lan_ip_edit.text = str(net_cfg.get("default_lan_host", "127.0.0.1"))
-	_menu_lan_ip_edit.add_theme_stylebox_override("normal", NotebookTheme.make_button_box(Color("#ffffff"), Color("#94a3b8")))
-	_menu_lan_ip_edit.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-	lan_row.add_child(_menu_lan_ip_edit)
-	_menu_lan_host_btn = Button.new()
-	_menu_lan_host_btn.name = "LanHostButton"
-	NotebookTheme.style_button(_menu_lan_host_btn, Color("#fed7aa"), Color("#ea580c"))
+	_menu_lan_ip_edit.position = Vector2(122,584)
+	_menu_lan_ip_edit.size = Vector2(98,35)
+	_menu_lan_ip_edit.text = str(ConfigLoader.get_network_config().get("default_lan_host","127.0.0.1"))
+	_menu_lan_ip_edit.add_theme_font_size_override("font_size",13)
+	_menu_lan_ip_edit.add_theme_color_override("font_color",ink)
+	_menu_lan_ip_edit.add_theme_color_override("caret_color",ink)
+	_menu_lan_ip_edit.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	_menu_lan_ip_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	canvas.add_child(_menu_lan_ip_edit)
+	_menu_lan_host_btn = _menu_button(canvas,"LanHostButton",Rect2(235,581,130,37),-.8,13)
 	_menu_lan_host_btn.pressed.connect(_on_menu_lan_host_pressed)
-	lan_row.add_child(_menu_lan_host_btn)
-	_menu_lan_join_btn = Button.new()
-	_menu_lan_join_btn.name = "LanJoinButton"
-	NotebookTheme.style_button(_menu_lan_join_btn, Color("#dbeafe"), Color("#2563eb"))
+	_menu_lan_join_btn = _menu_button(canvas,"LanJoinButton",Rect2(378,580,112,37),-1,13)
 	_menu_lan_join_btn.pressed.connect(_on_menu_lan_join_pressed)
-	lan_row.add_child(_menu_lan_join_btn)
-	_menu_lan_status_label = Label.new()
-	_menu_lan_status_label.name = "LanStatusLabel"
-	_menu_lan_status_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK_MUTED)
-	_menu_lan_status_label.add_theme_font_size_override("font_size", 12)
-	lan_vbox.add_child(_menu_lan_status_label)
+	_menu_lan_status_label = _menu_label(canvas,Rect2(117,620,385,26),12,Color("#554437"),HORIZONTAL_ALIGNMENT_LEFT)
+	_menu_lan_status_label.clip_text = true
 
 
 func _make_menu_font() -> Font:
 	var sf: SystemFont = SystemFont.new()
-	sf.font_names = PackedStringArray(["Segoe Print", "Ink Free", "Comic Sans MS", "Comic Neue", "Bahnschrift"])
+	sf.font_names = PackedStringArray(["Comic Sans MS", "Segoe Print", "Comic Neue", "Bahnschrift"])
+	sf.font_italic = true
 	sf.font_weight = 700
 	return sf
 
@@ -494,6 +443,7 @@ func _menu_label(parent: Control, rect: Rect2, font_size: int, color: Color, ali
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
 	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if rect.size != Vector2.ZERO:
 		l.position = rect.position
 		l.size = rect.size
@@ -501,137 +451,149 @@ func _menu_label(parent: Control, rect: Rect2, font_size: int, color: Color, ali
 	return l
 
 
-func _menu_button(parent: Control, node_name: String, rect: Rect2, deg: float, bg: Color, border: Color, border_w: int, font_size: int) -> Button:
-	var btn: Button = Button.new()
+func _menu_button(parent: Control, node_name: String, rect: Rect2, deg: float, font_size: int) -> Button:
+	var btn := Button.new()
 	btn.name = node_name
 	btn.position = rect.position
 	btn.size = rect.size
-	btn.pivot_offset = rect.size * 0.5
-	btn.rotation = deg_to_rad(deg)
+	btn.pivot_offset = rect.size*.5
+	btn.rotation_degrees = deg
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_font_override("font", _menu_font)
-	btn.add_theme_font_size_override("font_size", font_size)
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		var c: Color = bg
-		if state == "hover" or state == "focus":
-			c = bg.lightened(0.12)
-		elif state == "pressed":
-			c = bg.darkened(0.1)
-		sb.bg_color = c
-		sb.border_color = border if state != "focus" else Color("#f59e0b")
-		sb.set_border_width_all(border_w if state != "focus" else maxi(border_w, 3))
-		sb.set_corner_radius_all(3)
-		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
-		sb.shadow_size = 4
-		sb.shadow_offset = Vector2(2.0, 3.0)
-		btn.add_theme_stylebox_override(state, sb)
-	for c_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		btn.add_theme_color_override(c_name, NotebookTheme.COLOR_INK)
-	btn.add_theme_color_override("font_disabled_color", Color("#64748b"))
+	btn.add_theme_font_override("font",_menu_font)
+	btn.add_theme_font_size_override("font_size",font_size)
+	btn.clip_text = true
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal","hover","pressed","focus","disabled","hover_pressed"]:
+		btn.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	for col in ["font_color","font_focus_color","font_hover_color","font_pressed_color"]:
+		btn.add_theme_color_override(col,Color("#211b1b"))
+	btn.add_theme_color_override("font_disabled_color",Color("#706654"))
+	btn.draw.connect(MenuNotebookArt.mark.bind(btn))
 	parent.add_child(btn)
 	return btn
 
 
-func _add_tape(parent: Control, pos: Vector2, deg: float) -> void:
-	var tape: ColorRect = ColorRect.new()
-	tape.color = Color(0.96, 0.93, 0.82, 0.72)
-	tape.position = pos
-	tape.size = Vector2(62.0, 20.0)
-	tape.rotation = deg_to_rad(deg)
-	tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(tape)
+func _add_shortcut(btn: Button, pixels: int) -> void:
+	var legend := Label.new()
+	legend.name = "Shortcut"
+	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	legend.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	legend.add_theme_font_override("font",btn.get_theme_font("font"))
+	legend.add_theme_font_size_override("font_size",btn.get_theme_font_size("font_size"))
+	legend.add_theme_color_override("font_color",NotebookTheme.COLOR_INK)
+	btn.add_child(legend)
+	legend.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Glyph.attach(legend,pixels)
 
 
-func _build_menu_polaroid(parent: Control) -> void:
-	var frame: Panel = Panel.new()
-	frame.position = Vector2(118.0, 70.0)
-	frame.size = Vector2(250.0, 196.0)
-	frame.rotation = deg_to_rad(-4.0)
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color("#fbfaf6")
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-	sb.shadow_size = 6
-	sb.shadow_offset = Vector2(3.0, 4.0)
-	frame.add_theme_stylebox_override("panel", sb)
-	parent.add_child(frame)
-	var x: float = 12.0
-	for file_name: String in ["portrait_maximo.png", "portrait_constantino.png", "portrait_tiimo.png"]:
-		var pic: TextureRect = TextureRect.new()
-		var path: String = "res://assets/ui/hud/" + file_name
-		pic.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		pic.position = Vector2(x, 12.0)
-		pic.size = Vector2(72.0, 142.0)
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.add_child(pic)
-		x += 76.0
-	_menu_photo_caption_label = _menu_label(frame, Rect2(8.0, 158.0, 234.0, 30.0), 17, NotebookTheme.COLOR_INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_add_tape(parent, Vector2(206.0, 58.0), -6.0)
+func _shortcut(btn: Button, caption: String) -> void:
+	btn.accessibility_name = caption
+	var legend: Label = btn.get_node("Shortcut")
+	legend.text = caption
+	var w := legend.get_theme_font("font").get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,legend.get_theme_font_size("font_size")).x
+	if btn != _menu_notebook_btn:
+		btn.custom_minimum_size = Vector2(ceilf(w)+26,40)
 
 
 func _build_notebook_overlay() -> void:
 	_notebook_overlay = PanelContainer.new()
 	_notebook_overlay.name = "NotebookOverlay"
 	_notebook_overlay.visible = false
-	_notebook_overlay.set_anchors_preset(Control.PRESET_CENTER)
-	_notebook_overlay.offset_left = -490.0
-	_notebook_overlay.offset_right = 490.0
-	_notebook_overlay.offset_top = -310.0
-	_notebook_overlay.offset_bottom = 310.0
-	_notebook_overlay.add_theme_stylebox_override("panel", NotebookTheme.make_paper_box())
+	_notebook_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_notebook_overlay.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	add_child(_notebook_overlay)
+	var paper := MenuNotebookArt.new()
+	paper.skills = true
+	_notebook_overlay.add_child(paper)
+	_book = preload("res://scripts/ui/skill_notebook.gd").new()
+	paper.add_child(_book)
+	_book.build(self)
+	_book.character_selected.connect(_on_notebook_select_char)
+	_nb_char_buttons = _book.tabs
 
-	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 8)
-	_notebook_overlay.add_child(root_vbox)
+	var footer := PanelContainer.new()
+	footer.name = "MenuControls"
+	footer.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	footer.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	footer.offset_left = -334
+	footer.offset_top = -57
+	footer.offset_right = -31
+	footer.offset_bottom = -7
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_theme_stylebox_override("panel",_design_box(Color("#f9cb68")))
+	add_child(footer)
+	_menu_controls = _menu_label(footer,Rect2(),18,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
+	_menu_controls.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	Glyph.attach(_menu_controls,32)
+	_menu_pad = InputRouter.pad_for("constantino") >= 0
+	Input.joy_connection_changed.connect(_menu_device_changed)
+	_update_menu_controls()
 
-	var header_row: HBoxContainer = HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 10)
-	root_vbox.add_child(header_row)
 
-	_nb_title_label = Label.new()
-	_nb_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_nb_title_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-	_nb_title_label.add_theme_font_size_override("font_size", 20)
-	header_row.add_child(_nb_title_label)
+func _menu_device_changed(_device: int, connected: bool) -> void:
+	_menu_sticks.clear()
+	_menu_pad = connected or InputRouter.pad_for("constantino") >= 0
+	_update_menu_controls()
 
-	_nb_close_btn = Button.new()
-	_nb_close_btn.name = "CloseNotebookButton"
-	NotebookTheme.style_button(_nb_close_btn, Color("#fecaca"), Color("#dc2626"))
-	_nb_close_btn.pressed.connect(_on_notebook_toggle_requested)
-	header_row.add_child(_nb_close_btn)
 
-	var tab_row: HBoxContainer = HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 8)
-	root_vbox.add_child(tab_row)
+func _update_menu_controls() -> void:
+	_menu_controls.get_parent().visible = _notebook_overlay.visible or _main_menu_overlay.visible or (_results_overlay != null and _results_overlay.visible)
+	if not _menu_controls.get_parent().visible:
+		_menu_sticks.clear()
+		return
+	if _main_menu_overlay.visible:
+		_shortcut(_menu_notebook_btn,tr("MENU_NOTEBOOK").replace("[N]","[View]") if _menu_pad else tr("MENU_NOTEBOOK"))
+	if _results_overlay != null and _results_overlay.visible:
+		_shortcut(_res_notebook_btn,tr("MENU_NOTEBOOK").replace("[N]","[View]") if _menu_pad else tr("MENU_NOTEBOOK"))
+		var label_key := "HOUSE_NEXT" if GameState.can_advance() else ("HOUSE_REPLAY" if GameState.phase == GameState.PHASE_VICTORY else "HOUSE_RETRY")
+		_shortcut(_res_retry_btn,tr(label_key) + (" [Y]" if _menu_pad else " [F4]"))
+		_shortcut(_res_menu_btn,tr("MENU_BACK").replace("[Esc]", "[B]") if _menu_pad else tr("MENU_BACK"))
+	_menu_controls.text = "   [%s] %s     [%s] %s   " % ["A" if _menu_pad else "Enter",tr("CTRL_ACCEPT"),"B" if _menu_pad else "Esc",tr("CTRL_BACK")]
 
-	for cid: String in ["maximo", "constantino", "tiimo"]:
-		var tab_btn: Button = Button.new()
-		tab_btn.name = "Tab_%s" % cid
-		tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_btn.pressed.connect(_on_notebook_select_char.bind(cid))
-		tab_row.add_child(tab_btn)
-		_nb_char_buttons[cid] = tab_btn
 
-	_nb_points_label = Label.new()
-	_nb_points_label.name = "NotebookPointsLabel"
-	_nb_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_nb_points_label.add_theme_color_override("font_color", Color("#1d4ed8"))
-	_nb_points_label.add_theme_font_size_override("font_size", 15)
-	root_vbox.add_child(_nb_points_label)
-
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root_vbox.add_child(scroll)
-
-	_nb_body_vbox = VBoxContainer.new()
-	_nb_body_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_nb_body_vbox.add_theme_constant_override("separation", 8)
-	scroll.add_child(_nb_body_vbox)
+func _input(event: InputEvent) -> void:
+	if GameState.in_prologue or _menu_controls == null or not _menu_controls.is_visible_in_tree():
+		return
+	var pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
+	if event is InputEventJoypadMotion:
+		if event.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
+			return
+		# Una opción por inclinación, incluso si el mando envía varios eventos por cuadro.
+		get_viewport().set_input_as_handled()
+		if absf(event.axis_value) < .32 and _menu_sticks.get(event.device) == event.axis:
+			_menu_sticks.erase(event.device)
+		if absf(event.axis_value) < .63 or _menu_sticks.has(event.device):
+			return
+		_menu_sticks[event.device] = event.axis
+	elif not event.is_pressed() or event.is_echo():
+		return
+	elif not pad and not (event is InputEventKey or event is InputEventMouseButton):
+		return
+	if _menu_pad != pad:
+		_menu_pad = pad
+		_update_menu_controls()
+	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:
+		get_viewport().set_input_as_handled()
+		_on_menu_toggle_requested()
+		return
+	if (pad or event is InputEventKey) and get_viewport().gui_get_focus_owner() == null:
+		if GameState.is_notebook_open:
+			_nb_char_buttons[_nb_selected_char].grab_focus()
+		elif _main_menu_overlay.visible:
+			_menu_play_btn.grab_focus()
+		elif _results_overlay.visible:
+			_res_retry_btn.grab_focus()
+	if event is InputEventJoypadMotion:
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus == null:
+			return
+		var side := SIDE_LEFT if event.axis_value < 0 else SIDE_RIGHT
+		if event.axis == JOY_AXIS_LEFT_Y:
+			side = SIDE_TOP if event.axis_value < 0 else SIDE_BOTTOM
+		var neighbor := focus.find_valid_focus_neighbor(side)
+		if neighbor != null:
+			neighbor.grab_focus()
 
 
 func _build_results_overlay() -> void:
@@ -704,55 +666,59 @@ func _build_results_overlay() -> void:
 	NotebookTheme.style_button(_res_menu_btn)
 	_res_menu_btn.pressed.connect(_on_results_menu_pressed)
 	btn_row.add_child(_res_menu_btn)
+	for btn: Button in [_res_retry_btn,_res_menu_btn,_res_notebook_btn]:
+		_add_shortcut(btn,23)
 
 
-func _build_escape_qte_panel() -> void:
-	_escape_qte_panel = PanelContainer.new()
-	_escape_qte_panel.name = "EscapeQtePanel"
-	_escape_qte_panel.visible = false
-	_escape_qte_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_escape_qte_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_escape_qte_panel.offset_left = -210.0
-	_escape_qte_panel.offset_right = 210.0
-	_escape_qte_panel.offset_top = -175.0
-	_escape_qte_panel.offset_bottom = -68.0
-	_escape_qte_panel.add_theme_stylebox_override("panel", NotebookTheme.make_paper_box(Color("#dc2626")))
-	add_child(_escape_qte_panel)
+func _build_escape_qte_panel(cid: String) -> void:
+	var panel := PanelContainer.new()
+	panel.name = "EscapeQtePanel_" + cid
+	panel.visible = false
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	panel.offset_left = -210.0
+	panel.offset_right = 210.0
+	panel.offset_top = -175.0
+	panel.offset_bottom = -68.0
+	panel.add_theme_stylebox_override("panel", NotebookTheme.make_paper_box(Color("#dc2626")))
+	add_child(panel)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 6)
-	_escape_qte_panel.add_child(vbox)
+	panel.add_child(vbox)
 
-	_qte_label = Label.new()
-	_qte_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_qte_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-	_qte_label.add_theme_font_size_override("font_size", 15)
-	vbox.add_child(_qte_label)
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
+	label.add_theme_font_size_override("font_size", 15)
+	vbox.add_child(label)
+	Glyph.attach(label,23)
 
-	_qte_track = ColorRect.new()
-	_qte_track.custom_minimum_size = Vector2(360.0, 26.0)
-	_qte_track.color = Color("#1e293b")
-	vbox.add_child(_qte_track)
+	var track := ColorRect.new()
+	track.custom_minimum_size = Vector2(360.0, 26.0)
+	track.color = Color("#1e293b")
+	vbox.add_child(track)
 
-	_qte_sweet_spot = ColorRect.new()
-	_qte_sweet_spot.color = Color("#22c55e")
-	_qte_sweet_spot.position = Vector2(130.0, 2.0)
-	_qte_sweet_spot.size = Vector2(100.0, 22.0)
-	_qte_track.add_child(_qte_sweet_spot)
+	var sweet := ColorRect.new()
+	sweet.color = Color("#22c55e")
+	sweet.position = Vector2(130.0, 2.0)
+	sweet.size = Vector2(100.0, 22.0)
+	track.add_child(sweet)
 
-	_qte_cursor = ColorRect.new()
-	_qte_cursor.color = Color("#facc15")
-	_qte_cursor.position = Vector2(0.0, 0.0)
-	_qte_cursor.size = Vector2(10.0, 26.0)
-	_qte_track.add_child(_qte_cursor)
+	var cursor := ColorRect.new()
+	cursor.color = Color("#facc15")
+	cursor.position = Vector2(0.0, 0.0)
+	cursor.size = Vector2(10.0, 26.0)
+	track.add_child(cursor)
 
-	_qte_timer_bar = ProgressBar.new()
-	_qte_timer_bar.custom_minimum_size = Vector2(360.0, 10.0)
-	_qte_timer_bar.max_value = 100.0
-	_qte_timer_bar.value = 100.0
-	_qte_timer_bar.show_percentage = false
-	NotebookTheme.style_progress_bar(_qte_timer_bar, Color("#ef4444"))
-	vbox.add_child(_qte_timer_bar)
+	var timer := ProgressBar.new()
+	timer.custom_minimum_size = Vector2(360.0, 10.0)
+	timer.max_value = 100.0
+	timer.value = 100.0
+	timer.show_percentage = false
+	NotebookTheme.style_progress_bar(timer, Color("#ef4444"))
+	vbox.add_child(timer)
+	_escape_panels[cid] = {"panel":panel, "label":label, "track":track, "sweet":sweet, "cursor":cursor, "timer":timer}
 
 
 func _on_simple_refresh(_arg: String) -> void:
@@ -782,10 +748,16 @@ func _on_trap_stock_changed(_trap_id: String, _remaining: int) -> void:
 	_refresh_hud()
 
 
+var _street_caption: Label
+
+
 func _on_phase_changed(new_phase: String) -> void:
+	if is_instance_valid(_street_caption):
+		_street_caption.queue_free()
 	_hide_exit_confirm()
-	if _escape_qte_panel != null and new_phase != GameState.PHASE_SIEGE:
-		_escape_qte_panel.visible = false
+	if new_phase != GameState.PHASE_SIEGE:
+		for qte in _escape_panels.values():
+			qte.panel.hide()
 	_refresh_hud()
 
 
@@ -813,25 +785,26 @@ func _on_twin_carry_changed(_character_id: String, _arg: String) -> void:
 
 
 func _on_escape_qte_updated(character_id: String, active: bool, cursor_pos: float, sweet_min: float, sweet_max: float, time_ratio: float) -> void:
-	if _escape_qte_panel == null:
+	if character_id not in _escape_panels:
 		return
-	var hide_ui: bool = GameState != null and (GameState.phase != GameState.PHASE_SIEGE or GameState.is_notebook_open)
-	if not active or hide_ui:
-		_escape_qte_panel.visible = false
+	var qte: Dictionary = _escape_panels[character_id]
+	var panel: PanelContainer = qte.panel
+	panel.visible = active and GameState.phase == GameState.PHASE_SIEGE and not GameState.is_notebook_open
+	if not panel.visible:
 		return
-	_escape_qte_panel.visible = true
-	if _qte_label != null:
-		var key_name: String = "L / E" if (InputRouter.is_ready and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL and character_id == InputRouter.CHAR_CONSTANTINO) else "E"
-		_qte_label.text = tr("HUD_QTE_ESCAPE") % key_name
-	if _qte_track != null:
-		var track_w: float = maxf(200.0, _qte_track.size.x if _qte_track.size.x > 10.0 else _qte_track.custom_minimum_size.x)
-		if _qte_sweet_spot != null:
-			_qte_sweet_spot.position = Vector2(clampf(sweet_min, 0.0, 1.0) * track_w, 2.0)
-			_qte_sweet_spot.size = Vector2(maxf(8.0, (clampf(sweet_max, 0.0, 1.0) - clampf(sweet_min, 0.0, 1.0)) * track_w), 22.0)
-		if _qte_cursor != null:
-			_qte_cursor.position = Vector2(clampf(cursor_pos, 0.0, 1.0) * (track_w - _qte_cursor.size.x), 0.0)
-	if _qte_timer_bar != null:
-		_qte_timer_bar.value = clampf(time_ratio, 0.0, 1.0) * 100.0
+	var coop := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
+	var first := character_id == InputRouter.CHAR_MAXIMO
+	var key := InputRouter.key_hint(character_id, "E", "L", "A")
+	var side := .25 if first else .75
+	var center := get_viewport().get_visible_rect().size.x * (side if coop else .5)
+	panel.position.x = center - panel.size.x*.5
+	panel.position.y = get_viewport().get_visible_rect().size.y - (208 if coop else 175)
+	qte.label.text = (("P1 · " if first else "P2 · ") if coop else "") + tr("HUD_QTE_ESCAPE") % key
+	var width := maxf(qte.track.size.x, qte.track.custom_minimum_size.x)
+	qte.sweet.position.x = clampf(sweet_min, 0., 1.) * width
+	qte.sweet.size.x = maxf(8., clampf(sweet_max - sweet_min, 0., 1.) * width)
+	qte.cursor.position.x = clampf(cursor_pos, 0., 1.) * (width - qte.cursor.size.x)
+	qte.timer.value = clampf(time_ratio, 0., 1.) * 100.
 
 
 func _on_rescue_timer_updated(character_id: String, remaining_seconds: float) -> void:
@@ -840,17 +813,124 @@ func _on_rescue_timer_updated(character_id: String, remaining_seconds: float) ->
 
 
 func _on_act_finished(_victory: bool, _reason_key: String) -> void:
+	_selected_act = GameState.act + 1 if GameState.can_advance() else GameState.act
 	_refresh_hud()
 
 
 func _on_interact_prompt_changed(prompt_text: String, world_pos: Vector3, prompt_visible: bool) -> void:
 	var hide_in_ui: bool = GameState != null and (GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open)
-	_prompt_visible = prompt_visible and not prompt_text.is_empty() and not hide_in_ui
+	_prompt_visible = GameState.tutorial_action != "call" and prompt_visible and not prompt_text.is_empty() and not hide_in_ui and InputRouter.coop_mode == InputRouter.MODE_1P
 	_prompt_world_pos = world_pos
 	if interact_prompt_panel != null:
 		interact_prompt_panel.visible = _prompt_visible
 	if interact_prompt_label != null and _prompt_visible:
-		interact_prompt_label.text = prompt_text
+		var player := InputRouter.hint_player()
+		var prefix := ""
+		if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
+			prefix = "P1 · " if player == InputRouter.CHAR_MAXIMO else "P2 · "
+		interact_prompt_label.text = prefix + _control_text(prompt_text)
+
+
+func _control_text(value: String) -> String:
+	var player := InputRouter.hint_player()
+	return value.replace("[E]", "[" + InputRouter.key_hint(player, "E", "L", "A") + "]") \
+		.replace("[Z]", "[" + InputRouter.key_hint(player, "Z", "K", "X") + "]") \
+		.replace("[N]", "[" + InputRouter.key_hint(player, "N", "N", "View") + "]")
+
+
+# Las dos fichas permanecen en orden P1/P2 aunque cambie el último mando usado.
+const GUIDE_KEYS := {
+	"move": ["WASD","↑↓←→","LS"],
+	"sneak": ["Shift","M","B"],
+	"light": ["F","Enter","RT"],
+	"peek": ["H","J","LT"],
+	"cycle": ["Z","K","X"],
+	"plan": ["Q","I","Y"],
+	"lure": ["Q","I","Y"],
+	"comic": ["R","O","RB"],
+	"book": ["N","N","View"],
+	"call": ["V","V","DPAD_UP"],
+	"start_wave": ["G","G","DPAD_RIGHT"],
+}
+var _guide_chips: Array[Label] = []
+
+
+func _build_guide_chips() -> void:
+	var box := tutorial_step_label.get_parent()
+	var row := HBoxContainer.new()
+	row.name = "StepControls"
+	box.add_child(row)
+	box.move_child(row,0)
+	tutorial_step_label.reparent(row,false)
+	tutorial_step_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tutorial_step_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	for i in 2:
+		var chip := Label.new()
+		chip.name = "ControlP%d" % (i+1)
+		var color: Color = HudDesignLayer.PLAYER_COLORS[i]
+		var style := StyleBoxFlat.new()
+		style.bg_color = color
+		style.set_corner_radius_all(5)
+		style.content_margin_left = 8
+		style.content_margin_right = 8
+		style.content_margin_top = 2
+		style.content_margin_bottom = 2
+		chip.add_theme_stylebox_override("normal",style)
+		chip.add_theme_font_size_override("font_size",13)
+		chip.add_theme_color_override("font_color",Color("#102039"))
+		chip.add_theme_constant_override("outline_size",0)
+		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(chip)
+		Glyph.attach(chip,25,"chip")
+		_guide_chips.append(chip)
+
+
+func _refresh_guide_chips() -> void:
+	var action := GameState.tutorial_action
+	var binding: Array = GUIDE_KEYS.get(action,["E","L","A"])
+	var pad: String = tr(binding[2]) if action in ["call","start_wave"] else binding[2]
+	for i in _guide_chips.size():
+		var chip := _guide_chips[i]
+		var cid := InputRouter.PLAYABLE_IDS[i]
+		var allowed := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
+		if action == "plan" or action == "lure":
+			allowed = allowed and i == (0 if action == "plan" else 1)
+		elif action == "door_barricade":
+			var twin := _find_twin_node(cid)
+			allowed = allowed and twin != null and twin.is_carrying_chair
+		chip.visible = allowed
+		if allowed:
+			var key := InputRouter.key_hint(cid,binding[0],binding[1],pad)
+			chip.text = "P%d   %s" % [i+1,key]
+
+
+func _tutorial_description(key: String) -> String:
+	var coop := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
+	if key == "TUT_1_DESC":
+		if coop:
+			if InputRouter.uses_pad("maximo") and InputRouter.uses_pad("constantino"):
+				return tr("TUT_WALK_TWO")
+			return "P1  [%s]     P2  [%s]" % [InputRouter.key_hint("maximo","WASD","↑↓←→","LS"), InputRouter.key_hint("constantino","WASD","↑↓←→","LS")]
+		return "[LS] "+tr("PAD_WALK") if InputRouter.uses_pad("maximo") else tr(key)
+	if key == "TUT_8_DESC":
+		return tr("TUT_8_DESC") % InputRouter.shared_hint("G", "G", tr("DPAD_RIGHT"))
+	if key == "TIP_CALL":
+		var control := InputRouter.shared_hint("V", "V", tr("DPAD_UP"))
+		return tr("TIP_CALL_PAD" if control == tr("DPAD_UP") else key) % control
+	if key == "TIP_BOND":
+		return tr(key) % [InputRouter.shared_hint("E","L","A"), GameState.tiimo_bond_points, GameState.tiimo_bond_threshold]
+	var actor := InputRouter.CHAR_CONSTANTINO if key == "TIP_LURE" else InputRouter.CHAR_MAXIMO
+	var prefix := ""
+	if coop:
+		prefix = "P2  " if actor == InputRouter.CHAR_CONSTANTINO else "P1  "
+	elif InputRouter.active_character_id != actor:
+		prefix = "[" + InputRouter.key_hint(actor, "Tab", "Tab", "LB") + "] → "
+	var result := tr(key).replace("[SW]", prefix).replace("[Y]", "[" + InputRouter.key_hint(actor, "Q", "I", "Y") + "]")
+	result = result.replace("[X]", "[Z]")
+	for binding in [["E","L","A"], ["Z","K","X"], ["Shift","M","B"], ["H","J","LT"], ["F","Enter","RT"], ["R","O","RB"], ["N","N","View"]]:
+		var token: String = binding[0] if binding[0] in ["E","N","Z"] else binding[2]
+		result = result.replace("[" + token + "]", "[" + InputRouter.shared_hint(binding[0],binding[1],binding[2]) + "]")
+	return result
 
 
 func _on_tutorial_step_changed(step_index: int, total_steps: int, title_key: String, desc_key: String, active: bool) -> void:
@@ -858,16 +938,20 @@ func _on_tutorial_step_changed(step_index: int, total_steps: int, title_key: Str
 	_last_tut_total = total_steps
 	_last_tut_title_key = title_key
 	_last_tut_desc_key = desc_key
+	if desc_key == "TIP_CALL":
+		_prompt_visible = false
+		interact_prompt_panel.hide()
 	var in_menu_or_nb: bool = GameState != null and (GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open)
 	if tutorial_panel != null:
 		tutorial_panel.visible = active and not in_menu_or_nb
 	if active:
+		_refresh_guide_chips()
 		if tutorial_step_label != null:
 			tutorial_step_label.text = tr("TUT_STEP_HEADER") % [step_index, total_steps]
 		if tutorial_title_label != null:
 			tutorial_title_label.text = tr(title_key)
 		if tutorial_desc_label != null:
-			tutorial_desc_label.text = tr(desc_key)
+			tutorial_desc_label.text = _tutorial_description(desc_key)
 	_refresh_wave_panel()
 
 
@@ -885,6 +969,8 @@ func _on_exp_changed(_total_exp: int, _delta_exp: int, _reason_key: String) -> v
 
 func _on_tiimo_bond_changed(_bond_points: int, _bond_level: int, _threshold: int) -> void:
 	_refresh_character_lines()
+	if GameState.tutorial_action == "bond":
+		tutorial_desc_label.text = _tutorial_description("TIP_BOND")
 
 
 func _on_survival_state_changed(_character_id: String, _battery_pct: float, _fear_pct: float) -> void:
@@ -908,18 +994,25 @@ func _on_network_state_changed(_state: String, _detail: String, _peers: int) -> 
 func _on_notebook_toggle_requested() -> void:
 	if GameState == null or not GameState.is_ready:
 		return
+	if not GameState.is_notebook_open:
+		_return_focus = get_viewport().gui_get_focus_owner()
+		_nb_selected_char = InputRouter.hint_player()
 	GameState.set_notebook_open(not GameState.is_notebook_open)
+	if not GameState.is_notebook_open:
+		EventBus.practiced.emit("book")
 	_refresh_hud()
+	if not GameState.is_notebook_open and is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
+		_return_focus.grab_focus()
 
 
 func _on_menu_toggle_requested() -> void:
 	if GameState == null or not GameState.is_ready:
 		return
 	if GameState.is_notebook_open:
-		GameState.set_notebook_open(false)
-		_refresh_hud()
+		_on_notebook_toggle_requested()
 		return
 	if GameState.phase == GameState.PHASE_MENU:
+		_menu_play_btn.grab_focus()
 		return
 	# Con el acto terminado no hay nada que perder: volver directo.
 	var act_over: bool = GameState.phase == GameState.PHASE_VICTORY or GameState.phase == GameState.PHASE_DEFEAT
@@ -931,7 +1024,7 @@ func _on_menu_toggle_requested() -> void:
 	# Primer Esc en pleno acto: pedir confirmación (tiempo real, ignora la cámara lenta).
 	_exit_confirm_deadline_msec = Time.get_ticks_msec() + EXIT_CONFIRM_WINDOW_MSEC
 	if _exit_confirm_label != null:
-		_exit_confirm_label.text = tr("HUD_EXIT_CONFIRM")
+		_exit_confirm_label.text = tr("HUD_EXIT_CONFIRM").replace("Esc","[Esc]")
 	if _exit_confirm_panel != null:
 		_exit_confirm_panel.visible = true
 
@@ -962,6 +1055,7 @@ func _build_exit_confirm_panel() -> void:
 	_exit_confirm_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
 	_exit_confirm_label.add_theme_font_size_override("font_size", 16)
 	_exit_confirm_panel.add_child(_exit_confirm_label)
+	Glyph.attach(_exit_confirm_label,22)
 
 
 func _on_onomatopoeia_requested(text_key: String, world_pos: Vector3, accent_color: Color) -> void:
@@ -972,18 +1066,50 @@ func _on_onomatopoeia_requested(text_key: String, world_pos: Vector3, accent_col
 		return
 
 	var screen_pos: Vector2 = cam.unproject_position(world_pos)
+	var announcement := text_key in ["EVENT_CAR", "EVENT_PASS", "EVENT_POWER"]
+	var half := get_viewport().get_visible_rect().size.x*.5
+	var right := false
+	# El área derecha del viewport principal queda tapada por la segunda cámara.
+	# Volver a proyectar únicamente si el suceso no aparece en el encuadre de P1.
+	if not announcement and is_split_screen() and (screen_pos.x >= half or screen_pos.x < 0 or not cam.is_position_in_frustum(world_pos)):
+		var other: Camera3D = _rig._other_camera
+		if not other or not other.is_position_in_frustum(world_pos):
+			return
+		right = true
+		screen_pos = other.unproject_position(world_pos) + Vector2.RIGHT * half
 	var lbl: Label = Label.new()
 	lbl.text = tr(text_key)
-	lbl.add_theme_font_size_override("font_size", 24)
+	lbl.add_theme_font_size_override("font_size", 18 if is_split_screen() else 24)
 	lbl.add_theme_color_override("font_color", accent_color)
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	lbl.add_theme_constant_override("outline_size", 5)
 	lbl.position = screen_pos - Vector2(45.0, 20.0)
 	onom_container.add_child(lbl)
+	if announcement:
+		if is_instance_valid(_street_caption):
+			_street_caption.queue_free()
+		_street_caption = lbl
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.position = Vector2(0, 86 if is_split_screen() else (147 if GameState.phase == GameState.PHASE_PREP else (123 if GameState.act > 1 else 96)))
+		lbl.size.x = get_viewport().get_visible_rect().size.x
+		var fade := lbl.create_tween()
+		fade.tween_interval(1.45)
+		fade.tween_property(lbl, "modulate:a", 0.0, 0.35)
+		fade.tween_callback(lbl.queue_free)
+		return
+	if is_split_screen():
+		var edge := half if right else 0.
+		var width := lbl.get_combined_minimum_size().x
+		lbl.position.x = clampf(screen_pos.x-width*.5,edge+8.,edge+half-width-8.)
 
+	# Ningún globo en el centro debe tapar el reloj durante la preparación.
+	var min_y := 0.
+	if GameState.phase == GameState.PHASE_PREP and absf(screen_pos.x - get_viewport().get_visible_rect().size.x*.5)<310.:
+		min_y = 145.
+		lbl.position.y = maxf(lbl.position.y, min_y)
 	var tween: Tween = create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(lbl, "position:y", lbl.position.y - 48.0, 0.95)
+	tween.tween_property(lbl, "position:y", maxf(min_y, lbl.position.y - 48.0), 0.95)
 	tween.tween_property(lbl, "modulate:a", 0.0, 0.95)
 	tween.chain().tween_callback(lbl.queue_free)
 
@@ -1002,12 +1128,13 @@ func _refresh_hud() -> void:
 		var tut_on: bool = GameState.is_ready and GameState.tutorial_active
 		tutorial_panel.visible = show_gameplay_hud and tut_on
 		if tut_on and not _last_tut_title_key.is_empty():
+			_refresh_guide_chips()
 			if tutorial_step_label != null:
 				tutorial_step_label.text = tr("TUT_STEP_HEADER") % [_last_tut_step, _last_tut_total]
 			if tutorial_title_label != null:
 				tutorial_title_label.text = tr(_last_tut_title_key)
 			if tutorial_desc_label != null:
-				tutorial_desc_label.text = tr(_last_tut_desc_key)
+				tutorial_desc_label.text = _tutorial_description(_last_tut_desc_key)
 
 	var is_2p: bool = InputRouter.is_ready and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
 	if mode_label != null:
@@ -1028,6 +1155,16 @@ func _refresh_hud() -> void:
 	_refresh_main_menu()
 	_refresh_notebook_overlay()
 	_refresh_results_overlay()
+	_update_menu_controls()
+	if get_viewport().gui_get_focus_owner() == null:
+		if nb_open and _nb_char_buttons.has(_nb_selected_char):
+			_nb_char_buttons[_nb_selected_char].grab_focus()
+		elif not _menu_pad:
+			return
+		elif in_menu and not GameState.in_prologue:
+			_menu_play_btn.grab_focus()
+		elif _results_overlay.visible:
+			_res_retry_btn.grab_focus()
 
 
 func _refresh_character_lines() -> void:
@@ -1170,19 +1307,28 @@ func _refresh_slowmo() -> void:
 		slowmo_label.text = tr("HUD_SLOWMO_ACTIVE")
 
 
+func is_split_screen() -> bool:
+	return _rig != null and bool(_rig._split) and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
+
+
+func _fear_amount(cid: String) -> float:
+	var twin := _find_twin_node(cid)
+	if not twin or GameState.phase not in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]:
+		return 0.
+	if twin.is_paralyzed:
+		return .36
+	return clampf((twin.fear_level - 45.) / 55., 0., 1.) * .32
+
+
 func _refresh_fear_overlay() -> void:
-	if fear_overlay == null:
-		return
-	if GameState != null and (GameState.phase == GameState.PHASE_MENU or GameState.phase == GameState.PHASE_CLEANUP):
-		fear_overlay.color.a = 0.0
-		return
-	var active_id: String = InputRouter.active_character_id if InputRouter.is_ready else InputRouter.CHAR_MAXIMO
-	var active_twin: BaseCharacter = _find_twin_node(active_id)
-	var fear_val: float = active_twin.fear_level if active_twin != null else 0.0
-	var alpha: float = clampf((fear_val - 45.0) / 55.0, 0.0, 1.0) * 0.32
-	if active_twin != null and active_twin.is_paralyzed:
-		alpha = maxf(alpha, 0.36)
-	fear_overlay.color.a = alpha
+	var split := is_split_screen()
+	if _dog_label:
+		_dog_label.visible = not split
+	fear_overlay.anchor_right = .5 if split else 1.
+	_fear_p2.visible = split
+	if split:
+		_fear_p2.color.a = _fear_amount(InputRouter.CHAR_CONSTANTINO)
+	fear_overlay.color.a = _fear_amount(InputRouter.CHAR_MAXIMO if split else InputRouter.active_character_id)
 
 
 func _refresh_cleanup_banner() -> void:
@@ -1198,10 +1344,17 @@ func _refresh_cleanup_banner() -> void:
 		]
 
 
+func _fit_paper_text(btn: Button, wanted: int) -> void:
+	var font := btn.get_theme_font("font")
+	while wanted > 11 and font.get_string_size(btn.text,HORIZONTAL_ALIGNMENT_LEFT,-1,wanted).x > btn.size.x-7:
+		wanted -= 1
+	btn.add_theme_font_size_override("font_size",wanted)
+
+
 func _refresh_main_menu() -> void:
 	if _main_menu_overlay == null:
 		return
-	var is_shown: bool = GameState != null and GameState.phase == GameState.PHASE_MENU and not GameState.is_notebook_open
+	var is_shown: bool = GameState != null and not GameState.in_prologue and GameState.phase == GameState.PHASE_MENU and not GameState.is_notebook_open
 	_main_menu_overlay.visible = is_shown
 	if not is_shown:
 		return
@@ -1211,9 +1364,7 @@ func _refresh_main_menu() -> void:
 	if _menu_subtitle_label != null:
 		_menu_subtitle_label.text = tr("MENU_SUBTITLE")
 	if _menu_play_btn != null:
-		_menu_play_btn.text = tr("MENU_PLAY_ACT1")
-	if _menu_notebook_btn != null:
-		_menu_notebook_btn.text = tr("MENU_NOTEBOOK")
+		_menu_play_btn.text = tr("MENU_PLAY_ACT1").replace("1",str(_selected_act)).to_upper()+"    "
 	if _menu_tagline_label != null:
 		_menu_tagline_label.text = tr("MENU_TAGLINE")
 	if _menu_no_entry_label != null:
@@ -1223,8 +1374,16 @@ func _refresh_main_menu() -> void:
 	if _menu_map_title_label != null:
 		_menu_map_title_label.text = tr("MENU_MAP_TITLE")
 	for act_i: int in range(_menu_act_labels.size()):
-		var status_key: String = "MENU_ACT_CURRENT" if act_i == 0 else "MENU_ACT_LOCKED"
-		_menu_act_labels[act_i].text = "%s %s — %s" % ["★" if act_i == 0 else "✕", tr("MENU_ACT_%d" % (act_i + 1)), tr(status_key)]
+		var selected := act_i+1 == _selected_act
+		var row := _menu_act_labels[act_i]
+		row.disabled = act_i+1 > GameState.unlocked_act
+		row.focus_mode = Control.FOCUS_NONE if row.disabled else Control.FOCUS_ALL
+		row.text = tr("MENU_ACT_%d" % (act_i+1)) + ("  ·  "+str(GameState.plan.acts[act_i][0]) if selected else "")
+		_fit_paper_text(row,17)
+	var paper: MenuNotebookArt = _main_menu_overlay.get_node("MenuRoot/NotebookArt")
+	paper.unlocked = GameState.unlocked_act
+	paper.selected = _selected_act
+	paper.queue_redraw()
 	for tab: Button in _menu_tab_buttons:
 		tab.text = tr(str(tab.get_meta("label_key", "")))
 
@@ -1232,9 +1391,10 @@ func _refresh_main_menu() -> void:
 		var diff_cfg: Dictionary = ConfigLoader.get_difficulty(GameState.selected_difficulty)
 		if _menu_diff_btn != null:
 			_menu_diff_btn.text = tr("MENU_DIFFICULTY") % tr(str(diff_cfg.get("label_key", "DIFF_EASY")))
+			_fit_paper_text(_menu_diff_btn,18)
 		if _menu_diff_info_label != null:
-			var th: int = maxi(2, ConfigLoader.get_difficulty_wave_roster(GameState.selected_difficulty).size())
-			var prep_s: int = int(diff_cfg.get("prep_seconds", 60))
+			var th: int = _selected_act + 1
+			var prep_s: int = ceili(GameState.preparation_seconds(_selected_act))
 			var exp_m: float = float(diff_cfg.get("exp_multiplier", 1.0))
 			_menu_diff_info_label.text = tr("MENU_DIFF_INFO") % [th, prep_s, exp_m]
 
@@ -1246,7 +1406,9 @@ func _refresh_main_menu() -> void:
 		_menu_locale_btn.text = "%s: %s" % [tr("UI_LANGUAGE"), loc.to_upper()]
 	if _menu_tutorial_btn != null:
 		var tut_on: bool = ConfigLoader.is_tutorial_enabled()
-		_menu_tutorial_btn.text = tr("MENU_TUTORIAL_ON") if tut_on else tr("MENU_TUTORIAL_OFF")
+		_menu_tutorial_btn.text = (tr("MENU_TUTORIAL_ON") if tut_on else tr("MENU_TUTORIAL_OFF")) + "      "
+		_menu_tutorial_btn.set_meta("checked",tut_on)
+		_menu_tutorial_btn.queue_redraw()
 
 	if _menu_lan_title_label != null:
 		_menu_lan_title_label.text = tr("MENU_LAN_SECTION")
@@ -1277,172 +1439,9 @@ func _refresh_main_menu() -> void:
 
 
 func _refresh_notebook_overlay() -> void:
-	if _notebook_overlay == null:
-		return
-	var is_shown: bool = GameState != null and GameState.is_notebook_open
-	_notebook_overlay.visible = is_shown
-	if not is_shown:
-		return
-
-	if _nb_title_label != null:
-		_nb_title_label.text = tr("NB_TITLE")
-	if _nb_close_btn != null:
-		_nb_close_btn.text = tr("NB_CLOSE")
-
-	var char_keys: Dictionary = {
-		"maximo": "CHAR_MAXIMO",
-		"constantino": "CHAR_CONSTANTINO",
-		"tiimo": "CHAR_TIIMO",
-	}
-	for cid: String in _nb_char_buttons.keys():
-		var btn: Button = _nb_char_buttons[cid] as Button
-		btn.text = tr(str(char_keys[cid]))
-		var is_sel: bool = cid == _nb_selected_char
-		NotebookTheme.style_button(
-			btn,
-			Color("#93c5fd") if is_sel else Color("#e2e8f0"),
-			Color("#1d4ed8") if is_sel else Color("#64748b")
-		)
-
-	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
-	if prog == null or _nb_body_vbox == null:
-		return
-
-	var avail: int = int(prog.call("get_available_points", _nb_selected_char))
-	var spent: int = int(prog.call("get_spent_points", _nb_selected_char))
-	var max_pts: int = int(prog.get("max_points_per_character"))
-	var tot_exp: int = GameState.session_exp if GameState != null else 0
-	if _nb_points_label != null:
-		_nb_points_label.text = tr("NB_POINTS_FMT") % [avail, spent, max_pts, tot_exp]
-
-	for child: Node in _nb_body_vbox.get_children():
-		child.queue_free()
-
-	var attr_header: Label = Label.new()
-	attr_header.text = tr("NB_ATTRIBUTES")
-	attr_header.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-	attr_header.add_theme_font_size_override("font_size", 15)
-	_nb_body_vbox.add_child(attr_header)
-
-	var attr_grid: HBoxContainer = HBoxContainer.new()
-	attr_grid.add_theme_constant_override("separation", 8)
-	_nb_body_vbox.add_child(attr_grid)
-
-	var max_attr: int = int(prog.get("max_attribute_level"))
-	for raw_attr: Variant in prog.call("get_attribute_defs", _nb_selected_char):
-		if not (raw_attr is Dictionary):
-			continue
-		var adef: Dictionary = raw_attr as Dictionary
-		var aid: String = str(adef.get("id", ""))
-		var lvl: int = int(prog.call("get_attribute_level", _nb_selected_char, aid))
-		var can_up: bool = bool(prog.call("can_upgrade_attribute", _nb_selected_char, aid))
-
-		var card: PanelContainer = PanelContainer.new()
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", NotebookTheme.make_card_box())
-		attr_grid.add_child(card)
-
-		var cv: VBoxContainer = VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 4)
-		card.add_child(cv)
-
-		var name_lbl: Label = Label.new()
-		name_lbl.text = "%s (%d/%d)" % [tr(str(adef.get("name_key", ""))), lvl, max_attr]
-		name_lbl.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-		name_lbl.add_theme_font_size_override("font_size", 14)
-		cv.add_child(name_lbl)
-
-		var desc_lbl: Label = Label.new()
-		desc_lbl.text = tr(str(adef.get("desc_key", "")))
-		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc_lbl.add_theme_color_override("font_color", NotebookTheme.COLOR_INK_MUTED)
-		desc_lbl.add_theme_font_size_override("font_size", 12)
-		cv.add_child(desc_lbl)
-
-		var up_btn: Button = Button.new()
-		up_btn.text = tr("NB_MAXED") if lvl >= max_attr else tr("NB_UPGRADE_BTN")
-		up_btn.disabled = not can_up
-		NotebookTheme.style_button(up_btn, Color("#bbf7d0"), Color("#16a34a"))
-		up_btn.pressed.connect(_on_upgrade_attribute_pressed.bind(aid))
-		cv.add_child(up_btn)
-
-	var br_header: Label = Label.new()
-	br_header.text = tr("NB_BRANCHES")
-	br_header.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-	br_header.add_theme_font_size_override("font_size", 15)
-	_nb_body_vbox.add_child(br_header)
-
-	var br_row: HBoxContainer = HBoxContainer.new()
-	br_row.add_theme_constant_override("separation", 10)
-	_nb_body_vbox.add_child(br_row)
-
-	for bkey: String in ["a", "b"]:
-		var bdef: Dictionary = prog.call("get_branch_def", _nb_selected_char, bkey)
-		var cur_tier: int = int(prog.call("get_branch_tier", _nb_selected_char, bkey))
-		var t3_locked: bool = bool(prog.call("is_branch_tier3_locked", _nb_selected_char, bkey))
-
-		var b_card: PanelContainer = PanelContainer.new()
-		b_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b_card.add_theme_stylebox_override("panel", NotebookTheme.make_card_box(Color("#fdf8ec"), Color("#3b82f6")))
-		br_row.add_child(b_card)
-
-		var bv: VBoxContainer = VBoxContainer.new()
-		bv.add_theme_constant_override("separation", 6)
-		b_card.add_child(bv)
-
-		var b_title: Label = Label.new()
-		b_title.text = tr(str(bdef.get("name_key", "")))
-		b_title.add_theme_color_override("font_color", Color("#1e40af"))
-		b_title.add_theme_font_size_override("font_size", 15)
-		bv.add_child(b_title)
-
-		for raw_tier: Variant in bdef.get("tiers", []):
-			if not (raw_tier is Dictionary):
-				continue
-			var tdef: Dictionary = raw_tier as Dictionary
-			var tier_num: int = int(tdef.get("tier", 1))
-			var cost: int = int(tdef.get("cost", tier_num))
-			var is_owned: bool = cur_tier >= tier_num
-			var is_mutual_lock: bool = tier_num >= 3 and t3_locked and not is_owned
-			var can_unlock: bool = bool(prog.call("can_unlock_branch_tier", _nb_selected_char, bkey, tier_num))
-
-			var t_box: PanelContainer = PanelContainer.new()
-			t_box.add_theme_stylebox_override("panel", NotebookTheme.make_card_box(
-				Color("#dcfce7") if is_owned else (Color("#fee2e2") if is_mutual_lock else Color("#f1f5f9")),
-				Color("#16a34a") if is_owned else (Color("#dc2626") if is_mutual_lock else Color("#94a3b8"))
-			))
-			bv.add_child(t_box)
-
-			var tv: VBoxContainer = VBoxContainer.new()
-			tv.add_theme_constant_override("separation", 3)
-			t_box.add_child(tv)
-
-			var t_name: Label = Label.new()
-			t_name.text = tr(str(tdef.get("name_key", "")))
-			t_name.add_theme_color_override("font_color", NotebookTheme.COLOR_INK)
-			t_name.add_theme_font_size_override("font_size", 13)
-			tv.add_child(t_name)
-
-			var t_desc: Label = Label.new()
-			t_desc.text = tr(str(tdef.get("desc_key", "")))
-			t_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			t_desc.add_theme_color_override("font_color", NotebookTheme.COLOR_INK_MUTED)
-			t_desc.add_theme_font_size_override("font_size", 12)
-			tv.add_child(t_desc)
-
-			var t_btn: Button = Button.new()
-			if is_owned:
-				t_btn.text = tr("NB_UNLOCKED")
-				t_btn.disabled = true
-			elif is_mutual_lock:
-				t_btn.text = tr("NB_LOCKED_MUTUAL")
-				t_btn.disabled = true
-			else:
-				t_btn.text = tr("NB_UNLOCK_BTN") % cost
-				t_btn.disabled = not can_unlock
-			NotebookTheme.style_button(t_btn, Color("#fef08a"), Color("#ca8a04"))
-			t_btn.pressed.connect(_on_unlock_branch_pressed.bind(bkey, tier_num))
-			tv.add_child(t_btn)
+	_notebook_overlay.visible = GameState.is_notebook_open
+	if _notebook_overlay.visible:
+		_book.refresh(_nb_selected_char)
 
 
 func _refresh_results_overlay() -> void:
@@ -1456,7 +1455,7 @@ func _refresh_results_overlay() -> void:
 
 	var is_victory: bool = current_phase == GameState.PHASE_VICTORY
 	if _res_title_label != null:
-		_res_title_label.text = tr("RESULTS_TITLE_VICTORY") if is_victory else tr("RESULTS_TITLE_DEFEAT")
+		_res_title_label.text = tr("HOUSE_WIN" if GameState.can_advance() else "RESULTS_TITLE_VICTORY") if is_victory else tr("RESULTS_TITLE_DEFEAT")
 	if _res_rank_label != null:
 		_res_rank_label.visible = is_victory
 		if is_victory:
@@ -1473,19 +1472,41 @@ func _refresh_results_overlay() -> void:
 			GameState.cleanup_total_mess,
 			cap_text,
 		]
-	if _res_notebook_btn != null:
-		_res_notebook_btn.text = tr("MENU_NOTEBOOK")
-	if _res_retry_btn != null:
-		_res_retry_btn.text = tr("MENU_RETRY")
-	if _res_menu_btn != null:
-		_res_menu_btn.text = tr("MENU_BACK")
+		if GameState.act > 1:
+			_res_summary_label.text += "   ·   " + tr("HOUSE_LOOT") % [GameState.stolen, GameState.theft_limit()]
+
+
+func _select_act(index: int) -> void:
+	if index < 1 or index > GameState.unlocked_act:
+		return
+	_selected_act = index
+	_refresh_main_menu()
+	_menu_play_btn.grab_focus()
 
 
 func _on_menu_play_pressed() -> void:
-	if GameState != null:
-		GameState.set_notebook_open(false)
-	if EventBus != null:
-		EventBus.start_game_requested.emit()
+	if GameState.in_prologue or GameState.phase != GameState.PHASE_MENU:
+		return
+	GameState.act = clampi(_selected_act,1,GameState.unlocked_act)
+	GameState.set_notebook_open(false)
+	if GameState.act == 1:
+		GameState.in_prologue = true
+		get_viewport().gui_release_focus()
+		_main_menu_overlay.hide()
+		_update_menu_controls()
+		var comic := preload("res://scripts/ui/comic_prologue.gd").new()
+		_comic = comic
+		comic.finished.connect(_end_comic,CONNECT_ONE_SHOT)
+		add_child(comic)
+		return
+	EventBus.start_game_requested.emit()
+
+
+func _end_comic() -> void:
+	_comic.queue_free()
+	_comic = null
+	GameState.in_prologue = false
+	EventBus.start_game_requested.emit()
 
 
 func _on_menu_cycle_difficulty_pressed() -> void:
@@ -1549,20 +1570,7 @@ func _on_menu_lan_join_pressed() -> void:
 func _on_notebook_select_char(cid: String) -> void:
 	_nb_selected_char = cid
 	_refresh_notebook_overlay()
-
-
-func _on_upgrade_attribute_pressed(attr_id: String) -> void:
-	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
-	if prog != null:
-		prog.call("upgrade_attribute", _nb_selected_char, attr_id)
-		_refresh_notebook_overlay()
-
-
-func _on_unlock_branch_pressed(branch_key: String, tier: int) -> void:
-	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
-	if prog != null:
-		prog.call("unlock_branch_tier", _nb_selected_char, branch_key, tier)
-		_refresh_notebook_overlay()
+	_nb_char_buttons[cid].grab_focus()
 
 
 func _on_results_retry_pressed() -> void:

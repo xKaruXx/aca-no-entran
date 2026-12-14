@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EffekseerProject><Root><Name>Root</Name><Children>
+<Node><Name>Rebote</Name><CommonValues><MaxGeneration><Value>8</Value></MaxGeneration><Life><Center>23.78</Center><Max>29</Max><Min>18.56</Min></Life><GenerationTime><Center>0.73</Center><Max>0.73</Max><Min>0.73</Min></GenerationTime></CommonValues>
+ <LocationValues><Type>1</Type><PVA><Velocity><X><Center>0</Center><Max>0.052</Max><Min>-0.052</Min></X><Y><Center>0.033</Center><Max>0.063</Max><Min>0.003</Min></Y><Z><Center>0</Center><Max>0.0312</Max><Min>-0.0312</Min></Z></Velocity><Acceleration><Y><Center>-0.0028</Center><Max>-0.0028</Max><Min>-0.0028</Min></Y></Acceleration></PVA></LocationValues>
+ <RotationValues><Type>1</Type><PVA><Rotation><Z><Center>0</Center><Max>175</Max><Min>-175</Min></Z></Rotation><Velocity><Z><Center>0</Center><Max>3</Max><Min>-3</Min></Z></Velocity></PVA></RotationValues>
+ <ScalingValues><Type>3</Type><SinglePVA><Scale><Center>0.348</Center><Max>0.48</Max><Min>0.216</Min></Scale><Velocity><Center>0</Center><Max>0</Max><Min>0</Min></Velocity></SinglePVA></ScalingValues>
+ <RendererCommonValues><ColorTexture>curva.png</ColorTexture><AlphaBlend>1</AlphaBlend><FadeInType>1</FadeInType><FadeIn><Frame>3</Frame></FadeIn><FadeOutType>1</FadeOutType><FadeOut><Frame>12</Frame></FadeOut></RendererCommonValues>
+ <DrawingValues><Type>2</Type><Sprite><Billboard>2</Billboard></Sprite></DrawingValues><Children/></Node>
+<Node><Name>Estrellas</Name><CommonValues><MaxGeneration><Value>5</Value></MaxGeneration><Life><Center>27.060000000000002</Center><Max>33</Max><Min>21.12</Min></Life><GenerationTime><Center>0.78</Center><Max>0.78</Max><Min>0.78</Min></GenerationTime></CommonValues>
+ <LocationValues><Type>1</Type><PVA><Velocity><X><Center>0</Center><Max>0.042</Max><Min>-0.042</Min></X><Y><Center>0.043</Center><Max>0.076</Max><Min>0.01</Min></Y><Z><Center>0</Center><Max>0.0252</Max><Min>-0.0252</Min></Z></Velocity><Acceleration><Y><Center>-0.0025</Center><Max>-0.0025</Max><Min>-0.0025</Min></Y></Acceleration></PVA></LocationValues>
+ <RotationValues><Type>1</Type><PVA><Rotation><Z><Center>0</Center><Max>175</Max><Min>-175</Min></Z></Rotation><Velocity><Z><Center>0</Center><Max>3</Max><Min>-3</Min></Z></Velocity></PVA></RotationValues>
+ <ScalingValues><Type>3</Type><SinglePVA><Scale><Center>0.257375</Center><Max>0.355</Max><Min>0.15975</Min></Scale><Velocity><Center>0</Center><Max>0</Max><Min>0</Min></Velocity></SinglePVA></ScalingValues>
+ <RendererCommonValues><ColorTexture>estrella.png</ColorTexture><AlphaBlend>1</AlphaBlend><FadeInType>1</FadeInType><FadeIn><Frame>3</Frame></FadeIn><FadeOutType>1</FadeOutType><FadeOut><Frame>12</Frame></FadeOut></RendererCommonValues>
+ <DrawingValues><Type>2</Type><Sprite><Billboard>2</Billboard></Sprite></DrawingValues><Children/></Node>
+</Children></Root><ToolVersion>1.43</ToolVersion><Version>3</Version><StartFrame>0</StartFrame><EndFrame>76</EndFrame><IsLoop>False</IsLoop></EffekseerProject>

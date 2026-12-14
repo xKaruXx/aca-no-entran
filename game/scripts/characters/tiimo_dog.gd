@@ -27,6 +27,18 @@ var _bark_cd: float = 0.0
 var _patrol_timer: float = 0.0
 var _tail_phase: float = 0.0
 var _trot_phase: float = 0.0
+var _gait_weight := 0.0
+var _run_weight := 0.0
+var _arrival_pause := 0.0
+var _path := PackedVector3Array()
+var _path_goal := Vector3.INF
+var _path_index := 0
+var _replan := 0.
+var _listening := 0.
+var _stairs_time := 0.
+var _caller: BaseCharacter
+var _idle_time := 0.0
+var _paw_rest_height: Dictionary = {}
 var _bark_anim_timer: float = 0.0
 var _fiambre_distract_timer: float = 0.0
 var _model_root: Node3D = null
@@ -75,6 +87,47 @@ func _ready() -> void:
 	_is_initialized = true
 
 
+# El destino es el descanso del piso actual hasta completar cada tramo.
+func _toward(goal: Vector3, delta: float, pace: float) -> Vector3:
+	var director := get_tree().get_first_node_in_group("wave_director")
+	var house = director.house if director else null
+	var here := Vector3(global_position.x,0,global_position.z)
+	var target := goal
+	if is_instance_valid(house):
+		var floor_id: int = house.floor_number(here)
+		var to: int = house.floor_number(goal)
+		if floor_id != to:
+			var link = house.stairways.get(floor_id)
+			var next := floor_id+signi(to-floor_id)
+			if not is_instance_valid(link) or not link.exits.has(next):
+				return Vector3.ZERO
+			target = link.global_position
+			if here.distance_to(target)<.52:
+				_stairs_time += delta
+				if _stairs_time >= .35:
+					global_position = link.exits[next]
+					velocity = Vector3.ZERO
+					_stairs_time = 0.
+					_path.clear()
+					_replan = 0.
+				return Vector3.ZERO
+		_stairs_time = 0.
+		_replan -= delta
+		if _replan <= 0. or target.distance_to(_path_goal) > .7:
+			_replan = .45
+			_path_goal = target
+			_path_index = 0
+			_path = house.path(here,target) if here.distance_to(target)>1.25 else PackedVector3Array()
+		while _path_index < _path.size() and here.distance_to(_path[_path_index]) < .42:
+			_path_index += 1
+		if _path_index < _path.size():
+			var leg := _path[_path_index]-here
+			if leg.length() > .01:
+				return leg.normalized()*pace
+	var step := target-here
+	return step.normalized()*minf(pace,step.length()*3.5)
+
+
 func _physics_process(delta: float) -> void:
 	if not _is_initialized:
 		return
@@ -103,46 +156,54 @@ func _physics_process(delta: float) -> void:
 		if _is_enemy_in_range(_alert_radius):
 			_emit_bark(_alert_radius)
 
-	if _has_move_target:
+	var desired := Vector3.ZERO
+	_listening = maxf(0.,_listening-delta)
+	if _pending_bark_on_arrival and _has_move_target and is_instance_valid(_caller):
+		_target_pos = Vector3(_caller.global_position.x,0,_caller.global_position.z)
+	if _has_move_target and _listening <= 0:
 		var to_t: Vector3 = Vector3(_target_pos.x - global_position.x, 0.0, _target_pos.z - global_position.z)
 		var dist: float = to_t.length()
 		if dist <= 0.75:
-			velocity.x = 0.0
-			velocity.z = 0.0
+			_arrival_pause = 0.65
 			_has_move_target = false
 			if _pending_bark_on_arrival:
 				_pending_bark_on_arrival = false
 				_emit_bark(_command_bark_radius)
 		else:
-			var dir: Vector3 = to_t.normalized()
-			velocity.x = dir.x * _walk_speed
-			velocity.z = dir.z * _walk_speed
-			if visual_root != null:
-				visual_root.rotation.y = lerp_angle(visual_root.rotation.y, atan2(-dir.x, -dir.z), clampf(12.0 * delta, 0.0, 1.0))
+			desired = _toward(_target_pos,delta,minf(_walk_speed, sqrt(38.0 * (dist - 0.60))))
+	elif _listening > 0.:
+		desired = Vector3.ZERO
+	elif _arrival_pause > 0.0:
+		_arrival_pause = maxf(0.0, _arrival_pause - delta)
 	else:
 		_patrol_timer += delta
 		var offset: Vector3 = Vector3(sin(_patrol_timer * 1.1) * 0.65, 0.0, cos(_patrol_timer * 0.9) * 0.45)
 		var idle_goal: Vector3 = _home_spot + offset
+		if absf(global_position.x) > 32:
+			idle_goal = Vector3(roundf(global_position.x/72.0)*72.0 - 1,0,7)+offset
 		var to_idle: Vector3 = Vector3(idle_goal.x - global_position.x, 0.0, idle_goal.z - global_position.z)
 		if to_idle.length() > 0.25:
-			var idir: Vector3 = to_idle.normalized()
-			velocity.x = idir.x * (_walk_speed * 0.35)
-			velocity.z = idir.z * (_walk_speed * 0.35)
-			if visual_root != null:
-				visual_root.rotation.y = lerp_angle(visual_root.rotation.y, atan2(-idir.x, -idir.z), clampf(8.0 * delta, 0.0, 1.0))
-		else:
-			velocity.x = 0.0
-			velocity.z = 0.0
+			desired = _toward(idle_goal,delta,minf(_walk_speed * 0.35, to_idle.length() * 2.4))
 
+	# Primero orienta el pecho. No sale disparado de espaldas al cambiar de objetivo.
+	if not desired.is_zero_approx():
+		var yaw := atan2(-desired.x, -desired.z)
+		visual_root.rotation.y = rotate_toward(visual_root.rotation.y, yaw, delta * 13.0)
+		var alignment := -visual_root.basis.z.dot(desired.normalized())
+		desired *= smoothstep(0.1, 0.95, alignment)
+	var speed := Vector3(velocity.x, 0.0, velocity.z).move_toward(desired, 19.0 * delta)
+	velocity.x = speed.x
+	velocity.z = speed.z
 	move_and_slide()
-	_update_tiimo_skeleton_anim(delta)
+	var step := get_position_delta()
+	_update_tiimo_skeleton_anim(delta, Vector2(step.x, step.z).length())
 
 
 func _emit_bark(radius: float) -> void:
 	_bark_cd = _bark_cooldown
 	_bark_anim_timer = 0.45
 	if EventBus != null:
-		EventBus.decoy_noise_emitted.emit(global_position, radius)
+		EventBus.decoy_noise_emitted.emit(global_position, radius, "")
 		EventBus.tiimo_barked.emit(global_position, radius)
 		EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_BARK", global_position + Vector3(0.0, 1.1, 0.0), Color("#fbbf24"))
 
@@ -176,12 +237,16 @@ func _on_tiimo_command_requested(caller_id: String) -> void:
 	if GameState == null or GameState.tiimo_bond_level < 1:
 		return
 	var caller_node: BaseCharacter = _find_twin(caller_id)
-	if caller_node == null:
+	if caller_node == null or GameState.phase == GameState.PHASE_MENU:
 		return
+	_caller = caller_node
+	_listening = .29
+	_replan = 0.
 	_target_pos = Vector3(caller_node.global_position.x, 0.0, caller_node.global_position.z)
 	_has_move_target = true
 	_pending_bark_on_arrival = true
 	_bark_cd = 0.0
+	EventBus.practiced.emit("call")
 
 
 func _on_tiimo_bribed_by_fiambre(world_pos: Vector3, distract_seconds: float) -> void:
@@ -216,9 +281,23 @@ func _on_restart_act_requested() -> void:
 	global_position = _home_spot
 	velocity = Vector3.ZERO
 	_target_pos = _home_spot
+	_caller = null
+	_replan = 0.
+	_stairs_time = 0.
+	_listening = 0.
+	_path.clear()
 	_has_move_target = false
 	_pending_bark_on_arrival = false
 	_bark_cd = 0.0
+	_bark_anim_timer = 0.0
+	_arrival_pause = 0.0
+	_patrol_timer = 0.0
+	_trot_phase = 0.0
+	_gait_weight = 0.0
+	_run_weight = 0.0
+	_tail_phase = 0.0
+	_idle_time = 0.0
+	visual_root.rotation.y = 0.0
 	_fiambre_distract_timer = 0.0
 	_refresh_status_label()
 
@@ -299,10 +378,10 @@ func _setup_tiimo_model(cfg: Dictionary) -> void:
 		"Root", "Spine_0", "Spine_2", "Spine_3", "Spine_4",
 		"Head_0", "Head_1", "bone_17", "bone_19",
 		"Tail_0", "Tail_1", "Tail_2",
-		"0_Left_Limb_0", "0_Left_Limb_1",
-		"0_Right_Limb_0", "0_Right_Limb_1",
-		"1_Left_Limb_0", "1_Left_Limb_1",
-		"1_Right_Limb_0", "1_Right_Limb_1"
+		"0_Left_Limb_0", "0_Left_Limb_1", "0_Left_Limb_2", "0_Left_Limb_3",
+		"0_Right_Limb_0", "0_Right_Limb_1", "0_Right_Limb_2", "0_Right_Limb_3",
+		"1_Left_Limb_0", "1_Left_Limb_1", "1_Left_Limb_2", "1_Left_Limb_3",
+		"1_Right_Limb_0", "1_Right_Limb_1", "1_Right_Limb_2", "1_Right_Limb_3"
 	]
 	for b_idx: int in range(_skeleton.get_bone_count()):
 		var b_name: String = _skeleton.get_bone_name(b_idx)
@@ -317,6 +396,11 @@ func _setup_tiimo_model(cfg: Dictionary) -> void:
 		_root_rest_pos = _skeleton.get_bone_rest(int(_bone_indices["Root"])).origin
 
 	_compute_dog_orientation_axes()
+	preload("res://scripts/characters/wardrobe.gd").bind(_skeleton, instance, "tiimo")
+	for key: String in _bone_indices:
+		if key.ends_with("_Limb_3"):
+			var idx: int = _bone_indices[key]
+			_paw_rest_height[idx] = _skeleton.get_bone_global_rest(idx).origin.dot(_dog_up_axis)
 	_update_tiimo_skeleton_anim(0.016)
 
 
@@ -337,12 +421,9 @@ func _compute_dog_orientation_axes() -> void:
 	if _dog_left_axis.length_squared() < 0.01:
 		_dog_left_axis = Vector3.LEFT
 
-	var back_pos: Vector3 = _skeleton.get_bone_global_rest(int(_bone_indices["Spine_0"])).origin if _bone_indices.has("Spine_0") else Vector3.ZERO
-	var front_pos: Vector3 = _skeleton.get_bone_global_rest(int(_bone_indices["Head_0"])).origin if _bone_indices.has("Head_0") else Vector3.FORWARD
-	var raw_front: Vector3 = (front_pos - back_pos)
-	raw_front -= _dog_left_axis * raw_front.dot(_dog_left_axis)
-	_dog_front_axis = raw_front.normalized() if raw_front.length_squared() > 0.01 else Vector3.FORWARD
-	_dog_up_axis = _dog_front_axis.cross(_dog_left_axis).normalized()
+	_dog_up_axis = (_skeleton.global_basis.inverse() * Vector3.UP).normalized()
+	_dog_left_axis = _dog_left_axis.slide(_dog_up_axis).normalized()
+	_dog_front_axis = _dog_left_axis.cross(_dog_up_axis).normalized()
 
 
 func _pose_dog_bone_chain(key: String, parent_world_q: Quaternion, add_world_q: Quaternion) -> Quaternion:
@@ -357,23 +438,25 @@ func _pose_dog_bone_chain(key: String, parent_world_q: Quaternion, add_world_q: 
 	return (add_world_q * parent_world_q).normalized()
 
 
-func _update_tiimo_skeleton_anim(delta: float) -> void:
+func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	if _skeleton == null:
 		return
 
 	if _bark_anim_timer > 0.0:
 		_bark_anim_timer = maxf(0.0, _bark_anim_timer - delta)
 
-	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
-	var trot_weight: float = clampf(horiz_speed / maxf(0.5, _walk_speed * 0.6), 0.0, 1.0)
-	_trot_phase += delta * (4.0 + horiz_speed * 3.1)
+	var horiz_speed := distance / maxf(delta, 0.0001)
+	_gait_weight = move_toward(_gait_weight, clampf(horiz_speed / 1.25, 0.0, 1.0), 9.0 * delta)
+	_run_weight = move_toward(_run_weight, smoothstep(1.6, _walk_speed, horiz_speed), 6.0 * delta)
+	_idle_time += delta
+	var trot_weight := _gait_weight
+	var stride := lerpf(0.42, 0.97, smoothstep(1.25, _walk_speed, horiz_speed))
+	_trot_phase = fposmod(_trot_phase + TAU * distance / stride, TAU)
 
-	var bounce: float = absf(sin(_trot_phase)) * 0.025 * trot_weight
-	var breath: float = sin(_tail_phase * 0.4) * 0.008 * (1.0 - trot_weight)
 	if _bone_indices.has("Root"):
-		_skeleton.set_bone_pose_position(int(_bone_indices["Root"]), _root_rest_pos + _dog_up_axis * (bounce + breath))
+		_skeleton.set_bone_pose_position(int(_bone_indices["Root"]), _root_rest_pos)
 
-	var body_pitch: float = cos(_trot_phase * 2.0) * 0.04 * trot_weight
+	var body_pitch := lerpf(cos(_trot_phase * 2.0) * 0.033, sin(_trot_phase) * 0.105, _run_weight) * trot_weight
 	var root_q: Quaternion = _pose_dog_bone_chain("Root", Quaternion.IDENTITY, Quaternion(_dog_left_axis, body_pitch))
 	var sp0_q: Quaternion = _pose_dog_bone_chain("Spine_0", root_q, Quaternion(_dog_left_axis, -body_pitch * 0.3))
 	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion.IDENTITY)
@@ -382,11 +465,13 @@ func _update_tiimo_skeleton_anim(delta: float) -> void:
 
 	# Head & Ears (happy bob + bark nod)
 	var bark_pulse: float = sin((1.0 - _bark_anim_timer / 0.45) * PI) if _bark_anim_timer > 0.0 else 0.0
-	var head_pitch: float = -bark_pulse * 0.32 + sin(_trot_phase) * 0.06 * trot_weight
-	var h0_q: Quaternion = _pose_dog_bone_chain("Head_0", sp4_q, Quaternion(_dog_left_axis, head_pitch * 0.45))
-	var h1_q: Quaternion = _pose_dog_bone_chain("Head_1", h0_q, Quaternion(_dog_left_axis, head_pitch * 0.55))
+	var head_pitch := -bark_pulse * 0.38 + sin(_trot_phase) * 0.05 * trot_weight + sin(_idle_time * 3.8) * 0.035
+	var glance := sin(_idle_time * 2.3) * 0.17 * (1.0 - trot_weight)
+	var h0_q: Quaternion = _pose_dog_bone_chain("Head_0", sp4_q, Quaternion(_dog_up_axis, glance) * Quaternion(_dog_left_axis, head_pitch * 0.45))
+	var attentive := sin(PI*_listening/.29)
+	var h1_q: Quaternion = _pose_dog_bone_chain("Head_1", h0_q, Quaternion(_dog_left_axis, head_pitch * 0.55) * Quaternion(_dog_front_axis,.32*attentive))
 
-	var ear_flop: float = sin(_trot_phase) * 0.14 * trot_weight + bark_pulse * 0.25
+	var ear_flop: float = sin(_trot_phase) * 0.14 * trot_weight + bark_pulse * 0.25 - attentive*.21
 	_pose_dog_bone_chain("bone_17", h1_q, Quaternion(_dog_front_axis, -ear_flop))
 	_pose_dog_bone_chain("bone_19", h1_q, Quaternion(_dog_front_axis, ear_flop))
 
@@ -399,18 +484,29 @@ func _update_tiimo_skeleton_anim(delta: float) -> void:
 	var t1_q: Quaternion = _pose_dog_bone_chain("Tail_1", t0_q, Quaternion(_dog_up_axis, wag1))
 	_pose_dog_bone_chain("Tail_2", t1_q, Quaternion(_dog_up_axis, wag2))
 
-	# Diagonal quadruped trot
-	var diag_a: float = sin(_trot_phase) * 0.48 * trot_weight
-	var diag_b: float = -diag_a
+	# Trote en diagonales. Al correr, los pares se agrupan con un pequeño desfase.
+	var lead := lerpf(PI, 0.65, _run_weight)
+	_pose_leg("0_Left_Limb_", sp3_q, _trot_phase, true)
+	_pose_leg("0_Right_Limb_", sp3_q, _trot_phase + lead, true)
+	_pose_leg("1_Left_Limb_", root_q, _trot_phase + PI, false)
+	_pose_leg("1_Right_Limb_", root_q, _trot_phase + PI + lead, false)
 
-	var fl0_q: Quaternion = _pose_dog_bone_chain("0_Left_Limb_0", sp3_q, Quaternion(_dog_left_axis, -diag_a))
-	_pose_dog_bone_chain("0_Left_Limb_1", fl0_q, Quaternion(_dog_left_axis, maxf(0.0, diag_a) * 0.65))
+	# Compensar el balanceo con la pata más baja en vez de elevar todo el modelo.
+	if not _paw_rest_height.is_empty() and _bone_indices.has("Root"):
+		var clearance := INF
+		for idx: int in _paw_rest_height:
+			var paw := _skeleton.get_bone_global_pose(idx).origin
+			clearance = minf(clearance, paw.dot(_dog_up_axis) - float(_paw_rest_height[idx]))
+		var flight := 0.025 * _run_weight * maxf(0.0, -cos(_trot_phase * 2.0))
+		_skeleton.set_bone_pose_position(_bone_indices["Root"], _root_rest_pos + _dog_up_axis * (flight - clearance))
 
-	var fr0_q: Quaternion = _pose_dog_bone_chain("0_Right_Limb_0", sp3_q, Quaternion(_dog_left_axis, -diag_b))
-	_pose_dog_bone_chain("0_Right_Limb_1", fr0_q, Quaternion(_dog_left_axis, maxf(0.0, diag_b) * 0.65))
 
-	var hl0_q: Quaternion = _pose_dog_bone_chain("1_Left_Limb_0", root_q, Quaternion(_dog_left_axis, -diag_b))
-	_pose_dog_bone_chain("1_Left_Limb_1", hl0_q, Quaternion(_dog_left_axis, -maxf(0.0, diag_b) * 0.55))
-
-	var hr0_q: Quaternion = _pose_dog_bone_chain("1_Right_Limb_0", root_q, Quaternion(_dog_left_axis, -diag_a))
-	_pose_dog_bone_chain("1_Right_Limb_1", hr0_q, Quaternion(_dog_left_axis, -maxf(0.0, diag_a) * 0.55))
+func _pose_leg(prefix: String, parent_q: Quaternion, phase: float, front: bool) -> void:
+	var swing := sin(phase) * lerpf(0.57, 0.86, _run_weight) * _gait_weight
+	var fold := maxf(0.0, cos(phase)) * _gait_weight
+	var thigh := -swing + (0.40 if front else -0.40) * fold
+	var knee := (-0.82 if front else 0.60) * fold
+	var ankle := (0.98 if front else -0.65) * fold
+	var upper := _pose_dog_bone_chain(prefix + "0", parent_q, Quaternion(_dog_left_axis, thigh))
+	var lower := _pose_dog_bone_chain(prefix + "1", upper, Quaternion(_dog_left_axis, knee))
+	_pose_dog_bone_chain(prefix + "2", lower, Quaternion(_dog_left_axis, ankle))

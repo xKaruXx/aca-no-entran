@@ -1,6 +1,7 @@
 class_name TrapBase
 extends Area3D
-## Trampa Tier 1 data-driven (Bolitas, Silla, Detergente) configurable desde balance_config.json.
+const HOME_ART := preload("res://scripts/world/home_furniture.gd")
+## Trampas de piso y objetos del entorno. El balance y los efectos se definen por tipo.
 
 @export var trap_id: String = "bolitas"
 
@@ -18,9 +19,18 @@ var _onomatopoeia_key: String = "ONOM_SLIP"
 var _accent_color: Color = Color.WHITE
 var _cooldown_by_thief_id: Dictionary = {}
 var _is_setup: bool = false
+var placer_id := ""
+var notice_chance := 0.0
+var _scatter: Node3D
+var _chair: MeshInstance3D
+var _noticed := {}
+var recycled := false
 
 
 func _ready() -> void:
+	for original in silla_visual.get_children():
+		original.hide()
+	_chair = HOME_ART.spawn(silla_visual,"Silla",Vector3.UP*.425)
 	setup(trap_id)
 
 
@@ -36,8 +46,10 @@ func setup(p_trap_id: String) -> void:
 
 	_charges_left = int(_trap_cfg.get("charges", 1))
 	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
-	if prog != null and prog.has_method("has_skill") and bool(prog.call("has_skill", "maximo", "a", 1)):
+	if placer_id == "maximo" and prog != null and prog.has_method("has_skill") and bool(prog.call("has_skill", "maximo", "a", 1)):
 		_charges_left += 1
+	if recycled:
+		_charges_left = 1
 	_retrigger_cooldown = float(_trap_cfg.get("retrigger_cooldown", 1.5))
 	_onomatopoeia_key = str(_trap_cfg.get("onomatopoeia_key", "ONOM_SLIP"))
 	_accent_color = Color(str(_trap_cfg.get("color", "#ffffff")))
@@ -47,12 +59,42 @@ func setup(p_trap_id: String) -> void:
 		cyl.radius = float(_trap_cfg.get("trigger_radius", 1.0))
 		trigger_shape.shape = cyl
 
+	if _scatter:
+		_scatter.queue_free()
+	_notice_reset()
+	if trap_id in GameState.TRAP_ORDER:
+		var precise := placer_id == InputRouter.CHAR_MAXIMO
+		_scatter = preload("res://scripts/traps/scatter.gd").new()
+		add_child(_scatter)
+		_scatter.build(trap_id, float(_trap_cfg.trigger_radius), precise)
+		if recycled and trap_id == "red":
+			_scatter.toy.get_child(1).hide()
 	_apply_visual_variant()
 	_is_setup = true
 
 
+func _notice_reset() -> void:
+	_noticed.clear()
+	notice_chance = 0.0
+	if placer_id in InputRouter.PLAYABLE_IDS and (trap_id in GameState.TRAP_ORDER or trap_id == "alfombra"):
+		notice_chance = float(ConfigLoader.get_character_config(placer_id).get("trap_notice_chance", 0.0))
+
+
+# Una sola oportunidad de reaccionar por ladrón. El charco sigue ahí para el siguiente.
+func _spots_trap(thief: ThiefNovato, id: int) -> bool:
+	if _noticed.has(id):
+		return _noticed[id]
+	var toward := (global_position - thief.global_position).normalized()
+	var looking := -thief.visual_root.global_basis.z.dot(toward) > 0.55
+	var chance := notice_chance if GameState.power_on or thief.torch_lit() else notice_chance * 0.12
+	_noticed[id] = looking and randf() < chance * thief.trap_awareness
+	if _noticed[id]:
+		EventBus.onomatopoeia_requested.emit("ONOM_SPOTTED_TRAP", thief.global_position + Vector3.UP * 1.7, Color("#ffc84a"))
+	return _noticed[id]
+
+
 func _physics_process(delta: float) -> void:
-	if not _is_setup or _charges_left <= 0:
+	if not _is_setup or _charges_left <= 0 or GameState.phase != GameState.PHASE_SIEGE or GameState.is_notebook_open:
 		return
 
 	var expired_ids: Array[int] = []
@@ -70,32 +112,95 @@ func _physics_process(delta: float) -> void:
 		if not (body is ThiefNovato):
 			continue
 		var thief: ThiefNovato = body as ThiefNovato
-		if thief.is_fleeing():
+		if not thief.can_trigger_trap():
+			continue
+		# Los pies deben alcanzar el dibujo de la trampa. El cuerpo detecta antes por el radio de su cápsula.
+		var contact_radius := float(_trap_cfg.trigger_radius)
+		if trap_id in ["red","alarma","harina"]:
+			contact_radius = .72
+		if thief.global_position.distance_to(global_position) > contact_radius + (.35 if trap_id == "silla" else 0.):
 			continue
 		var id: int = thief.get_instance_id()
-		if _cooldown_by_thief_id.has(id):
+		if _cooldown_by_thief_id.has(id) or _spots_trap(thief, id):
 			continue
 
-		_trigger_on_thief(thief, id)
+		_trigger_on_thief(thief)
 		if _charges_left <= 0:
 			break
 
 
-func _trigger_on_thief(thief: ThiefNovato, thief_instance_id: int) -> void:
-	_cooldown_by_thief_id[thief_instance_id] = _retrigger_cooldown
+func _trigger_on_thief(thief: ThiefNovato) -> void:
 	var bonus_mult: float = 1.0
 	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
-	if prog != null and prog.has_method("get_attribute_bonus"):
+	if placer_id == "maximo" and prog != null and prog.has_method("get_attribute_bonus"):
 		bonus_mult += float(prog.call("get_attribute_bonus", "maximo", "ingenio"))
-	thief.apply_trap_hit(trap_id, _trap_cfg, global_position, bonus_mult)
+	var level = get_tree().get_first_node_in_group("wave_director").house
+	if trap_id == "silla" and _charges_left == 1:
+		var fallen := preload("res://scripts/traps/loose_pieces.gd").new()
+		level.add_child(fallen)
+		fallen.topple(_chair,thief.global_position)
+	elif trap_id in ["bolitas","bloques"]:
+		var pieces := preload("res://scripts/traps/loose_pieces.gd").new()
+		level.add_child(pieces)
+		pieces.scatter(_scatter,thief.global_position,thief.velocity,_charges_left)
+	elif trap_id in ["harina","alarma"]:
+		if _charges_left == 1:
+			_scatter.reparent(level)
+		_scatter.toy.activate(_charges_left == 1)
+	elif trap_id == "red" and _charges_left == 2:
+		_scatter.toy.unfold()
+	elif trap_id == "alfombra":
+		var rug := get_tree().get_first_node_in_group("folding_rug")
+		if rug:
+			rug.step_on(thief.global_position,_charges_left==1)
+	elif trap_id == "detergente":
+		_scatter.splash(thief.global_position,thief.velocity)
+		if _charges_left==1:
+			_scatter.reparent(level)
+			_scatter.drying = true
+	var victims: Array[ThiefNovato] = [thief]
+	if trap_id == "harina":
+		for other: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
+			if other == thief or not other.can_trigger_trap() or global_position.distance_to(other.global_position) > float(_trap_cfg.cloud_radius):
+				continue
+			var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP, other.global_position+Vector3.UP, 1)
+			if get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+				victims.append(other)
+	var ambush := false
+	for victim in victims:
+		_cooldown_by_thief_id[victim.get_instance_id()] = _retrigger_cooldown
+		if victim.consume_ambush(placer_id):
+			ambush = true
+		victim.apply_trap_hit(trap_id, _trap_cfg, global_position, bonus_mult)
+	# Un solo premio por activación, aunque la nube de harina alcance a varios.
+	if ambush:
+		GameState.reward_twin("maximo", "twin_ambush")
+		GameState.reward_twin("constantino", "twin_ambush")
+		EventBus.onomatopoeia_requested.emit("ONOM_TWIN_AMBUSH",global_position+Vector3.UP*2.1,Color("#ffd778"))
+	if trap_id == "alarma":
+		EventBus.decoy_noise_emitted.emit(global_position, float(_trap_cfg.sound_radius), "")
+	if trap_id in preload("res://scripts/traps/toy_feedback.gd").EFFECTS:
+		var fx := preload("res://scripts/traps/toy_feedback.gd").new()
+		level.add_child(fx)
+		var point := global_position
+		if trap_id not in ["alarma","harina","silla"]:
+			point = Vector3(thief.global_position.x,global_position.y,thief.global_position.z)
+		fx.start(trap_id,point,float(_trap_cfg.get("cloud_radius",1.0)))
 
 	var moral_damage: float = float(_trap_cfg.get("moral_damage", 30.0)) * bonus_mult
 	if EventBus != null:
 		EventBus.trap_triggered.emit(trap_id, moral_damage, _onomatopoeia_key, global_position)
 		EventBus.onomatopoeia_requested.emit(_onomatopoeia_key, global_position + Vector3(0.0, 1.4, 0.0), _accent_color)
 
+	if placer_id == InputRouter.CHAR_MAXIMO:
+		GameState.reward_twin(placer_id, "trap_tier_1")
 	_charges_left -= 1
 	if _charges_left <= 0:
+		if not recycled and trap_id in GameState.TRAP_ORDER:
+			var scraps := preload("res://scripts/traps/remnants.gd").new()
+			scraps.source_id = trap_id
+			get_parent().add_child(scraps)
+			scraps.global_position = global_position
 		queue_free()
 
 

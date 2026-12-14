@@ -75,6 +75,7 @@ func _init_character_states() -> void:
 				attr_map[str((a as Dictionary).get("id", ""))] = 0
 		_char_data[cid] = {
 			"earned": 0,
+		"jump": false,
 			"spent": 0,
 			"attributes": attr_map,
 			"branches": {"a": 0, "b": 0},
@@ -154,6 +155,20 @@ func get_spent_points(char_id: String) -> int:
 
 func get_available_points(char_id: String) -> int:
 	return maxi(0, get_earned_points(char_id) - get_spent_points(char_id))
+
+
+func knows_jump(char_id: String) -> bool:
+	return _char_data.has(char_id) and _char_data[char_id].jump
+
+
+func learn_jump(char_id: String) -> bool:
+	if char_id not in ["maximo", "constantino"] or knows_jump(char_id) or get_available_points(char_id)<1:
+		return false
+	var state: Dictionary = _char_data[char_id]
+	state.spent += 1
+	state.jump = true
+	EventBus.progression_changed.emit(char_id)
+	return true
 
 
 func get_attribute_defs(char_id: String) -> Array:

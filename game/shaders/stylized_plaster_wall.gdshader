@@ -41,6 +41,24 @@ void fragment() {
 	vec3 bb = mix(baseboard_color, baseboard_color * 1.18, bb_lip);
 	col = mix(col, bb, bb_mask);
 
+	float y = v_world_pos.y;
+	vec2 uv = vec2(v_world_pos.x+v_world_pos.z,y);
+	vec2 tile = uv*vec2(2.38,2.03);
+	tile.x += .5*mod(floor(tile.y),2.);
+	vec2 petal = abs(fract(tile)-.5);
+	float flower = length(vec2(petal.x-.099,petal.y-.091)*vec2(1.31,1.));
+	float stamp = (1.-smoothstep(.062,.092,flower))+.55*(1.-smoothstep(.011,.024,abs(petal.x+petal.y-.307)));
+	col *= 1.-stamp*.072*smoothstep(1.02,1.15,y);
+	col *= .98+.039*smooth_noise(uv*39.);
+	float trim = 1.-smoothstep(.009,.023,abs(y-.976));
+	float molding = 1.-smoothstep(.033,.046,abs(y-.946));
+	float groove = abs(fract((v_world_pos.x+v_world_pos.z)*4.)-.5);
+	float inset = 1.-smoothstep(.007,.028,groove);
+	vec3 wainscot = mix(col,baseboard_color,.18)*(.972-.16*inset+.026*sin(groove*6.28));
+	col = mix(col,wainscot,step(.225,y)*step(y,.931));
+	col = mix(col,mix(trim_color,baseboard_color,.39),molding);
+	col = mix(col,trim_color,trim*.78);
+	col *= .77+.23*smoothstep(0.,.64,y);
 	float top_band = smoothstep(wall_top_y - 0.14, wall_top_y - 0.10, v_world_pos.y);
 	col = mix(col, trim_color, top_band * 0.65);
 

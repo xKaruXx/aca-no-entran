@@ -9,8 +9,7 @@ var _current_index: int = 0
 var _current_step: Dictionary = {}
 var _completed_actions: Dictionary = {}
 
-var _has_move_anchor: bool = false
-var _last_twin_pos: Vector3 = Vector3.ZERO
+var _move_anchors: Dictionary = {}
 var _moved_distance: float = 0.0
 var _anim_time: float = 0.0
 
@@ -35,8 +34,8 @@ func _ready() -> void:
 
 	if EventBus != null:
 		EventBus.interactable_used.connect(_on_interactable_used)
+		EventBus.practiced.connect(_on_practiced)
 		EventBus.trap_placed.connect(_on_trap_placed)
-		EventBus.start_wave_requested.connect(_on_start_wave_requested)
 		EventBus.restart_act_requested.connect(_on_restart_act_requested)
 		EventBus.phase_changed.connect(_on_phase_changed)
 
@@ -57,22 +56,32 @@ func _process(delta: float) -> void:
 			_beacon_arrow.rotation.y += delta * 1.6
 
 	var action_type: String = str(_current_step.get("action_type", ""))
+	if action_type == "bond" and GameState.tiimo_bond_level >= 1:
+		_advance_step()
+		return
+	if action_type in ["sneak", "peek"]:
+		for twin in get_tree().get_nodes_in_group("twins"):
+			if not twin.is_controlled or twin.is_hidden:
+				continue
+			if action_type == "sneak" and twin.is_sneaking and twin.velocity.length() > 0.1:
+				_advance_step()
+				return
+			if action_type == "peek" and twin.nearby_window() != null and InputRouter.is_peeking(twin.character_id):
+				EventBus.practiced.emit("peek")
+				return
 	if action_type == "move":
-		var twin: BaseCharacter = _get_active_twin()
-		if twin != null:
-			var flat_pos: Vector3 = Vector3(twin.global_position.x, 0.0, twin.global_position.z)
-			if not _has_move_anchor:
-				_last_twin_pos = flat_pos
-				_has_move_anchor = true
-			else:
-				var step_dist: float = flat_pos.distance_to(_last_twin_pos)
-				_last_twin_pos = flat_pos
-				if step_dist <= 1.2:
-					_moved_distance += step_dist
-				var req_dist: float = float(_current_step.get("required_distance", 2.2))
-				if _moved_distance >= req_dist:
-					_completed_actions["move"] = true
-					_advance_step()
+		for node in get_tree().get_nodes_in_group("twins"):
+			if not node is BaseCharacter or not node.is_controlled:
+				continue
+			var pos := Vector2(node.global_position.x, node.global_position.z)
+			var previous: Vector2 = _move_anchors.get(node.character_id, pos)
+			_move_anchors[node.character_id] = pos
+			var step_dist := pos.distance_to(previous)
+			if step_dist <= 1.2:
+				_moved_distance += step_dist
+		if _moved_distance >= float(_current_step.get("required_distance", 2.2)):
+			_completed_actions["move"] = true
+			_advance_step()
 
 
 func _build_beacon_visuals() -> void:
@@ -127,7 +136,7 @@ func _start_or_skip_tutorial() -> void:
 		if EventBus != null:
 			EventBus.tutorial_step_changed.emit(0, _steps.size(), "", "", false)
 		return
-	if not _enabled or GameState.tutorial_completed_once or _steps.is_empty():
+	if GameState.act != 1 or not _enabled or GameState.tutorial_completed_once or _steps.is_empty():
 		GameState.set_tutorial_state(false, true, 0, _steps.size())
 		if _beacon_root != null:
 			_beacon_root.visible = false
@@ -136,7 +145,7 @@ func _start_or_skip_tutorial() -> void:
 		return
 
 	_completed_actions.clear()
-	_has_move_anchor = false
+	_move_anchors.clear()
 	_moved_distance = 0.0
 	_current_index = 0
 	_activate_step(0)
@@ -159,10 +168,10 @@ func _activate_step(start_index: int) -> void:
 	_current_index = idx
 	_current_step = _steps[idx]
 	var can_start: bool = bool(_current_step.get("allows_start_wave", false))
-	GameState.set_tutorial_state(true, can_start, _current_index + 1, _steps.size())
+	GameState.set_tutorial_state(true, can_start, _current_index + 1, _steps.size(), str(_current_step.action_type))
 
 	if str(_current_step.get("action_type", "")) == "move":
-		_has_move_anchor = false
+		_move_anchors.clear()
 		_moved_distance = 0.0
 
 	_refresh_beacon_position()
@@ -181,6 +190,9 @@ func _is_step_already_satisfied(step_cfg: Dictionary) -> bool:
 	var action_type: String = str(step_cfg.get("action_type", ""))
 	if _completed_actions.has(action_type):
 		return true
+
+	if action_type == "bond":
+		return GameState.tiimo_bond_level >= 1
 
 	if action_type == "chair":
 		for node: Node in get_tree().get_nodes_in_group("twins"):
@@ -260,6 +272,11 @@ func _get_active_twin() -> BaseCharacter:
 	return null
 
 
+func _on_practiced(action: String) -> void:
+	if GameState.tutorial_active and GameState.phase == GameState.PHASE_PREP and _current_step.get("action_type") == action:
+		_advance_step()
+
+
 func _on_interactable_used(action_type: String, _node_name: String, _world_pos: Vector3) -> void:
 	_completed_actions[action_type] = true
 	if GameState.tutorial_active and str(_current_step.get("action_type", "")) == action_type:
@@ -272,12 +289,11 @@ func _on_trap_placed(_trap_id: String, _world_pos: Vector3, _placer_id: String) 
 		_advance_step()
 
 
-func _on_start_wave_requested() -> void:
-	if GameState.tutorial_active and GameState.tutorial_can_start_wave:
-		_finish_tutorial()
-
-
 func _on_phase_changed(new_phase: String) -> void:
+	# Ambas vías, reloj y adelanto manual, terminan la guía al comenzar el asedio.
+	if new_phase == GameState.PHASE_SIEGE and GameState.tutorial_active and GameState.tutorial_can_start_wave:
+		_finish_tutorial()
+		return
 	if new_phase == GameState.PHASE_MENU:
 		GameState.set_tutorial_state(false, true, 0, _steps.size())
 		if _beacon_root != null:
@@ -285,18 +301,18 @@ func _on_phase_changed(new_phase: String) -> void:
 		if EventBus != null:
 			EventBus.tutorial_step_changed.emit(0, _steps.size(), "", "", false)
 	elif new_phase == GameState.PHASE_PREP:
-		_has_move_anchor = false
+		_move_anchors.clear()
 		_moved_distance = 0.0
 		_start_or_skip_tutorial()
 
 
 func _on_restart_act_requested() -> void:
-	_has_move_anchor = false
+	_move_anchors.clear()
 	_moved_distance = 0.0
 	_enabled = ConfigLoader.is_tutorial_enabled()
 	if GameState.phase == GameState.PHASE_MENU:
 		return
-	if not GameState.tutorial_completed_once and _enabled:
+	if GameState.act == 1 and not GameState.tutorial_completed_once and _enabled:
 		GameState.set_tutorial_state(false, false, 0, _steps.size())
 		call_deferred("_start_or_skip_tutorial")
 	else:

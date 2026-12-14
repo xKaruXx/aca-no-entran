@@ -82,9 +82,9 @@
   "difficulties": {
     "chorros_novatos": {
       "label_key": "DIFF_EASY",
-      "simultaneous_thieves_min": 1,
-      "simultaneous_thieves_max": 4,
-      "wave_roster": ["chorro_novato", "chorro_novato", "chorro_fiambre", "chorro_fuerte"],
+      "simultaneous_thieves_min": 2,
+      "simultaneous_thieves_max": 2,
+      "wave_roster": ["chorro_novato", "chorro_novato"],
       "parallel_entries": 1,
       "prep_seconds": 60,
       "max_lost_loot": 4,
@@ -122,7 +122,9 @@
     }
   },
   "exp_rewards": {
+    "trap_assembled": 20,
     "trap_tier_1": 50,
+    "twin_ambush": 30,
     "trap_tier_2": 120,
     "trap_tier_3": 250,
     "combo_duo": 200,
@@ -158,19 +160,19 @@
       "skin_color": "#f3c6a5",
       "hair_color": "#3b2820",
       "flashlight_color": "#fff3cf",
-      "flashlight_energy": 6.4,
+      "flashlight_energy": 4.8,
       "flashlight_range": 11.5,
       "flashlight_angle_deg": 44.0,
-      "flashlight_fill_energy": 0.35,
+      "flashlight_fill_energy": 0.12,
       "flashlight_fill_range": 2.6,
       "starts_with_flashlight_on": true,
       "starting_pockets": ["bolitas"],
+      "trap_time_multiplier": 1.15,
+      "trap_notice_chance": 0.06,
       "model_scene_path": "res://assets/models/characters/maximo.glb",
       "model_scale": 1.28,
       "model_yaw_deg": 180.0,
       "model_arm_down_deg": 62.0,
-      "flashlight_hand_offset": [0.0, 0.03, 0.04],
-      "flashlight_hand_rot_deg": [0.0, 0.0, 0.0],
       "backpack_spine_offset": [0.0, 0.02, -0.13],
       "chair_carry_offset": [0.0, 0.56, -0.44],
       "pencil_scene_path": "res://assets/models/props/maximo_pencil.glb",
@@ -196,26 +198,46 @@
       "skin_color": "#f3c6a5",
       "hair_color": "#4a3222",
       "flashlight_color": "#ffe8b3",
-      "flashlight_energy": 5.6,
+      "flashlight_energy": 4.2,
       "flashlight_range": 10.0,
       "flashlight_angle_deg": 48.0,
-      "flashlight_fill_energy": 0.32,
+      "flashlight_fill_energy": 0.11,
       "flashlight_fill_range": 2.4,
       "starts_with_flashlight_on": true,
       "starting_pockets": ["detergente"],
+      "trap_time_multiplier": 0.72,
+      "trap_notice_chance": 0.36,
       "model_scene_path": "res://assets/models/characters/constantino.glb",
       "model_scale": 1.31,
       "model_yaw_deg": 180.0,
       "model_arm_down_deg": 62.0,
-      "flashlight_hand_offset": [0.0, 0.03, 0.04],
-      "flashlight_hand_rot_deg": [0.0, 0.0, 0.0],
       "backpack_spine_offset": [0.0, 0.02, -0.13],
       "chair_carry_offset": [0.0, 0.56, -0.44]
     }
   },
   "enemies": {
+    "chorro_acrobata": {
+      "base": "chorro_novato", "display_name_key": "ENEMY_ACROBAT", "model_variant": 1,
+      "height": 1.78, "model_scale": 1.81, "label_height": 2.12,
+      "walk_speed": 2.85, "chase_speed": 4.3, "breach_speed_mult": 1.65, "max_moral": 85,
+      "flashlight_seconds": 22, "model_scene_path": "res://assets/models/characters/ladron_acrobata.glb"
+    },
+    "chorro_cerebro": {
+      "base": "chorro_novato", "display_name_key": "ENEMY_BRAIN", "model_variant": 1,
+      "height": 1.72, "radius": 0.38, "model_scale": 1.76, "max_moral": 110,
+      "chase_speed": 3.15, "flee_speed": 4.8, "turn_speed": 7.5, "capture_range": 1.18, "label_height": 2.08,
+      "vision_range": 7.2, "walk_speed": 1.95, "trap_awareness": 1.8, "can_bribe_tiimo": false,
+      "flashlight_seconds": 40, "model_scene_path": "res://assets/models/characters/ladron_cerebro.glb"
+    },
+    "chorro_jefe": {
+      "base": "chorro_fuerte", "display_name_key": "ENEMY_BOSS", "model_variant": 0,
+      "height": 1.80, "model_scale": 1.96, "label_height": 2.18,
+      "max_moral": 165, "walk_speed": 2.45, "chase_speed": 3.65, "breach_speed_mult": 1.5,
+      "flashlight_seconds": 48, "model_scene_path": "res://assets/models/characters/ladron_jefe.glb"
+    },
     "chorro_novato": {
       "display_name_key": "ENEMY_NOVATO",
+      "unlit_vision_range": 2.1,
       "max_moral": 100.0,
       "walk_speed": 2.3,
       "chase_speed": 3.4,
@@ -244,20 +266,20 @@
       "label_height": 2.05,
       "model_variants": [
         {
+          "display_name_key": "ENEMY_NOVATO_1",
+          "flashlight_seconds": 34.0,
           "model_scene_path": "res://assets/models/characters/ladron_novato_1.glb",
           "model_scale": 1.66,
           "model_yaw_deg": 180.0,
-          "model_arm_down_deg": 18.0,
-          "flashlight_hand_offset": [0.0, 0.025, 0.04],
-          "flashlight_hand_rot_deg": [0.0, 0.0, 0.0]
+          "model_arm_down_deg": 18.0
         },
         {
+          "display_name_key": "ENEMY_NOVATO_2",
+          "flashlight_seconds": 17.0,
           "model_scene_path": "res://assets/models/characters/ladron_novato_2.glb",
           "model_scale": 1.62,
           "model_yaw_deg": 180.0,
-          "model_arm_down_deg": 72.0,
-          "flashlight_hand_offset": [0.0, 0.025, 0.04],
-          "flashlight_hand_rot_deg": [0.0, 0.0, 0.0]
+          "model_arm_down_deg": 72.0
         }
       ]
     },
@@ -294,9 +316,7 @@
           "model_scene_path": "res://assets/models/characters/ladron_fuerte_1.glb",
           "model_scale": 1.94,
           "model_yaw_deg": 180.0,
-          "model_arm_down_deg": 70.0,
-          "flashlight_hand_offset": [0.0, 0.03, 0.045],
-          "flashlight_hand_rot_deg": [0.0, 0.0, 0.0]
+          "model_arm_down_deg": 70.0
         }
       ]
     },
@@ -337,9 +357,7 @@
           "model_scene_path": "res://assets/models/characters/ladron_salame_1.glb",
           "model_scale": 1.70,
           "model_yaw_deg": 180.0,
-          "model_arm_down_deg": 36.0,
-          "flashlight_hand_offset": [0.0, 0.025, 0.04],
-          "flashlight_hand_rot_deg": [0.0, 0.0, 0.0]
+          "model_arm_down_deg": 36.0
         }
       ]
     }
@@ -400,6 +418,60 @@
       "retrigger_cooldown": 1.6,
       "color": "#22c55e"
     },
+    "bloques": {
+      "display_name_key": "TRAP_BLOQUES",
+      "tier": 1,
+      "act": 2,
+      "place_seconds": 1,
+      "trigger_radius": 1,
+      "moral_damage": 22,
+      "block_seconds": 2.6,
+      "charges": 2,
+      "retrigger_cooldown": 3.6,
+      "color": "#ffb334",
+      "onomatopoeia_key": "ONOM_BLOCKS"
+    },
+    "alarma": {
+      "display_name_key": "TRAP_ALARMA",
+      "tier": 2,
+      "act": 2,
+      "place_seconds": 1.45,
+      "trigger_radius": 1,
+      "moral_damage": 24,
+      "block_seconds": 1.5,
+      "charges": 1,
+      "retrigger_cooldown": 2.5,
+      "color": "#fd7960",
+      "onomatopoeia_key": "ONOM_ALARM",
+      "sound_radius": 8
+    },
+    "harina": {
+      "display_name_key": "TRAP_HARINA",
+      "tier": 2,
+      "act": 3,
+      "place_seconds": 1.7,
+      "trigger_radius": 1.08,
+      "moral_damage": 33,
+      "block_seconds": 3.5,
+      "charges": 1,
+      "retrigger_cooldown": 4.5,
+      "color": "#fff5dd",
+      "onomatopoeia_key": "ONOM_FLOUR",
+      "cloud_radius": 2.55
+    },
+    "red": {
+      "display_name_key": "TRAP_RED",
+      "tier": 3,
+      "act": 5,
+      "place_seconds": 2.2,
+      "trigger_radius": 1.27,
+      "moral_damage": 38,
+      "block_seconds": 8,
+      "charges": 2,
+      "retrigger_cooldown": 9,
+      "color": "#50dacf",
+      "onomatopoeia_key": "ONOM_NET"
+    },
     "alfombra": {
       "display_name_key": "TRAP_ALFOMBRA",
       "place_seconds": 1.8,
@@ -416,7 +488,9 @@
     }
   },
   "act1_wave": {
+    "surprises": {"car_start": [0.8, 3.2], "power_start": [10.0, 15.5], "power_seconds": 2.5},
     "thieves_count": 2,
+    "wave_roster": ["chorro_novato", "chorro_novato"],
     "prep_seconds": 60.0,
     "spawn_interval_seconds": 3.5,
     "rescue_seconds": 28.0,
@@ -439,6 +513,14 @@
     "room_bounds_min": [-7.2, -5.2],
     "room_bounds_max": [7.2, 5.2],
     "penitence_spot": [-5.0, 0.0, 4.4],
+    "carry_waypoints": [
+      [-5.9, 0.0, 1.2],
+      [-5.9, 0.0, 3.8],
+      [-2.0, 0.0, 1.2],
+      [-2.2, 0.0, 4.9],
+      [0.0, 0.0, 4.9],
+      [0.0, 0.0, 1.2]
+    ],
     "entry_points": [[2.5, 0.0, -5.0], [-4.5, 0.0, -5.0]],
     "exit_points": [[2.5, 0.0, -5.4], [-4.5, 0.0, -5.4]],
     "patrol_waypoints": [
@@ -452,7 +534,7 @@
     "divider_x": 1.0,
     "divider_pass_z": -1.8,
     "north_wall_z": -5.9,
-    "breach_arrive_radius": 0.65,
+    "breach_arrive_radius": 0.10,
     "breach_approach_timeout": 5.5,
     "patrol_stuck_skip_seconds": 2.2,
     "investigate_stuck_abort_seconds": 2.4
@@ -519,14 +601,12 @@
     "fear_decay_lit": 16.0,
     "fear_decay_sibling_near": 9.0,
     "fear_sibling_radius": 3.2,
-    "fear_sibling_dark_multiplier": 0.65,
-    "co_hide_fear_cap": 40.0,
     "co_hide_fear_calm_rate": 4.0,
     "hallucination_fear_threshold": 55.0,
     "hallucination_spawn_interval": 6.5,
     "hallucination_duration": 5.0,
     "hallucination_fear_relief_on_light": 12.0,
-    "hallucination_paralyze_seconds": 2.2,
+    "hallucination_paralyze_seconds": 1.0,
     "hallucination_spawn_min_dist": 2.4,
     "hallucination_spawn_max_dist": 3.6,
     "base_pocket_slots": 2,

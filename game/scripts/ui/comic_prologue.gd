@@ -1,0 +1,160 @@
+extends Control
+## Se dibuja sobre el menú. La preparación empieza una sola vez al salir del cómic.
+signal finished
+
+const Glyph := preload("res://scripts/ui/control_glyph.gd")
+const ART := preload("res://assets/ui/prologo.png")
+const INK := Color("#101325")
+const PAPER := Color("#fff7df")
+const GOLD := Color("#ffbe45")
+const HOURS := ["20:30","20:31","20:36","20:38","20:42","20:45"]
+const SECONDS := [8.5,5.5,4.8,5.5,6.5,5.0]
+const CAST := [
+	["PRO_MOM","PRO_DAD"], ["CHAR_MAXIMO","CHAR_CONSTANTINO"],
+	["CHAR_CONSTANTINO","CHAR_TIIMO"], ["CHAR_MAXIMO","CHAR_CONSTANTINO"],
+	["CHAR_MAXIMO","PRO_ROOKIE"], ["CHAR_MAXIMO","CHAR_CONSTANTINO"]
+]
+const COLORS := {"CHAR_MAXIMO":Color("#68dbbc"),"CHAR_CONSTANTINO":Color("#ff8565"),
+	"PRO_MOM":Color("#ff9fb5"),"PRO_DAD":Color("#9ccfff"),"PRO_ROOKIE":Color("#b9adef")}
+
+var panel := 0
+var elapsed := 0.0
+var closed := false
+var font := SystemFont.new()
+var pad := false
+var _street: Node
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	font.font_names = PackedStringArray(["Bahnschrift","Segoe UI","Noto Sans"])
+	font.font_weight = 700
+	pad = InputRouter.uses_pad(InputRouter.hint_player())
+	_street = get_parent().get_parent().find_child("Neighborhood",true,false)
+
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	if elapsed >= SECONDS[panel]:
+		_advance()
+	queue_redraw()
+
+
+func _advance() -> void:
+	if panel == HOURS.size()-1:
+		_finish()
+		return
+	elapsed = 0
+	panel += 1
+	if is_instance_valid(_street):
+		_street.comic_sound(panel)
+
+
+func _finish() -> void:
+	if closed:
+		return
+	closed = true
+	set_process(false)
+	# Dejar que el botón de avanzar se suelte antes de habilitar las interacciones.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	finished.emit()
+
+
+func _scale_factor() -> float:
+	return minf(size.x / 1280.0, size.y / 720.0)
+
+
+func _input(event: InputEvent) -> void:
+	var skip := false
+	var advance := false
+	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
+		get_viewport().set_input_as_handled()
+		if closed or not event.is_pressed() or event.is_echo() or elapsed < .18:
+			return
+		pad = event is InputEventJoypadButton
+		if event is InputEventKey:
+			skip = event.keycode == KEY_ESCAPE
+			advance = event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E]
+		elif event is InputEventJoypadButton:
+			skip = event.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]
+			advance = event.button_index == JOY_BUTTON_A
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			var pos: Vector2 = (event.position-size*.5)/_scale_factor()+Vector2(640,360)
+			skip = Rect2(1020,634,233,75).has_point(pos)
+			advance = true
+		if skip:
+			_finish()
+		elif advance:
+			_advance()
+
+
+func _box(rect: Rect2, color: Color, radius: int, border := 4) -> void:
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(radius)
+	style.set_border_width_all(border)
+	style.border_color = INK
+	style.bg_color = color
+	style.shadow_size = 2
+	style.shadow_color = INK
+	style.shadow_offset = Vector2(4,5)
+	draw_style_box(style,rect)
+
+
+func _text(at: Vector2, value: String, pixels: int, color: Color) -> void:
+	draw_string(font, at, value, HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,color)
+
+
+func _speech(index: int) -> void:
+	var t := clampf((elapsed - (.12 if index == 0 else 1.35))/.24,0,1)
+	if t <= 0:
+		return
+	var who: String = CAST[panel][index]
+	var y := 137.0 + index * 265.0 + 36.0 * pow(1.0-t,3)
+	var color: Color = COLORS.get(who,GOLD)
+	_box(Rect2(842,y,393,202),PAPER,37)
+	var tail := PackedVector2Array([Vector2(844,y+82),Vector2(786,y+129),Vector2(846,y+117)])
+	draw_colored_polygon(tail,PAPER)
+	draw_polyline(tail,INK,4,true)
+	var speaker := tr(who).to_upper()
+	var width := font.get_string_size(speaker,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x + 40
+	_box(Rect2(867,y-24,width,46),color,10,3)
+	_text(Vector2(887,y+6),speaker,21,INK)
+	var line := tr("PRO_LINE_%02d" % (panel*2+index))
+	var px := 31 if panel == 5 and index == 1 else 26
+	while font.get_multiline_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,336,px).y > 142 and px > 16:
+		px -= 1
+	var height := font.get_multiline_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,336,px).y
+	draw_multiline_string(font,Vector2(872,y+114-height*.5+font.get_ascent(px)),line,HORIZONTAL_ALIGNMENT_LEFT,336,px,-1,INK)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO,size),INK)
+	var k := _scale_factor()
+	draw_set_transform(size*.5-Vector2(640,360)*k,0,Vector2.ONE*k)
+	draw_rect(Rect2(0,0,1280,720),Color("#1c223b"))
+	for x in range(0,1280,16):
+		for y in range(0,720,16):
+			if y < 105 or y > 613 or x < 50 or x > 802:
+				draw_circle(Vector2(x,y),2.0,Color("#303958"))
+	_box(Rect2(39,26,311,57),GOLD,6)
+	_text(Vector2(64,64),tr("PRO_FRIDAY").to_upper()+"    /    "+HOURS[panel],27,INK)
+	_text(Vector2(860,67),tr("GAME_TITLE").to_upper(),33,PAPER)
+	_box(Rect2(37,96,773,525),PAPER,8)
+	var src := Rect2((panel%2)*627+5,floori(panel*.5)*418+5,617,408)
+	draw_texture_rect_region(ART,Rect2(50,109,747,499),src)
+	_speech(0)
+	_speech(1)
+	for i in HOURS.size():
+		var rect := Rect2(45+i*80,666,70,9)
+		draw_rect(rect,Color("#515e7f"))
+		rect.size.x *= 1.0 if i < panel else (minf(1.0,elapsed/SECONDS[panel]) if i == panel else 0.0)
+		draw_rect(rect,GOLD)
+	_text(Vector2(549,679),"%02d / 06" % (panel+1),23,PAPER)
+	_box(Rect2(747,643,254,52),GOLD,12,3)
+	_box(Rect2(1024,643,209,52),PAPER,12,3)
+	Glyph.paint(self,Vector2(796,669),"A" if pad else "Enter",32.)
+	Glyph.paint(self,Vector2(1069,669),"B" if pad else "Esc",32.)
+	_text(Vector2(838,677),tr("PRO_NEXT"),22,INK)
+	_text(Vector2(1104,677),tr("PRO_SKIP"),22,INK)

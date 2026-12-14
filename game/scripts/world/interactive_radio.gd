@@ -5,6 +5,9 @@ extends InteractableBase
 @export var decoy_light_path: NodePath
 @export var radio_led_path: NodePath
 
+var dial: Node3D
+var _operator: BaseCharacter
+var _spring: Tween
 var _cooldown_remaining: float = 0.0
 var _active_remaining: float = 0.0
 var _decoy_duration: float = 5.5
@@ -38,17 +41,50 @@ func _process(delta: float) -> void:
 				_decoy_light.visible = false
 			if _radio_led != null:
 				_radio_led.visible = false
+			if dial: _return_dial()
 
 
 func can_interact(actor: BaseCharacter) -> bool:
-	return _cooldown_remaining <= 0.0 and not actor.is_captured and not actor.is_hidden
+	return (not is_instance_valid(_operator) or _operator==actor) and _cooldown_remaining <= 0.0 and not actor.is_captured and not actor.is_hidden
+
+
+func get_use_seconds(actor: BaseCharacter) -> float:
+	return .82 if actor.character_id == InputRouter.CHAR_CONSTANTINO else .94
+
+
+func grip_position() -> Vector3:
+	return dial.to_global(Vector3(0,0,.04)) if dial else global_position+Vector3.UP*.85
+
+
+func update_use(actor: BaseCharacter, f: float) -> void:
+	if not dial or not can_interact(actor): return
+	if _spring:
+		_spring.kill()
+		_spring = null
+	_operator = actor
+	var quick := actor.character_id == InputRouter.CHAR_CONSTANTINO
+	dial.rotation.z = -1.44*smoothstep(.38,.61 if quick else .72,f)
+	dial.rotation.z += .18*smoothstep(.66,.80,f)
+
+
+func cancel_use(actor: BaseCharacter) -> void:
+	if _operator != actor: return
+	_operator = null
+	if dial and _active_remaining <= 0.:
+		_return_dial()
+
+
+func _return_dial() -> void:
+	if _spring: _spring.kill()
+	_spring = create_tween()
+	_spring.tween_property(dial,"rotation:z",0.,.24).set_trans(Tween.TRANS_SINE)
 
 
 func get_prompt_text(_actor: BaseCharacter) -> String:
 	return tr("PROMPT_RADIO_DECOY")
 
 
-func interact(_actor: BaseCharacter) -> bool:
+func interact(actor: BaseCharacter) -> bool:
 	if _cooldown_remaining > 0.0:
 		return false
 	_cooldown_remaining = _decoy_cooldown
@@ -58,13 +94,16 @@ func interact(_actor: BaseCharacter) -> bool:
 	if _radio_led != null:
 		_radio_led.visible = true
 	if EventBus != null:
-		EventBus.decoy_noise_emitted.emit(global_position, _decoy_radius)
+		EventBus.decoy_noise_emitted.emit(global_position, _decoy_radius, actor.character_id if actor else "")
 		EventBus.onomatopoeia_requested.emit("ONOM_RADIO_DECOY", get_prompt_world_pos(), Color("#fbbf24"))
 		EventBus.interactable_used.emit("radio_decoy", name, global_position)
 	return true
 
 
 func reset_interactable() -> void:
+	_operator = null
+	if _spring: _spring.kill()
+	if dial: dial.rotation.z = 0.
 	_cooldown_remaining = 0.0
 	_active_remaining = 0.0
 	if _decoy_light != null:

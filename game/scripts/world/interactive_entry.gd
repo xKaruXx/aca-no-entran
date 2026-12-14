@@ -11,6 +11,7 @@ extends InteractableBase
 @export var barricade_visual_path: NodePath
 @export var entry_marker_path: NodePath
 @export var glass_mesh_path: NodePath
+@export var glass_right_path: NodePath
 
 var is_barricaded: bool = false
 var is_latched: bool = false
@@ -32,9 +33,11 @@ var _collision_shape: CollisionShape3D = null
 var _barricade_visual: Node3D = null
 var _entry_marker: MeshInstance3D = null
 var _glass_mesh: MeshInstance3D = null
-var _door_default_pos: Vector3 = Vector3.ZERO
-var _door_default_rot: Vector3 = Vector3.ZERO
-var _marker_mat: StandardMaterial3D = null
+var _glass_right: MeshInstance3D
+var _user: BaseCharacter
+var _closing := false
+var _passenger: ThiefNovato
+var _marker_mat: ShaderMaterial = null
 
 
 func _ready() -> void:
@@ -54,18 +57,16 @@ func _ready() -> void:
 	_entry_marker = get_node_or_null(entry_marker_path) as MeshInstance3D
 	_glass_mesh = get_node_or_null(glass_mesh_path) as MeshInstance3D
 
-	if _door_leaf != null:
-		_door_default_pos = _door_leaf.position
-		_door_default_rot = _door_leaf.rotation
+	_glass_right = get_node_or_null(glass_right_path) as MeshInstance3D
 
 	if _entry_marker != null:
-		_marker_mat = StandardMaterial3D.new()
-		_marker_mat.albedo_color = Color(0.96, 0.62, 0.12, 0.55)
-		_marker_mat.emission_enabled = true
-		_marker_mat.emission = Color(0.96, 0.62, 0.12, 1.0)
-		_marker_mat.emission_energy_multiplier = 1.2
-		_marker_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_marker_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_marker_mat = ShaderMaterial.new()
+		_marker_mat.shader = preload("res://shaders/chalk_mark.gdshader")
+		_marker_mat.set_shader_parameter("kind",2)
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(.99,.84)
+		_entry_marker.mesh = plane
+		_entry_marker.position.y = .046
 		_entry_marker.material_override = _marker_mat
 
 	reset_interactable()
@@ -79,7 +80,7 @@ func _process(delta: float) -> void:
 	if show_marker and _marker_mat != null:
 		_pulse_phase += delta * 4.0
 		var alpha: float = 0.35 + 0.3 * (0.5 + 0.5 * sin(_pulse_phase))
-		_marker_mat.albedo_color.a = alpha
+		_marker_mat.set_shader_parameter("opacity",alpha+.2)
 
 
 func get_outside_position() -> Vector3:
@@ -90,8 +91,84 @@ func get_inside_position() -> Vector3:
 	return global_position + inside_offset
 
 
+func _swing(leaf: MeshInstance3D, hinge: float, angle: float) -> void:
+	var radius := leaf.mesh.get_aabb().size.x * 0.5 * hinge
+	leaf.rotation.y = angle
+	leaf.position.x = (0.0 if is_door else radius) + radius * (1.0 - cos(angle))
+	leaf.position.z = radius * sin(angle)
+
+
+func _pose(amount: float) -> void:
+	if _door_leaf != null:
+		_swing(_door_leaf, -1.0, -PI * 0.5 * amount)
+	if _glass_mesh != null and _glass_right != null:
+		_swing(_glass_mesh, -1.0, 1.46 * amount)
+		_swing(_glass_right, 1.0, -1.46 * amount)
+
+
+func start_passage(thief: ThiefNovato) -> bool:
+	if not is_open or _closing or is_instance_valid(_passenger):
+		return false
+	_passenger = thief
+	return true
+
+
+func end_passage(thief: ThiefNovato) -> void:
+	if _passenger == thief:
+		_passenger = null
+
+
+func _threshold_clear(actor: BaseCharacter) -> bool:
+	if is_instance_valid(_passenger):
+		return false
+	for body in get_tree().get_nodes_in_group("twins") + get_tree().get_nodes_in_group("enemies"):
+		# El que cierra se aparta del barrido antes de tirar de la hoja.
+		if body == actor and (not is_door or absf(to_local(actor.global_position).z) > 0.32):
+			continue
+		var pos := to_local((body as Node3D).global_position)
+		if absf(pos.z) < 0.51 and absf(pos.x) < (0.94 if is_door else 1.94):
+			return false
+	return true
+
+
+func get_busy_label() -> String:
+	return "PROMPT_BUSY_CLOSE" if is_open else super.get_busy_label()
+
+
+func door_stance(progress: float) -> Vector3:
+	# Acompaña el extremo libre desde el lado del living, fuera del arco de la puerta.
+	var angle := lerpf(1.36, 0.32, smoothstep(0.18, 0.88, progress))
+	return to_global(Vector3(-0.65 + cos(angle) * 1.58, 0, sin(angle) * 1.58))
+
+
+func handle_position() -> Vector3:
+	return _door_leaf.to_global(Vector3(0.48, -0.10, 0.09))
+
+
+func update_use(actor: BaseCharacter, progress: float) -> void:
+	if _user == null:
+		_user = actor
+		_closing = is_open
+	if _closing:
+		_pose(1.0 - smoothstep(0.28, 0.98, progress))
+
+
+func cancel_use(actor: BaseCharacter) -> void:
+	if _user == actor:
+		_user = null
+		if _closing:
+			_pose(1.0 if is_open else 0.0)
+		_closing = false
+
+
 func can_interact(actor: BaseCharacter) -> bool:
-	if actor.is_captured or actor.is_hidden:
+	if actor.is_captured or actor.is_hidden or (_user != null and _user != actor):
+		return false
+	if _user == actor and _closing != is_open:
+		return false
+	if is_open:
+		return _threshold_clear(actor)
+	if open_progress > _entry_open_seconds * 0.5:
 		return false
 	if is_door:
 		return not is_open and not is_barricaded and actor.is_carrying_chair
@@ -99,6 +176,8 @@ func can_interact(actor: BaseCharacter) -> bool:
 
 
 func get_prompt_text(_actor: BaseCharacter) -> String:
+	if is_open:
+		return tr("PROMPT_CLOSE_DOOR" if is_door else "PROMPT_CLOSE_WINDOW")
 	if is_door:
 		return tr("PROMPT_BARRICADE_DOOR")
 	return tr("PROMPT_LATCH_WINDOW")
@@ -106,6 +185,8 @@ func get_prompt_text(_actor: BaseCharacter) -> String:
 
 func get_use_seconds(_actor: BaseCharacter) -> float:
 	var timings: Dictionary = ConfigLoader.get_gameplay_timings_config() if ConfigLoader.is_valid else {}
+	if is_open:
+		return float(timings.get("entry_close_seconds", 1.1))
 	if is_door:
 		return float(timings.get("door_barricade_seconds", 1.6))
 	return float(timings.get("window_latch_seconds", 1.0))
@@ -115,6 +196,12 @@ func interact(actor: BaseCharacter) -> bool:
 	if not can_interact(actor):
 		return false
 
+	if is_open:
+		reset_interactable()
+		EventBus.interactable_used.emit("door_close" if is_door else "window_close", entry_id, global_position)
+		return true
+
+	_pose(0.0)
 	if is_door:
 		if not actor.consume_carried_chair():
 			return false
@@ -137,9 +224,13 @@ func interact(actor: BaseCharacter) -> bool:
 	return true
 
 
+func opening_fraction() -> float:
+	return clampf(open_progress / maxf(0.01, _entry_open_seconds), 0.0, 1.0)
+
+
 func advance_breach(thief: ThiefNovato, delta: float) -> bool:
 	if is_open:
-		return true
+		return not _closing
 
 	var b_mult: float = thief.breach_speed_mult if thief != null else 1.0
 	var m_mult: float = thief.barricade_moral_mult if thief != null else 1.0
@@ -148,8 +239,7 @@ func advance_breach(thief: ThiefNovato, delta: float) -> bool:
 
 	if is_barricaded:
 		barricade_remaining = maxf(0.0, barricade_remaining - delta * b_mult)
-		if _door_leaf != null:
-			_door_leaf.position.x = _door_default_pos.x + sin(_shake_phase) * 0.04
+		_pose(absf(sin(_shake_phase)) * 0.018)
 		if _knock_timer >= 1.35:
 			_knock_timer = 0.0
 			if EventBus != null:
@@ -162,41 +252,30 @@ func advance_breach(thief: ThiefNovato, delta: float) -> bool:
 			is_barricaded = false
 			if _barricade_visual != null:
 				_barricade_visual.visible = false
-			if _door_leaf != null:
-				_door_leaf.position = _door_default_pos
+			_pose(0.0)
 			if EventBus != null:
 				EventBus.onomatopoeia_requested.emit("ONOM_CRACK", get_prompt_world_pos(), Color("#ef4444"))
 		return false
 
 	if is_latched:
 		latch_remaining = maxf(0.0, latch_remaining - delta * b_mult)
-		if _glass_mesh != null:
-			_glass_mesh.position.x = sin(_shake_phase) * 0.03
+		_pose(absf(sin(_shake_phase)) * 0.015)
 		if _knock_timer >= 1.35:
 			_knock_timer = 0.0
 			if EventBus != null:
 				EventBus.onomatopoeia_requested.emit("ONOM_KNOCK", get_prompt_world_pos(), Color("#93c5fd"))
 		if latch_remaining <= 0.0:
 			is_latched = false
-			if _glass_mesh != null:
-				_glass_mesh.position.x = 0.0
+			_pose(0.0)
 			if EventBus != null:
 				EventBus.onomatopoeia_requested.emit("ONOM_CRACK", get_prompt_world_pos(), Color("#ef4444"))
 		return false
 
 	open_progress += delta * b_mult
-	if _door_leaf != null:
-		_door_leaf.position.x = _door_default_pos.x + sin(_shake_phase * 0.8) * 0.025
-	if _glass_mesh != null:
-		_glass_mesh.position.x = sin(_shake_phase * 0.8) * 0.02
-
+	var swing := smoothstep(0.5 * _entry_open_seconds, _entry_open_seconds, open_progress)
+	_pose(swing + (1.0 - swing) * absf(sin(_shake_phase * 0.6)) * 0.012)
 	if open_progress >= _entry_open_seconds:
 		is_open = true
-		if _door_leaf != null:
-			_door_leaf.position = _door_default_pos + Vector3(-0.55, 0.0, 0.58)
-			_door_leaf.rotation.y = deg_to_rad(82.0)
-		if _glass_mesh != null:
-			_glass_mesh.visible = false
 		if _collision_shape != null:
 			_collision_shape.disabled = true
 		return true
@@ -213,12 +292,10 @@ func reset_interactable() -> void:
 	open_progress = 0.0
 	_knock_timer = 0.0
 
-	if _door_leaf != null:
-		_door_leaf.position = _door_default_pos
-		_door_leaf.rotation = _door_default_rot
-	if _glass_mesh != null:
-		_glass_mesh.visible = true
-		_glass_mesh.position.x = 0.0
+	_user = null
+	_passenger = null
+	_closing = false
+	_pose(0.0)
 	if _barricade_visual != null:
 		_barricade_visual.visible = false
 	if _collision_shape != null:

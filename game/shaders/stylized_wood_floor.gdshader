@@ -4,6 +4,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 uniform vec3 color_a : source_color = vec3(0.62, 0.435, 0.278);
 uniform vec3 color_b : source_color = vec3(0.522, 0.353, 0.212);
 uniform vec3 grout_color : source_color = vec3(0.29, 0.192, 0.118);
+uniform bool parquet = false;
 uniform float plank_length = 1.6;
 uniform float plank_width = 0.26;
 uniform float toon_bands = 3.0;
@@ -21,26 +22,38 @@ void vertex() {
 }
 
 void fragment() {
-	float row = floor(v_world_pos.z / plank_width);
+	vec2 wood = v_world_pos.xz;
+	// Damero de roble de cuatro tablillas alternadas por bloque.
+	vec2 block = floor(wood/.884);
+	if(parquet && mod(block.x+block.y,2.)>.5) wood = wood.yx;
+	float row = floor(wood.y / plank_width);
 	float row_offset = fract(sin(row * 17.31) * 43758.5453) * 0.65;
-	float px = (v_world_pos.x / plank_length) + row_offset;
-	float pz = v_world_pos.z / plank_width;
+	float px = parquet ? wood.x/.884 : (wood.x/plank_length)+row_offset;
+	float pz = wood.y/(parquet ? .221 : plank_width);
 
 	vec2 cell_id = vec2(floor(px), row);
 	vec2 f = fract(vec2(px, pz));
 
 	float tone = hash21(cell_id);
-	vec3 base_col = mix(color_a, color_b, tone);
+	vec3 base_col = mix(color_a, color_b, .16+.68*tone);
 
-	float grain = sin(v_world_pos.x * 12.0 + sin(v_world_pos.z * 28.0 + tone * 6.28) * 1.4) * 0.5 + 0.5;
-	base_col *= mix(0.93, 1.06, grain);
+	float grain = sin(wood.x * 12.0 + sin(wood.y * 28.0 + tone * 6.28) * 1.4) * 0.5 + 0.5;
+	float fiber = sin(wood.y*141.+grain*4.+tone*6.+sin(wood.x*2.5)*1.35);
+	base_col *= mix(.94,1.04,grain)+.038*fiber*(1.-smoothstep(.008,.034,fwidth(wood.y)));
 
+	// Las vetas rodean el nudo en una posición diferente por tablón.
+	vec2 knot = vec2((f.x-.18-.64*tone)*5.1,f.y-.47+.14*sin(tone*63.));
+	float radius = length(knot);
+	float curl = sin(38.*radius+grain*2.+tone*4.);
+	float fine = 1.-smoothstep(.02,.09,fwidth(radius));
+	base_col *= 1.-(.058+.074*curl)*fine*(1.-smoothstep(.05,.37,radius));
+	base_col *= 1.-.28*(1.-smoothstep(.022,.073,radius));
 	float seam_x = smoothstep(0.0, 0.018, f.x) * (1.0 - smoothstep(0.982, 1.0, f.x));
 	float seam_z = smoothstep(0.0, 0.055, f.y) * (1.0 - smoothstep(0.945, 1.0, f.y));
 	float plank_mask = seam_x * seam_z;
 
-	ALBEDO = mix(grout_color, base_col, plank_mask);
-	ROUGHNESS = roughness_val;
+	ALBEDO = mix(mix(grout_color,base_col,.52), base_col, plank_mask);
+	ROUGHNESS = roughness_val+.065*(tone-.5);
 }
 
 void light() {
@@ -55,4 +68,6 @@ void light() {
 	float rim = pow(1.0 - ndv, 3.0) * smoothstep(0.15, 0.65, ndl) * rim_strength;
 
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (cel + rim);
+	float varnish = pow(max(0.,dot(normalize(LIGHT+VIEW),NORMAL)),19.);
+	SPECULAR_LIGHT += LIGHT_COLOR*ATTENUATION*.025*varnish;
 }

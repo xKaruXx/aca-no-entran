@@ -1,5 +1,7 @@
 # 04 — Niveles (6 Actos) y Catálogo de Trampas
 
+[Plano interactivo de la casa y accesos por acto](08-plano-casa.html) · [Reglas actuales de colocación y camuflaje](09-acto-1-y-defensa.md)
+
 ## 1. Progresión de los 6 Actos: La Casa Abriéndose
 
 Cada acto amplía el plano de la casa manteniendo conectados los sectores anteriores cuando corresponde, obligando a los gemelos —y luego a **Tiimo**— a adaptarse a nuevos accesos, nueva oscuridad y nuevas herramientas cotidianas. *(Cero elementos religiosos ni festivos en toda la casa.)*
@@ -70,10 +72,10 @@ Cada acto amplía el plano de la casa manteniendo conectados los sectores anteri
 
 | Tier | Trampa / Recurso | Aprendizaje Requerido | Quién la arma mejor | Costo / Materiales | Efecto Cómico y Táctico |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **1** | **Bolitas / Canicas** | Disponible de entrada | Ambos igual | Bajo (bolsa de bolitas) | Hace patinar y caer al piso a Novatos y Acróbatas; genera ruido fuerte al caer. |
+| **1** | **Bolitas / Canicas** | Disponible de entrada | Máximo disimula mejor, Constantino coloca más rápido | Bajo (bolsa de bolitas) | Hace patinar y caer al piso a Novatos y Acróbatas; genera ruido fuerte al caer. |
 | **1** | **Silla Trabapuertas** | Disponible de entrada | Constantino (más rápido) | Bajo (1 silla) | Bloquea una puerta por varios segundos. El *Grandote* la rompe a golpes; gana tiempo valioso. |
 | **1** | **Legos Desparramados** | Disponible de entrada | Ambos igual | Bajo (caja de bloques) | Ralentiza fuerte y hace saltar en un pie al ladrón que pasa (frena un poco incluso al *Grandote*). |
-| **1** | **Detergente / Aceite en el piso** | Disponible de entrada | Ambos igual | Bajo (botella) | Zona resbaladiza persistente: los ladrones pierden dirección y chocan contra muebles o caen a otra trampa. |
+| **1** | **Detergente / Aceite en el piso** | Disponible de entrada | Máximo disimula mejor, Constantino vierte más rápido | Bajo (botella) | Zona resbaladiza persistente: los ladrones pierden dirección y chocan contra muebles o caen a otra trampa. |
 | **1** | **Linterna Encandiladora** | Disponible de entrada | Máximo | Batería recargable / pilas | Aturde 2s al ladrón si lo apuntás de frente; clave para rescatar a un hermano o iluminar armado. |
 | **2** | **Balde en Puerta / Escalera** | Cuaderno de Máximo (Acto 2) | Máximo (Constantino la deja chueca) | Medio (balde + agua/pintura + piola) | Cae en la cabeza del ladrón al abrir la puerta o subir: quita mucha Moral y deja al chorro ciego 4s caminando al azar. |
 | **2** | **Cuerda Tropezadora Real** | Manual de papá (Acto 3) | Máximo (camuflada) | Medio (piola resistente) | Cae de boca y suelta el botín si llevaba una bolsa. *El Cerebro* la ve salvo que la ponga Máximo. |
