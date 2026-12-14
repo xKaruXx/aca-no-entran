@@ -18,12 +18,14 @@ VISTAS = {
         ('Tablero', (.258,1.425,.32), (-.18,1.,-1.07), 66),
         ('Equipaje', (0,1.52,.434), (0,.933,1.652), 63),
         ('Luneta', (-4.68,3.05,7.68), (0,1.18,.18), 23.8),
+        ('Acceso', (4.92,2.1,2.97), (.66,1.04,0), 31),
     ],
     'Furgon': [
         ('Frente', (5.95,3.57,6.84), (0,1.25,.24), 25.9),
         ('Tablero', (-.353,1.835,.598), (.349,1.45,1.4), 61),
         ('Carga', (0,1.74,.212), (.18,1.42,-1.481), 61),
         ('Portones', (-6.56,3.71,-6.39), (0,1.245,-.22), 25.9),
+        ('Acceso', (-5.18,2.48,-2.32), (-.6,1.31,.36), 34),
     ],
 }
 
@@ -74,7 +76,15 @@ def guardar(nombre):
         escena.timeline_markers.new(titulo,frame=frame).camera = cam
         if frame == 1:
             escena.camera = cam
-    escena.frame_end = len(VISTAS[nombre])
+    # Muestra editable del giro. Godot usa su propio reloj y los mismos pivotes.
+    for lado,signo in [('NegX',-1),('PosX',1)]:
+        puerta = bpy.data.objects['Puerta'+lado]
+        angulo = radians(64 if nombre=='Familiar' else -73)*signo
+        retraso = 5 if angulo<0 else 0
+        for frame,fraccion in [(5,0),(24,1),(42,1),(61,0)]:
+            puerta.rotation_euler.z = angulo*fraccion
+            puerta.keyframe_insert(data_path='rotation_euler',index=2,frame=frame+retraso)
+    escena.frame_end = 68
     escena.frame_set(1)
     bpy.ops.object.select_all(action='DESELECT')
     for area in bpy.context.screen.areas:

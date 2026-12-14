@@ -27,6 +27,68 @@ body.data.name = 'Carroceria'
 body.data.materials[0].name = 'Chapa gastada'
 
 
+# Costuras del atlas original. El borde inferior recorre el guardabarros
+# delantero por tramos (Z, Y). El mismo contorno guía el corte y los burletes.
+THRESHOLD = [(.507, .511), (1.043, .511), (1.135, .746), (1.308, .899),
+             (1.405, .927), (1.550, .927)]
+DOOR_HINGE = (1.014, 1.238, 1.550)
+TIRADOR = (1.060, 1.322, .659)
+AGARRE = (.780, 1.120, .800)
+
+
+def marker(name, at, parent=None):
+    obj = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(obj)
+    obj.empty_display_size = .051
+    obj.location = TO_BLENDER @ Vector(at)
+    if parent:
+        mount(obj, parent)
+    return obj
+
+
+def mount(obj, pivot):
+    obj.parent = pivot
+    obj.location -= pivot.location
+
+
+def cut_doors(b):
+    # Separar tanto la piel exterior como el revés de cada panel de Tripo.
+    # bmesh interpola los UV de las caras seccionadas. No se reproyectan.
+    for z,y in (THRESHOLD[0], THRESHOLD[-1]):
+        bmesh.ops.bisect_plane(b, geom=list(b.verts)+list(b.edges)+list(b.faces),
+                              plane_co=(0,y,z), plane_no=(0,0,1), dist=.000001)
+    for (z,y), (z1,y1) in zip(THRESHOLD, THRESHOLD[1:]):
+        normal = Vector((0,z1-z,y-y1)).normalized()
+        bmesh.ops.bisect_plane(b, geom=list(b.verts)+list(b.edges)+list(b.faces),
+                              plane_co=(0,y,z), plane_no=normal, dist=.000001)
+
+    def side(f):
+        x,y,z = f.calc_center_median()
+        if abs(x) > .79:
+            for (z0,y0), (z1,y1) in zip(THRESHOLD, THRESHOLD[1:]):
+                if z0 <= z < z1 and y > y0 + (z-z0)*(y1-y0)/(z1-z0):
+                    return 1 if x > 0 else -1
+        return 0
+
+    for s, suffix in [(-1, 'NegX'), (1, 'PosX')]:
+        pivot = marker('Puerta'+suffix, (s*DOOR_HINGE[0], *DOOR_HINGE[1:]))
+        marker('Tirador', (s*TIRADOR[0], *TIRADOR[1:]), pivot)
+        marker('Agarre', (s*AGARRE[0], *AGARRE[1:]), pivot)
+        skin = b.copy()
+        bmesh.ops.delete(skin, geom=[f for f in skin.faces if side(f) != s], context='FACES')
+        bmesh.ops.triangulate(skin, faces=[f for f in skin.faces if len(f.verts)>3])
+        skin.transform(TO_BLENDER)
+        data = bpy.data.meshes.new('Chapa'+suffix)
+        skin.to_mesh(data)
+        skin.free()
+        data.materials.append(body.data.materials[0])
+        obj = bpy.data.objects.new(data.name, data)
+        bpy.context.collection.objects.link(obj)
+        mount(obj, pivot)
+        door(s, suffix, pivot)
+    bmesh.ops.delete(b, geom=[f for f in b.faces if side(f)], context='FACES')
+
+
 def bodywork():
     b = bmesh.new()
     b.from_mesh(body.data)
@@ -55,6 +117,14 @@ def bodywork():
         return False
 
     bmesh.ops.delete(b,geom=[f for f in b.faces if cut(f)],context='FACES')
+    # Eliminar los picos que dejó el espejo fundido en la malla antigua.
+    for v in b.verts:
+        x,y,z = v.co
+        if 1.17 < y and .788 < z < 1.46:
+            outer = 1.001 - .055*(z-.85) - .29*max(0.,y-1.315)
+            if abs(x) > outer:
+                v.co.x = outer if x > 0 else -outer
+    cut_doors(b)
     bmesh.ops.triangulate(b,faces=[f for f in b.faces if len(f.verts)>3])
     b.transform(TO_BLENDER)
     b.to_mesh(body.data)
@@ -181,6 +251,108 @@ def tire(p,side,name):
     wheel.finish(name,p)
 
 
+def door(s, suffix, pivot):
+    panel, window = Parts(), Parts()
+    # Envolvente de la hoja y junta de goma que sella todo su perímetro.
+    # El canto se afina abajo, en el encuentro con el estribo.
+    profile = [(z,y) for z,y in THRESHOLD]+[(1.55,1.467),(.507,1.467)]
+    panel.sweep(metal, [[(s*x,y,z) for z,y in profile] for x in (.864,.925)])
+    edge = [(s*x,y,z) for x,y,z in [
+        (.929,.516,.511),(.923,.516,1.039),(.964,.748,1.132),(.97,.899,1.308),
+        (.96,.927,1.405),(.966,.927,1.544),(.964,1.365,1.544),(.917,1.457,1.544),
+        (.949,1.457,.511),(.986,1.343,.511),(.994,1.032,.511),(.982,.71,.511),
+        (.929,.516,.511)]]
+    panel.rod(charcoal,edge,.014)
+    panel.sweep(paint,[[(s*.916,y,z) for x,y,z in edge[:-1]], edge[:-1]])
+    # Forro interior acolchado, bolsillo, mecanismo de cierre y manivela.
+    inner = [(.535,.687),(.547,.673),(1.062,.673),(1.12,.808),(1.283,.951),
+             (1.283,1.347),(1.271,1.364),(.553,1.364),(.535,1.35)]
+    panel.sweep(metal,[[(s*x,y,z) for z,y in inner] for x in (.818,.875)])
+    panel.rod(charcoal,[(s*.82,y,z) for z,y in inner[:5]],.009,8)
+    panel.box(orange,(s*.862,.592,.608),(.014,.043,.132),.006)
+    panel.box(steel,(s*.862,.592,.688),(.011,.041,.013),.005)
+    panel.box(steel,(s*.862,.592,.528),(.011,.041,.013),.005)
+    for j in range(3):
+        z = .792+j*.064
+        panel.rod(charcoal,[(s*.861,.557,z),(s*.861,.605,z+.025)],.007,6)
+    panel.box(ink,(s*.818,1.087,.889),(.036,.458,.695),.017)
+    panel.box(leather,(s*.798,1.088,.829),(.093,.073,.365),.033)
+    panel.rod(steel,[(s*.813,1.11,.698),(s*.78,1.12,.719),(s*.78,1.12,.9),
+                      (s*.813,1.11,.922)],.022)
+    panel.box(charcoal,(s*.801,1.251,1.116),(.039,.088,.206),.021)
+    panel.rod(steel,[(s*.801,1.245,1.046),(s*.761,1.245,1.061),(s*.762,1.245,1.198)],.014)
+    panel.hub(metal,[(.796,.039),(.774,.036)],s,(0,.988,1.09),count=16)
+    panel.rod(steel,[(s*.774,.988,1.09),(s*.774,.923,1.163)],.012)
+    panel.hub(charcoal,[(.777,.022),(.741,.021)],s,(0,.923,1.163),count=12)
+    panel.box(belt,(s*.81,.825,.826),(.069,.128,.49),.029)
+    panel.box(ink,(s*.806,.889,.832),(.045,.009,.425),.004)
+    panel.box(charcoal,(s*.826,1.404,.935),(.114,.126,.841),.024)
+    panel.box(metal,(s*.875,1.131,.505),(.05,.077,.021),.008)
+    panel.box(ink,(s*.874,1.126,.491),(.027,.032,.011),.005)
+    # Tirador cromado sobre la manija pintada en cada lado.
+    panel.box(charcoal,(s*1.013,1.326,.663),(.043,.075,.218),.021)
+    panel.rod(steel,[(s*1.022,1.323,.575),(s*1.054,1.322,.59),
+                     (s*1.060,1.322,.615),(s*1.060,1.322,.728),
+                     (s*1.052,1.322,.744),(s*1.022,1.323,.75)],.016)
+    panel.hub(steel,[(1.001,.019),(1.022,.018)],s,(0,1.116,.589),count=12)
+    panel.hub(ink,[(1.022,.009),(1.024,.009)],s,(0,1.116,.589),count=10)
+    # Marco superior, cristal, deflector y espejo con su soporte. Los montantes
+    # del parabrisas y del techo se quedan en la carrocería durante el giro.
+    panel.box(paint,(s*.958,1.469,1.026),(.117,.068,1.035),.02)
+    panel.box(charcoal,(s*.907,1.467,1.018),(.091,.063,1.018),.016)
+    frame = [(s*x,y,z) for x,y,z in [
+        (.963,1.477,.529),(.854,1.966,.529),(.85,1.991,.551),
+        (.85,1.991,1.112),(.853,1.978,1.142),(.961,1.476,1.515)]]
+    panel.rod(paint,frame,.034)
+    panel.rod(charcoal,[(s*x,y,z) for x,y,z in [
+        (.963,1.483,.559),(.854,1.942,.559),(.85,1.962,.577),
+        (.85,1.962,1.105),(.962,1.484,1.464),(.963,1.483,.559)]],.016)
+    panel.rod(metal,[(s*.965,1.461,1.092),(s*.856,1.975,1.092)],.014)
+    sections = []
+    for y,x,z in [(1.468,.963,1.515),(1.986,.854,1.119)]:
+        sections.append([(s*(x+dx),y,zz) for dx,zz in [(-.006,.531),(.006,.531),(.006,z),(-.006,z)]])
+    window.sweep(glass,sections)
+    panel.rod(metal,[(s*.989,1.344,1.196),(s*1.164,1.4,1.295),(s*1.158,1.575,1.292)],.026)
+    panel.box(charcoal,(s*.957,1.411,1.126),(.083,.109,.515),.027,(0,s*-3,s*10))
+    panel.box(metal,(s*.979,1.357,1.148),(.09,.224,.31),.036,(0,s*-3,s*6))
+    for z in (1.036,1.257):
+        for y in (1.284,1.426):
+            panel.hub(steel,[(1.002,.011),(1.031-.105*(y-1.284)-.043*(z-1.036),.011)],
+                      s,(0,y,z),count=8)
+    panel.box(charcoal,(s*1.033,1.372,1.188),(.047,.143,.119),.022)
+    panel.box(charcoal,(s*1.168,1.567,1.291),(.229,.214,.149),.052,(0,s*16,0))
+    panel.box(steel,(s*1.158,1.571,1.224),(.196,.18,.028),.012,(0,s*16,0))
+    for y in (.992,1.395):
+        panel.box(metal,(s*.981,y,1.51),(.079,.07,.083),.013)
+    mount(panel.finish('Panel'+suffix),pivot)
+    mount(window.finish('Vidrio'+suffix),pivot)
+
+
+def door_frame(cab, s):
+    # El escalón y las guías de asiento quedan visibles al abrir.
+    cab.box(ink,(s*.517,.556,.95),(.563,.195,1.065),.042)
+    cab.box(metal,(s*.47,.775,.815),(.517,.287,.56),.05)
+    for x in (.208,.611):
+        cab.box(charcoal,(s*x,.878,.827),(.062,.084,.657),.015)
+    cab.box(metal,(s*.789,.491,.769),(.301,.046,.569),.012)
+    for i in range(3):
+        cab.box(ink,(s*(.746+.069*i),.517,.767),(.032,.011,.489),.005)
+    cab.box(metal,(s*.838,.97,.454),(.169,.993,.102),.018)
+    cab.rod(steel,[(s*.895,1.143,.488),(s*.895,1.143,.523),
+                   (s*.895,1.102,.523),(s*.895,1.102,.488)],.008,8)
+    # Labio interior del guardabarros y alojamiento de los pies.
+    cab.sweep(charcoal,[[(s*x,y-.016,z),(s*x,y-.111,z),(s*(x-.17),y-.111,z),
+                         (s*(x-.17),y-.016,z)] for x,(z,y) in
+                        zip((.903,.944,.963,.957,.953),THRESHOLD[1:])])
+    cab.box(charcoal,(s*.814,1.705,.462),(.122,.599,.078),.031,(0,0,s*9))
+    cab.box(metal,(s*.849,1.11,1.631),(.175,.735,.171),.021)
+    cab.rod(charcoal,[(s*.826,y,z) for z,y in [(.492,1.453),*THRESHOLD,(1.56,1.459)]],.027)
+    for y in (.992,1.395):
+        cab.box(metal,(s*.973,y,1.59),(.095,.089,.087),.013)
+        cab.rod(steel,[(s*1.014,y-.053,1.55),(s*1.014,y+.053,1.55)],.018)
+    cab.box(paint,(s*.963,1.468,1.601),(.104,.068,.105),.017)
+
+
 def cockpit(cab):
     # Butacas en dos cuerpos, cabezales en guías de metal y cinturones con hebilla.
     for s in (-1,1):
@@ -195,15 +367,13 @@ def cockpit(cab):
             cab.rod(belt,[(x-.2,1.233+j*.081,.619-j*.008),(x+.203,1.233+j*.081,.619-j*.008)],.006)
         cab.box(charcoal,(x-s*.328,1.063,.696),(.052,.169,.059))
         cab.box(orange,(x-s*.328,1.15,.696),(.051,.024,.063))
-        cab.box(metal,(s*.845,1.043,.81),(.061,.694,.873),.03)
-        cab.box(ink,(s*.818,1.079,.865),(.036,.461,.754),.017)
-        cab.box(leather,(s*.79,1.088,.829),(.091,.073,.363),.033)
-        cab.rod(steel,[(s*.808,1.245,1.01),(s*.755,1.245,1.027),(s*.754,1.245,1.179)],.014)
-        cab.box(charcoal,(s*.799,1.389,.827),(.069,.17,.782))
+        door_frame(cab, s)
         cab.box(metal,(s*.796,1.939,.392),(.062,.097,.076))
         cab.box(ink,(s*.788,1.407,.38),(.035,1.028,.071))
-    cab.box(charcoal,(0,1.316,1.561),(1.86,.282,.444),.079)
-    cab.box(metal,(0,1.441,1.57),(1.866,.065,.451),.031)
+    cab.box(ink,(0,.648,1.017),(1.417,.114,.804),.033)
+    cab.box(charcoal,(0,.939,1.485),(1.639,.62,.128),.043,(-6,0,0))
+    cab.box(charcoal,(0,1.316,1.561),(1.691,.282,.444),.079)
+    cab.box(metal,(0,1.441,1.57),(1.701,.065,.451),.031)
     for x in (-.512,.479):
         cab.box(ink,(x,1.468,1.568),(.336,.016,.107))
         for j in range(8):
@@ -296,14 +466,14 @@ def compartment(cab):
 def glazing(cab,windows):
     # Paneles laterales y puertas traseras inclinados igual que las superficies de Tripo.
     for s in [-1,1]:
-        for y,x,depth in [(1.473,.971,3.78),(2.038,.839,3.345)]:
-            cab.box(paint,(s*x,y,-.303),(.105,.066,depth),.021)
-            cab.rod(charcoal,[(s*x,y,-2.101),(s*x,y,1.277)],.038)
+        for y,x,end in [(1.473,.971,.505),(2.038,.839,1.369)]:
+            cab.box(paint,(s*x,y,(end-2.19)/2),(.105,.066,end+2.19),.021)
+            cab.rod(charcoal,[(s*x,y,-2.101),(s*x,y,end)],.036)
         for j,z in enumerate([.406,-.778,-1.976]):
             cab.box(paint,(s*.896,1.761,z),(.116,.684,.141 if j<2 else .226),.048,(0,0,s*11))
             cab.rod(charcoal,[(s*.973,1.459,z+.076),(s*.85,2.057,z+.076)],.023)
             cab.rod(charcoal,[(s*.973,1.459,z-.076),(s*.85,2.057,z-.076)],.023)
-        for low,high in [(-1.996,-.81),(-.768,.411),(.411,1.67)]:
+        for low,high in [(-1.996,-.81),(-.768,.411)]:
             sections = []
             for y,x,z in [(1.463,.965,high),(2.061,.839,min(high,1.251))]:
                 sections.append([(s*(x+dx),y,zz) for dx,zz in [(-.006,low),(.006,low),(.006,z),(-.006,z)]])
@@ -320,11 +490,6 @@ def glazing(cab,windows):
         cab.rod(paint,[(s*.939,1.461,1.649),(s*.819,2.046,1.214)],.079)
         cab.rod(charcoal,[(s*.873,1.476,1.698),(s*.771,2.056,1.282)],.041)
         cab.rod(charcoal,[(s*.938,1.464,1.604),(s*.829,2.053,1.167)],.031)
-        cab.rod(metal,[(s*.989,1.344,1.196),(s*1.164,1.4,1.295),(s*1.158,1.575,1.292)],.026)
-        cab.box(metal,(s*1.004,1.371,1.151),(.055,.213,.293),.027)
-        cab.box(charcoal,(s*1.033,1.372,1.188),(.047,.143,.119),.022)
-        cab.box(charcoal,(s*1.168,1.567,1.291),(.229,.214,.149),.052,(0,s*16,0))
-        cab.box(steel,(s*1.158,1.571,1.224),(.196,.18,.028),.012,(0,s*16,0))
         # Montantes de las dos puertas de atrás.
         cab.box(paint,(s*.792,1.757,-2.096),(.217,.644,.245),.063,(15,0,s*9))
         cab.rod(charcoal,[(s*.738,1.459,-2.286),(s*.711,2.053,-2.148)],.034)

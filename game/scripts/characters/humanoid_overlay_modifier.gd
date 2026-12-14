@@ -385,22 +385,26 @@ func _rotate_global(skel: Skeleton3D, idx: int, q: Quaternion) -> void:
 
 # Resolver hombro y codo sin alterar las longitudes del esqueleto importado.
 func _grip(sk: Skeleton3D, side: String, target: Vector3, pole: Vector3, weight: float) -> void:
-	if not (_bones.has(side+"UpperArm") and _bones.has(side+"LowerArm") and _bones.has(side+"Hand")):
+	_solve_limb(sk,side+"UpperArm",side+"LowerArm",side+"Hand",target,pole,weight)
+
+
+func _solve_limb(sk: Skeleton3D, upper: String, lower: String, tip: String, target: Vector3, pole: Vector3, weight: float) -> void:
+	if weight<=0. or not (_bones.has(upper) and _bones.has(lower) and _bones.has(tip)):
 		return
-	var shoulder := sk.get_bone_global_pose(_bones[side+"UpperArm"]).origin
-	var elbow := sk.get_bone_global_pose(_bones[side+"LowerArm"]).origin
-	var hand := sk.get_bone_global_pose(_bones[side+"Hand"]).origin
-	var a := shoulder.distance_to(elbow)
-	var b := elbow.distance_to(hand)
-	var dir := shoulder.direction_to(target)
+	var origin := sk.get_bone_global_pose(_bones[upper]).origin
+	var joint := sk.get_bone_global_pose(_bones[lower]).origin
+	var end := sk.get_bone_global_pose(_bones[tip]).origin
+	var a := origin.distance_to(joint)
+	var b := joint.distance_to(end)
+	var dir := origin.direction_to(target)
 	if dir.is_zero_approx() or minf(a,b)<.001:
 		return
-	var dist := clampf(shoulder.distance_to(target),absf(a-b)+.001,a+b-.0001)
+	var dist := clampf(origin.distance_to(target),absf(a-b)+.001,a+b-.0001)
 	var reach := (a*a+dist*dist-b*b)/(2.*dist)
 	var bend := (pole-dir*dir.dot(pole)).normalized()*sqrt(maxf(0.,a*a-reach*reach))
-	_aim(sk,side+"UpperArm",dir*reach+bend,weight)
-	elbow = sk.get_bone_global_pose(_bones[side+"LowerArm"]).origin
-	_aim(sk,side+"LowerArm",target-elbow,weight)
+	_aim(sk,upper,dir*reach+bend,weight)
+	joint = sk.get_bone_global_pose(_bones[lower]).origin
+	_aim(sk,lower,target-joint,weight)
 
 
 func _react(sk: Skeleton3D, up: Vector3, front: Vector3, left: Vector3) -> void:

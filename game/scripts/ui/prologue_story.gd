@@ -2,6 +2,7 @@ extends "res://scripts/ui/prologue_stage.gd"
 ## Planos 2 a 6. Todos los tiempos son locales al plano.
 const Room := preload("res://scripts/world/prologue_room.gd")
 const Street := preload("res://scripts/world/prologue_street.gd")
+const Passenger := preload("res://scripts/characters/vehicle_passenger.gd")
 const Reaction := preload("res://scripts/characters/prologue_reaction.gd")
 const Pet := preload("res://scripts/characters/prologue_tiimo.gd")
 const Phones := preload("res://scripts/characters/prologue_phones.gd")
@@ -84,11 +85,19 @@ func build() -> void:
 		sound.setup(panel,1.86 if panel==3 else ANSWER[panel])
 
 
-func present(t: float) -> void:
+func panoramic(t: float) -> bool:
+	return (panel==1 and t<Passenger.DEPART) or (panel==4 and t>=Passenger.EXIT)
+
+
+func present(clock: float) -> void:
+	var t := clock
 	if street:
-		street.present(t,lens)
-	if panel == 4:
-		return
+		var wide := panoramic(clock)
+		size = Vector2i(1475,624) if wide else Vector2i(1120,748)
+		street.present(clock,lens)
+		if panel==4 or wide:
+			return
+		t = clock-Passenger.DEPART
 	for pose in poses:
 		pose.time = t
 	for actor in players:

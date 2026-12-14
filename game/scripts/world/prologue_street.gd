@@ -7,6 +7,8 @@ const FAMILY := preload("res://assets/models/props/auto_familia.glb")
 const VAN := preload("res://assets/models/props/furgon_novatos.glb")
 const GLASS := preload("res://shaders/vehicle_glass.gdshader")
 const Face := preload("res://scripts/characters/facial_performance.gd")
+const Passenger := preload("res://scripts/characters/vehicle_passenger.gd")
+const Entrance := preload("res://scripts/world/prologue_entrance.gd")
 const ROAD_Y := -.27
 const CAST := {
 	"mama": preload("res://assets/models/characters/mama.glb"),
@@ -25,60 +27,9 @@ var faces: Array[Face] = []
 var poses: Array[Passenger] = []
 var actors: Array[Node3D] = []
 var last := 0.
-
-
-class Passenger extends "res://scripts/characters/farewell_pose.gd":
-	var van := false
-	var driver := false
-	var wheel := Transform3D.IDENTITY
-	var facing := .0
-
-	func _process_modification_with_delta(_dt: float) -> void:
-		var sk := get_skeleton()
-		var t := time
-		var turn := smoothstep(2.45,3.14,t)*(1.-smoothstep(4.26,4.88,t))
-		var glance := smoothstep(3.2,3.83,t)*(1.-smoothstep(5.22,5.82,t))
-		var nod := .062*sin(4.9*t)
-		var yaw := (.62*turn-.11) if not driver else -.52*glance
-		if not van:
-			yaw = (.13 if driver else -.12)*sin(t*1.88)-facing*1.22
-			_rotate_global(sk,sk.find_bone("Spine"),Quaternion(axis_up,-facing*.43))
-			_rotate_global(sk,sk.find_bone("Chest"),Quaternion(axis_up,-facing*.59))
-		var pitch := -.104+nod*(1. if not driver else .46)
-		_rotate_global(sk,sk.find_bone("Head"),Quaternion(axis_up,yaw)*Quaternion(axis_left,pitch))
-		var forward := axis_front.rotated(axis_up,facing*.61)
-		for side in ["Left","Right"]:
-			var s := 1. if side=="Left" else -1.
-			_aim(sk,side+"UpperLeg",forward-axis_up*.12,1.)
-			_aim(sk,side+"LowerLeg",-axis_up+forward*.21,1.)
-			if van and not driver and side=="Left":
-				# El acompañante señala la casa por encima del tablero.
-				var point := smoothstep(3.44,4.16,t)*(1.-smoothstep(5.41,6.02,t))
-				_aim(sk,"LeftUpperArm",axis_front*(.23+.63*point)-axis_up*(1.-1.04*point),1.)
-				_aim(sk,"LeftLowerArm",axis_front+axis_up*(1.13*point-.38)+axis_left*(.19+.21*point),1.)
-				_fingers(sk,"Left",.49*(1.-point))
-				for joint in ["Proximal","Intermediate","Distal"]:
-					var i := sk.find_bone("LeftIndex"+joint)
-					if i>=0:
-						var rest := sk.get_bone_rest(i).basis.get_rotation_quaternion()
-						sk.set_bone_pose_rotation(i,sk.get_bone_pose_rotation(i).slerp(rest,point))
-				var tip := sk.find_bone("LeftIndexDistal")
-				var base := sk.find_bone("LeftIndexProximal")
-				if point>0. and tip>=0 and base>=0:
-					var current := sk.get_bone_global_pose(base).origin.direction_to(sk.get_bone_global_pose(tip).origin)
-					var toward := (axis_front+axis_left*.72+axis_up*.4).normalized()
-					_rotate_global(sk,sk.find_bone("LeftHand"),Quaternion.IDENTITY.slerp(Quaternion(current,toward),point))
-			else:
-				_aim(sk,side+"UpperArm",axis_front*.34-axis_up,1.)
-				_aim(sk,side+"LowerArm",axis_front-axis_left*s*.46-axis_up*.28,1.)
-				_fingers(sk,side,.54)
-			if driver:
-				var offset := Vector3(s*.154,.104,.037) if van else Vector3(-s*.163,.112,-.035)
-				_grip(sk,side,sk.to_local(wheel*offset),axis_left*s-axis_up,1.-absf(facing))
-				_fingers(sk,side,.36*(1.-absf(facing)))
-		if not van:
-			var beat := sin(7.15*t+(0. if driver else 1.2))
-			_wave(sk,"Right" if driver else "Left",beat,1.-smoothstep(1.25,1.96,t),-facing*2.5,.53)
+var entrance: Entrance
+var model: Node3D
+var contacts: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -88,6 +39,10 @@ func _ready() -> void:
 	source.free()
 	_build_street()
 	_build_vehicle()
+	if van:
+		entrance = Entrance.new()
+		add_child(entrance)
+		entrance.hide()
 
 
 func _house(pos: Vector3) -> MeshInstance3D:
@@ -228,7 +183,7 @@ func _glow(parent: Node3D, pos: Vector3, diameter: float, tint: Color) -> void:
 func _build_vehicle() -> void:
 	add_child(vehicle)
 	vehicle.add_child(chassis)
-	var model := (VAN if van else FAMILY).instantiate() as Node3D
+	model = (VAN if van else FAMILY).instantiate() as Node3D
 	chassis.add_child(model)
 	var glass := ShaderMaterial.new()
 	glass.shader = GLASS
@@ -260,6 +215,8 @@ func _build_vehicle() -> void:
 	if van:
 		_light(chassis,Vector3(-.74,2.64,3.7),"#b5daff",2.24,5.24)
 		_light(chassis,Vector3(-.12,1.55,1.44),"#ffb472",.36,1.45)
+		for s: float in [-1.,1.]:
+			_light(chassis,Vector3(s*2.76,2.61,.07),"#a8d4ff",.89,3.14)
 		_passenger("ladron_novato_1",false)
 		_passenger("ladron_novato_2",true)
 	else:
@@ -292,51 +249,90 @@ func _passenger(id: String, driver: bool) -> void:
 	pose.driver = driver
 	sk.add_child(pose)
 	pose.setup_from_skeleton(sk)
+	var hinge := model.find_child("PuertaPosX" if actor.position.x>0. else "PuertaNegX",true,false)
+	pose.bind_vehicle(actor,player,hinge)
 	poses.append(pose)
+	var contact := Node3D.new()
+	vehicle.add_child(contact)
+	HOME.contact(contact,Vector3.ZERO,Vector2(.68,.47))
+	contacts.append(contact)
 	var face := Face.new()
 	face.bind(sk,actor,id,true)
 	face.blink_time = 1.46 if driver else 2.41
 	faces.append(face)
 
 
-func present(t: float, lens: Camera3D) -> void:
+func present(clock: float, lens: Camera3D) -> void:
+	var t := clock if van else maxf(clock-Passenger.DEPART,0.)
+	var dt := clock-last
 	var distance := .0
 	if van:
 		# La suspensión cede al frenar y vuelve al reposo antes del diálogo.
 		distance = -3.84*pow(1.-clampf(t/2.21,0.,1.),2.)
 		vehicle.position = Vector3(0,0,distance)
 		chassis.rotation.x = .036*exp(-pow((t-2.13)*4.4,2.))-.012*exp(-pow((t-2.49)*5.6,2.))
-		var dolly := smoothstep(1.53,4.72,t)
-		lens.position = Vector3(-3.6+.96*t/6.5+2.23*dolly,1.19+.59*dolly,7.-2.67*dolly)
-		lens.look_at(Vector3(-.01,1.286+.4*dolly,.683+distance*.61))
-		lens.fov = 28.4+4.91*dolly
+		entrance.visible = t>=Passenger.EXIT
+		if entrance.visible:
+			_van_camera(lens,t-Passenger.EXIT)
+		else:
+			var dolly := smoothstep(1.53,4.72,t)
+			lens.position = Vector3(-3.6+.96*t/6.5+2.23*dolly,1.19+.59*dolly,7.-2.67*dolly)
+			lens.look_at(Vector3(-.01,1.286+.4*dolly,.683+distance*.61))
+			lens.fov = 28.4+4.91*dolly
 	else:
-		# El auto parte despacio y acelera cuando los dos vuelven a mirar la calle.
+		# El conductor termina de saludar antes de arrancar.
 		distance = -.12*t-.571*pow(maxf(.0,t-1.72),2.)
-		# Mantener los dos espejos dentro del carril al pasar entre los estacionados.
 		var correction := exp(.41*distance)
 		vehicle.position = Vector3(.072*(1.-correction),ROAD_Y,-6.0+distance)
 		vehicle.rotation.y = atan(-.02952*correction)
-		lens.position = Vector3(0,1.3,3.3)
-		lens.look_at(Vector3(0,1.3,0))
-		lens.fov = 34.
+		if clock<Passenger.DEPART:
+			_family_camera(lens,clock)
+		else:
+			lens.position = Vector3(0,1.3,3.3)
+			lens.look_at(Vector3(0,1.3,0))
+			lens.fov = 34.
 	for tire in wheels:
 		tire.rotation.x = distance/(.382 if van else .354)
-	for i in players.size():
-		var dt := t-last
-		poses[i].time = t
-		poses[i].wheel = chassis.global_transform.translated_local(Vector3(.418,1.455,1.185) if van else Vector3(-.389,1.016,-.511))
-		players[i].advance(dt)
+	for i in poses.size():
+		poses[i].present(clock,dt)
+		var pos := actors[i].position
+		contacts[i].position = Vector3(pos.x,0.,pos.z)
+		contacts[i].visible = poses[i].standing>.63
 		if van:
 			var speaks := smoothstep(2.89,3.08,t)*(1.-smoothstep(5.89,6.12,t))
 			var phrase := (.52+.31*sin(19.*t)+.15*sin(11.1*t))*smoothstep(.016,.141,absf(t-4.197))
 			var mood := Vector3(0.,0.,.57) if i==0 else Vector3(0.,.26,.37)
 			faces[i].speak(dt,speaks*phrase if i==0 else 0.,mood)
 		else:
-			var turn := smoothstep(1.49-i*.22,2.69-i*.36,t)
-			var side := -1. if i==0 else 1.
-			poses[i].facing = side*(1.-turn)
-			actors[i].rotation.y = side*PI-poses[i].facing*.61
-			actors[i].position.x = -side*(.409-.123*(1.-turn))
 			faces[i].speak(dt,0.)
-	last = t
+	last = clock
+
+
+func _shot(lens: Camera3D, eye: Vector3, focus: Vector3, fov: float) -> void:
+	lens.global_position = vehicle.to_global(eye)
+	lens.look_at(vehicle.to_global(focus),vehicle.global_basis.y)
+	lens.fov = fov
+
+
+func _family_camera(lens: Camera3D, t: float) -> void:
+	if t<1.65:
+		_shot(lens,Vector3(.22,1.79,6.17-.32*t),Vector3(0,1.11,.86),34.)
+	elif t<3.27:
+		var glide := (t-1.65)/1.62
+		_shot(lens,Vector3(3.82,1.42,2.39-.72*glide),Vector3(1.21,.84,.01),37.)
+	else:
+		var glide := smoothstep(3.27,5.6,t)
+		_shot(lens,Vector3(-3.48,1.35,1.71-1.64*glide),Vector3(-.89,.83+.35*glide,-.2),37.-12.*glide)
+
+
+func _van_camera(lens: Camera3D, t: float) -> void:
+	if t<1.93:
+		_shot(lens,Vector3(-3.83,1.59,-1.22+.53*t),Vector3(-1.05,1.05,.87),40.)
+	elif t<3.76:
+		_shot(lens,Vector3(3.92,1.34,-1.87+.6*(t-1.93)),Vector3(1.24,.9,.83),37.)
+	elif t<6.69:
+		var u := t-3.76
+		_shot(lens,Vector3(-.23,1.13,5.67+.72*u),Vector3(.0,1.09-.07*u,.97+1.24*u),34.)
+	else:
+		var u := smoothstep(6.69,9.47,t)
+		_shot(lens,Vector3(.27+.48*u,1.78+.17*u,1.64+1.58*u),Vector3(.0,.85+.58*u,5.03+2.69*u),51.-4.*u)

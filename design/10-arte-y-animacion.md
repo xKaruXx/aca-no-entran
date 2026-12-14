@@ -2,22 +2,22 @@
 
 ## Cómo revisar el resultado
 
-Desde el menú elegí el Acto 1. Las seis viñetas cubren la despedida, la partida de los padres, el apagón, los teléfonos, la camioneta y el pacto de los hermanos. Se basan en la [historia](01-historia-y-mundo.md). Duran unos 36 segundos en total. Se puede avanzar con A, Enter, Espacio o clic, y saltar con B, Inicio, Esc o el botón en pantalla. Reintentar desde los resultados va directo a la preparación.
+Desde el menú elegí el Acto 1. Las seis viñetas cubren la despedida, la partida de los padres, el apagón, los teléfonos, la camioneta y el pacto de los hermanos. Se basan en la [historia](01-historia-y-mundo.md). Duran unos 51 segundos en total. Se puede avanzar con A, Enter, Espacio o clic, y saltar con B, Inicio, Esc o el botón en pantalla. Reintentar desde los resultados va directo a la preparación.
 
 Las seis viñetas se animan en Godot. El [arte original](../game/assets/ui/prologo.png) queda como referencia de composición. El [cómic](../game/scripts/ui/comic_prologue.gd) monta un [mundo 3D independiente](../game/scripts/ui/prologue_stage.gd) por toma y dibuja encima los diálogos, los horarios y los botones. Conserva las claves `PRO_LINE_00` a `PRO_LINE_11` de [translations.csv](../game/localization/translations.csv). El motor del auto y el relé se oyen desde el barrio. El [aullido, el aviso del celular y el interruptor](../game/scripts/ui/prologue_sound.gd) siguen a los personajes y terminan al cambiar de viñeta.
 
 | Hora | Duración | Qué mirar |
 |---|---|---|
 | 20:30 | 8,5 s | Mamá y papá se despiden en la entrada. Constantino responde al saludo. |
-| 20:31 | 5,5 s | El familiar se aleja. Los gemelos se vuelven hacia Tiimo en la ventana. |
+| 20:31 | 11,05 s | Mamá y papá abren, suben y cierran las puertas. Se despiden por la luneta. Los gemelos se vuelven hacia Tiimo en la ventana. |
 | 20:36 | 4,8 s | Se apagan la lámpara y las ventanas de los vecinos. Los chicos se sobresaltan y Tiimo se apoya en la puerta. |
 | 20:38 | 5,5 s | Máximo baja el auricular y Constantino revisa el celular. Los dos escuchan algo afuera. |
-| 20:42 | 6,5 s | Frena la camioneta sin luces. Un novato señala la casa y el otro mantiene las manos sobre el volante. |
+| 20:42 | 15,65 s | Frena la camioneta sin luces. Después de hablar, los novatos bajan, cierran y se acercan al porche. |
 | 20:45 | 5 s | Máximo dibuja en su cuaderno, Constantino enciende la linterna y Tiimo se suma al pacto. |
 
 Los tiempos de respuesta y la dirección de las últimas cinco tomas están en [prologue_story.gd](../game/scripts/ui/prologue_story.gd). La [escena de los teléfonos](../game/scripts/characters/prologue_phones.gd) y el [pacto](../game/scripts/characters/prologue_pact.gd) guían las manos desde los objetos. [Tiimo](../game/scripts/characters/prologue_tiimo.gd) usa sus huesos sin activar la IA de la partida.
 
-Ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/prologue_check.tscn` para reproducir el prólogo de corrido. Comprueba la liberación de cada toma, los cambios de luz, los ocupantes de la camioneta y el paso único a preparación. Para probar el avance con los dos mandos simulados usá `pads_check.tscn` en la misma carpeta.
+Ejecutá `godot --headless --fixed-fps 60 --path game res://scenes/tests/prologue_check.tscn` para reproducir el prólogo de corrido. Comprueba la liberación de cada toma, los cambios de luz, la apertura y el cierre de las cuatro puertas, la distancia entre dedos y manijas, la caminata al porche y el paso único a preparación. Para probar el avance con los dos mandos simulados usá `pads_check.tscn` en la misma carpeta.
 
 ## Despedida en la entrada
 
@@ -32,7 +32,7 @@ Los dos archivos se copian con el mismo nombre a `game/assets/models/characters/
 
 ## Calle y vehículos
 
-El prólogo usa el [familiar rojo](vehiculos/Familiar.blend) y el [furgón de los novatos](vehiculos/Furgon.blend). En Blender, los fotogramas 1 a 4 cambian la cámara entre el frente, el tablero, el equipaje o la carga y la parte trasera. Los mapas de 2048 × 2048 están dentro de cada archivo. La colección Estudio contiene las luces y las cámaras de revisión.
+El prólogo usa el [familiar rojo](vehiculos/Familiar.blend) y el [furgón de los novatos](vehiculos/Furgon.blend). En Blender, los fotogramas 1 a 4 cambian la cámara entre el frente, el tablero, el equipaje o la carga y la parte trasera. Desde el fotograma 5 hasta el 68 se ve el giro de las puertas. Para inspeccionarlas abiertas, andá al fotograma 29. Los mapas de 2048 × 2048 están dentro de cada archivo. La colección Estudio contiene las luces y las cámaras de revisión.
 
 - El [familiar](vestir_familiar.py) parte de [la versión con pintura](auto_familia%20%281%29.glb). Recorta el parabrisas, seis ventanillas y la luneta sobre la malla original. El [interior](interior_familia.py) incluye las dos filas de asientos, instrumental, paneles, volante a la izquierda y equipaje.
 - El [furgón](vestir_furgon.py) conserva los mapas de color, normales y rugosidad con metalicidad de [la versión con texturas](rusty%20van%203d%20model.glb). El parabrisas curvo permite ver el gesto del acompañante. Detrás de las butacas hay una zona de carga con cajas, rejillas, mantas y correas.
@@ -45,7 +45,11 @@ godot --headless --path game --import
 godot --headless --path game --fixed-fps 60 res://scenes/tests/prologue_check.tscn
 ```
 
-Para exportar cambios manuales, seleccioná las mallas del vehículo sin la colección Estudio y exportá a `auto_familia.glb` o `furgon_novatos.glb` con Y hacia arriba, sin animaciones. Conservá los orígenes de las cuatro ruedas y el material `Cristal`. [La calle](../game/scripts/world/prologue_street.gd) separa las ruedas de la suspensión, las hace girar según el recorrido y aplica [reflejos del cielo](../game/shaders/vehicle_glass.gdshader) a los vidrios. Los ocupantes mantienen sus esqueletos y ajustan el agarre al volante de cada vehículo.
+Para exportar cambios manuales, volvé al fotograma 1 y seleccioná las mallas y los nodos vacíos del vehículo sin la colección Estudio y exportá a `auto_familia.glb` o `furgon_novatos.glb` con Y hacia arriba, sin animaciones. Conservá los orígenes de las cuatro ruedas y el material `Cristal`. [La calle](../game/scripts/world/prologue_street.gd) separa las ruedas de la suspensión, las hace girar según el recorrido y aplica [reflejos del cielo](../game/shaders/vehicle_glass.gdshader) a los vidrios. Los ocupantes mantienen sus esqueletos y ajustan el agarre al volante de cada vehículo.
+
+Cada puerta gira sobre su bisagra y arrastra su ventanilla, espejo y forro. Conservá las ramas `PuertaNegX` y `PuertaPosX` con los marcadores `Tirador` y `Agarre`. El [pasajero](../game/scripts/characters/vehicle_passenger.gd) combina los clips de marcha y reposo con cinemática inversa de dos huesos. Sigue la manija con la mano y levanta cada tobillo en un arco independiente. El suelo de la toma es plano en las coordenadas del vehículo. Los objetivos de apoyo usan ese plano y el umbral del modelo.
+
+Las acciones de la [calle](../game/scripts/world/prologue_street.gd) ocupan el ancho del cómic. La apertura, el portazo y las pisadas [se oyen al mover la puerta o apoyar el pie](../game/scripts/ui/vehicle_foley.gd). Los novatos terminan en el camino de la [entrada de la casa](../game/scripts/world/prologue_entrance.gd), antes del primer escalón. Este recorrido es parte de la cinemática y queda separado de la IA y del tiempo de preparación.
 
 El [modelo de la cuadra](prologue_street.py) sigue aportando las fachadas y el auto que pasa durante la partida.
 

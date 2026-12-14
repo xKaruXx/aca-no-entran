@@ -250,6 +250,136 @@ def fragments(mesh):
     return pieces
 
 
+# Proyección lateral de la junta. Se usa la misma frontera para las dos piezas
+# de chapa, incluida la curva superior, sin tapar el vano con una copia fija.
+DOOR = [(575,46),(630,46),(671,51),(713,65),(762,92),(799,120),(820,142),
+        (846,178),(863,207),(873,238),(876,335),(871,393),(865,405),(850,408),
+        (614,408),(598,404),(592,395)]
+
+
+class Door:
+    def __init__(self, sign, tree):
+        self.sign = sign
+        self.name = 'NegX' if sign<0 else 'PosX'
+        self.sheet, self.panes, self.rims, self.liner = Part(), Part(), Part(), Part()
+        self.tree = tree
+        self.edges = [(u,v,x-u,y-v) for (u,v),(x,y) in zip(DOOR, DOOR[1:]+DOOR[:1])]
+
+    def separate(self, poly, chassis):
+        if (max(-self.sign*p[0] for p in poly)<.14 or
+                max(p[1] for p in poly)<.08 or min(p[1] for p in poly)>.4 or
+                max(p[2] for p in poly)<-.057 or min(p[2] for p in poly)>.206):
+            chassis.add(poly,main)
+            return
+        # Las caras del piso suben por detrás del zócalo exterior. Deben
+        # permanecer en el auto, aunque coincidan con la proyección del borde.
+        poly, off = cut(poly,lambda p:-self.sign*p[0]-.226+max(0.,p[1]-.207)*.54)
+        if len(off)>=3:
+            chassis.add(off,main)
+        if len(poly)<3:
+            return
+        if any(all(du*(501-1152*p[1]-v)<dv*(640+1152*p[2]-u) for p in poly)
+               for u,v,du,dv in self.edges):
+            chassis.add(poly,main)
+            return
+        for u,v,du,dv in self.edges:
+            poly, off = cut(poly,lambda p:du*(501-1152*p[1]-v)-dv*(640+1152*p[2]-u))
+            if len(off)>=3:
+                chassis.add(off,main)
+            if len(poly)<3:
+                return
+        self.sheet.add(poly,main)
+        # Cara interior detrás del guarnecido y de los montantes. Cerca del
+        # vidrio el grosor disminuye hasta coincidir con su junta.
+        inner = []
+        for x,y,z,*_ in reversed(poly):
+            inset = .010+.013*min(1,max(0,(.258-y)*19))
+            inner.append((x+self.sign*inset,y,z))
+        self.liner.add(inner,rubber)
+
+    def surround(self, moving, fixed):
+        # Pliegues del canto, junta y contramarco, apoyados sobre la chapa
+        # curva de Tripo. Cada sección queda en el lado correcto de la junta.
+        s = self.sign
+        edge, surround = [], []
+        for u,v,du,dv in self.edges:
+            steps = math.ceil(math.hypot(du,dv)/(23 if v>235 and v+dv>235 else 16))
+            for i in range(steps):
+                a,b = u+du*i/steps,v+dv*i/steps
+                z,y = (640-a)*LENGTH/1152,(501-b)*LENGTH/1152
+                ray = (-s,y/LENGTH,-z/LENGTH)
+                hit = self.tree.ray_cast(ray,(s,0,0))[0]
+                assert hit and -s*hit.x>.14, (self.name,a,b,hit)
+                x = -s*hit.x*LENGTH
+                y -= .006*LENGTH+.0195*z
+                depth = .048+.064*min(1,max(0,(1.135-y)*4.25))
+                # Vector hacia el centro de la puerta en el plano YZ.
+                dy, dz = .99-y,-.34-z
+                def section(points):
+                    return [(s*(x-offset),y+rate*dy,z+rate*dz) for offset,rate in points]
+                edge.append(section([(-.002,.002),(.008,.001),(depth,.004),
+                                     (depth,.036),(.019,.021),(.002,.011)]))
+                surround.append(section([(-.003,-.001),(.007,-.002),(depth+.028,-.007),
+                                         (depth+.021,-.042),(.006,-.014)]))
+        moving.loft('Laca',edge,True)
+        moving.cord('Goma',[row[2] for row in edge],.009,6,True)
+        fixed.loft('Laca',surround,True)
+        fixed.cord('Goma',[row[2] for row in surround],.012,6,True)
+        fixed.cord('Goma',[row[0] for row in surround],.004,5,True)
+
+    def assemble(self, mats, fixed):
+        from interior_familia import _Grupo
+        s, name = self.sign, self.name
+        moving = _Grupo(mats)
+        self.surround(moving,fixed)
+        fixed.box((s*.915,.362,-.334),(.199,.099,1.096),'Goma',.025)
+        fixed.box((s*.922,.409,-.335),(.098,.014,.793),'Metal',.006)
+        fixed.box((s*.905,.734,.235),(.131,.685,.097),'Laca',.036)
+        fixed.box((s*.904,.739,-.92),(.114,.699,.102),'Laca',.026)
+        for h in (.538,.941):
+            fixed.box((s*.978,h,-.891),(.051,.104,.069),'Metal')
+            moving.box((s*.976,h,-.828),(.054,.063,.104),'Metal')
+            fixed.cord('Goma',[(s*.99,h-.057,-.867),(s*.99,h+.057,-.867)],.017,10)
+        fixed.cord('Metal',[(s*.963,.874,.211),(s*.943,.874,.171),
+                            (s*.943,.921,.171),(s*.963,.921,.211)],.009,8)
+        moving.box((s*.938,.896,.165),(.064,.101,.023),'Goma')
+        moving.box((s*.942,.899,.178),(.032,.043,.009),'Metal')
+        # Manija exterior en relieve, con dos apoyos sobre la chapa.
+        for z in (-.035,.122):
+            moving.box((s*1.028,1.02,z),(.054,.047,.046),'Laca',.014)
+        moving.cord('Laca',[(s*1.043,1.02,-.035),(s*1.071,1.02,-.022),
+                            (s*1.084,1.02,.005),(s*1.084,1.02,.092),
+                            (s*1.073,1.02,.112),(s*1.043,1.02,.122)],.023,10)
+        moving.box((s*1.104,1.024,.05),(.009,.016,.113),'Metal',.004)
+        moving.finish('Herrajes'+name)
+        moving.geo.free()
+
+        def empty(label, x, y, z):
+            obj = bpy.data.objects.new(label,None)
+            bpy.context.collection.objects.link(obj)
+            obj.empty_display_size = .045
+            obj.location = (s*x,-z,y)
+            return obj
+        pivot = empty('Puerta'+name,.99,.78,-.867)
+        for obj in [self.sheet.finish('Chapa'+name), self.panes.finish('Vidrio'+name),
+                    self.rims.finish('Marco'+name), self.liner.finish('Forro'+name),
+                    moving.objects[0], bpy.data.objects['CabinaPanel'+name],
+                    empty('Tirador',1.084,1.02,.055), empty('Agarre',.76,.862,-.295)]:
+            obj.parent = pivot
+            obj.location -= pivot.location
+
+
+def assemble_doors(doors):
+    from interior_familia import _Grupo
+    mats = {'Laca':shader('Canto granate',(144,39,48),.37,.14),
+            'Goma':rubber, 'Metal':bpy.data.materials['Int_Metal']}
+    fixed = _Grupo(mats)
+    for door in doors.values():
+        door.assemble(mats,fixed)
+    fixed.finish('Umbrales')
+    fixed.geo.free()
+
+
 def prepare():
     data = source.data
     coords = [(v.co.x,v.co.z,-v.co.y) for v in data.vertices]
@@ -259,6 +389,7 @@ def prepare():
     for s in [1,-1]:
         windows.extend(Window(c,s,0,tree) for c in SIDE)
     finish,panes,rims = Part(),Part(),Part()
+    doors = {s:Door(s,tree) for s in (-1,1)}
     wheels = defaultdict(Part)
     uv = data.uv_layers.active.data
     ns = data.corner_normals
@@ -278,16 +409,24 @@ def prepare():
             continue
         if count in (46,57) and abs(x)<.075 and z<-.46:
             continue
+        door = doors[-1 if x>0 else 1]
+        if count in (116,117) and abs(x)>.19 and .12<z<.19:
+            door.sheet.add(poly,main)
+            continue
         pieces = [poly]
         if count>1000:
             for win in windows:
                 pieces = [q for tri in pieces for q in win.subtract(tri)]
         for patch in pieces:
-            finish.add(patch,main)
+            door.separate(patch,finish)
     assert len(wheels)==4, 'Comprobar las islas de las ruedas de la exportación'
     finish.finish('Familiar')
     for win in windows:
-        win.build(panes,rims)
+        if win.points is SIDE[-1]:
+            door = doors[-win.side]
+            win.build(door.panes,door.rims)
+        else:
+            win.build(panes,rims)
     panes.finish('Ventanas')
     rims.finish('Marcos')
     for name,wheel in wheels.items():
@@ -295,7 +434,7 @@ def prepare():
         center = Vector((positions.min(0)+positions.max(0))*.5)
         wheel.finish('Rueda'+name,center)
     bpy.data.objects.remove(source,do_unlink=True)
-    return windows
+    return windows,doors
 
 
 def accessories(rear):
@@ -382,12 +521,13 @@ def accessories(rear):
     decals.geo.free()
 
 
-frames = prepare()
+frames,doors = prepare()
 
 sys.dont_write_bytecode = True
 sys.path.insert(0,str(INPUT.parent))
 from interior_familia import construir
 construir()
+assemble_doors(doors)
 accessories(frames[1])
 bpy.ops.export_scene.gltf(filepath=str(OUTPUT), export_format='GLB', export_yup=True,
                           export_animations=False, export_materials='EXPORT',export_tangents=False)

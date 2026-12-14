@@ -10,7 +10,7 @@ const INK := Color("#101325")
 const PAPER := Color("#fff7df")
 const GOLD := Color("#ffbe45")
 const HOURS := ["20:30","20:31","20:36","20:38","20:42","20:45"]
-const SECONDS := [8.5,5.5,4.8,5.5,6.5,5.0]
+const SECONDS := [8.5,Story.Passenger.DEPART+5.5,4.8,5.5,Story.Passenger.END,5.0]
 const CAST := [
 	["PRO_MOM","PRO_DAD"], ["CHAR_MAXIMO","CHAR_CONSTANTINO"],
 	["CHAR_CONSTANTINO","CHAR_TIIMO"], ["CHAR_MAXIMO","CHAR_CONSTANTINO"],
@@ -52,10 +52,12 @@ func _show_panel() -> void:
 	stage.panel = panel
 	add_child(stage)
 	if panel > 0 and is_instance_valid(_street):
-		_street.comic_sound(-1 if panel==2 else panel)
+		_street.comic_sound(-1 if panel in [1,2] else panel)
 
 
 func _process(delta: float) -> void:
+	if panel==1 and elapsed<Story.Passenger.DEPART and elapsed+delta>=Story.Passenger.DEPART and is_instance_valid(_street):
+		_street.comic_sound(panel)
 	if panel==2 and elapsed<Story.Room.CUT and elapsed+delta>=Story.Room.CUT and is_instance_valid(_street):
 		_street.comic_sound(panel)
 	elapsed += delta
@@ -132,7 +134,8 @@ func _text(at: Vector2, value: String, pixels: int, color: Color) -> void:
 func _speech(index: int) -> void:
 	var cue: float = Family.DAD_CUE if panel==0 else Story.ANSWER[panel]
 	var first := .74 if panel==2 else .12
-	var t := clampf((elapsed - (first if index == 0 else cue))/.24,0,1)
+	var start := Story.Passenger.DEPART if panel==1 else 0.
+	var t := clampf((elapsed-start-(first if index == 0 else cue))/.24,0,1)
 	if t <= 0:
 		return
 	var who: String = CAST[panel][index]
@@ -166,16 +169,18 @@ func _draw() -> void:
 	_box(Rect2(39,26,311,57),GOLD,6)
 	_text(Vector2(64,64),tr("PRO_FRIDAY").to_upper()+"    /    "+HOURS[panel],27,INK)
 	_text(Vector2(860,67),tr("GAME_TITLE").to_upper(),33,PAPER)
-	_box(Rect2(37,96,773,525),PAPER,8)
-	var frame := Rect2(50,109,747,499)
+	var wide := stage is Story and (stage as Story).panoramic(elapsed)
+	var frame := Rect2(50,109,1180 if wide else 747,499)
+	_box(frame.grow(13),PAPER,8)
 	var night := 1. if panel in [3,4] else 0.
 	if panel == 2:
 		night = smoothstep(Story.Room.CUT-.02,Story.Room.CUT+.05,elapsed)
 	var tint := Color("#aacbff") if panel==2 else Color("#d4e6ff")
 	draw_texture_rect(stage.get_texture(),frame,false,Color.WHITE.lerp(tint,night))
 	draw_texture_rect(shade,frame,false,Color(1.,1.,1.,.63+night*.37))
-	_speech(0)
-	_speech(1)
+	if not wide:
+		_speech(0)
+		_speech(1)
 	for i in HOURS.size():
 		var rect := Rect2(45+i*80,666,70,9)
 		draw_rect(rect,Color("#515e7f"))

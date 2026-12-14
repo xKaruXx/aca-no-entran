@@ -1,5 +1,9 @@
 extends Node
 ## Ejecución automática de las seis escenas. Los botones se cubren en house_check y pads_check.
+const Passenger := preload("res://scripts/characters/vehicle_passenger.gd")
+const PROBES := {1:[.32,2.74,3.44,5.47],4:[3.,7.82,8.22,10.49,12.25,15.46]}
+var sampled_actions := 0
+var contacts := {}
 var starts := 0
 var checks := 0
 var errors := 0
@@ -29,10 +33,52 @@ func _vehicle(street: Node3D, van: bool) -> void:
 	check(paint!=null and paint.albedo_texture!=null,"textura de carrocería "+asset)
 	if van:
 		check(paint!=null and paint.normal_texture!=null and paint.roughness_texture!=null,"mapas PBR del furgón")
+	for pose: Passenger in street.poses:
+		check(pose.door.is_ancestor_of(pose.inside) and pose.door.is_ancestor_of(pose.outside),"manijas en la bisagra")
+		var pane := pose.door.find_child("Vidrio*",true,false) as MeshInstance3D
+		check(pane!=null and pane.get_active_material(0) is ShaderMaterial,"ventanilla móvil")
+		pose.modification_processed.connect(_contact.bind(pose))
 	if street.wheels.size()==4:
 		wheel_start = street.wheels[0].basis
 		for tire in street.wheels:
 			check(tire.get_parent()==street.vehicle and absf(tire.position.y-tire.get_aabb().size.y*.5)<.003,"eje sobre el piso "+str(tire.name))
+
+
+func _contact(pose: Passenger) -> void:
+	# Medir antes de que Skeleton3D restaure la pose base del AnimationPlayer.
+	if maxf(pose.reach,pose.pull)<.99:
+		return
+	var external := pose.reach>0.
+	var point := pose.outside if external else pose.inside
+	var key := pose.actor+str(external)
+	var sk := pose.get_skeleton()
+	var gap := INF
+	for hand in ["Left","Right"]:
+		var finger := sk.find_bone(hand+"MiddleProximal")
+		var palm := sk.to_global(sk.get_bone_global_pose(finger).origin)
+		gap = minf(gap,palm.distance_to(point.global_position))
+	contacts[key] = maxf(contacts.get(key,0.),gap)
+
+
+func _doors(stage, p: int, probe: int) -> void:
+	var street = stage.street
+	for pose: Passenger in street.poses:
+		var outside := absf(pose.body.position.x)>1.22
+		match probe:
+			0:
+				check(outside==(p==1) and is_zero_approx(pose.open),"posición inicial")
+			1:
+				check(pose.open>.96 and absf(pose.door.rotation.y)>1.,"apertura completa")
+				check(stage.size.x>1400 and is_equal_approx(street.vehicle.position.z,opening.z if p==1 else 0.),"vehículo detenido en plano amplio")
+			2:
+				check(pose.standing>0. and pose.standing<1. and pose.open>.9,"paso animado por el umbral")
+			3:
+				check(is_zero_approx(pose.door.rotation.y) and outside==(p==4),"cierre tras subir o bajar")
+			4:
+				check(pose.walking and pose.body.position.z>1.65,"caminata de los dos novatos")
+			5:
+				check(street.entrance.visible and pose.body.position.z>6.25 and pose.body.position.z<7.7,"los dos llegan al porche")
+	sampled_actions += 1
 
 
 func _ready() -> void:
@@ -46,7 +92,8 @@ func _ready() -> void:
 	hud._on_menu_play_pressed()
 	var comic = hud._comic
 	var sampled := false
-	for frame in 2600:
+	var probe := 0
+	for frame in 3700:
 		await get_tree().process_frame
 		if not is_instance_valid(comic):
 			break
@@ -60,6 +107,7 @@ func _ready() -> void:
 			check(GameState.in_prologue and GameState.phase==GameState.PHASE_MENU,"preparación detenida")
 			check(stage.panel==p and stage.own_world_3d and stage.get_camera_3d()==stage.lens,"cámara privada %d"%p)
 			sampled = false
+			probe = 0
 			if p in [1,4]:
 				opening = stage.street.vehicle.position
 				check(stage.street.wheels.size()==4 and stage.street.actors.size()==2,"ocupantes y ruedas")
@@ -68,7 +116,10 @@ func _ready() -> void:
 				check(stage.room.warm.light_energy>1.,"living iluminado")
 			if p==5:
 				check(not stage.closeup.glow.visible,"linterna apagada")
-		if comic.elapsed<3.23 or sampled:
+		if PROBES.has(p) and probe<PROBES[p].size() and comic.elapsed>=PROBES[p][probe]:
+			_doors(stage,p,probe)
+			probe += 1
+		if comic.elapsed<(Passenger.DEPART+3.23 if p==1 else 3.23) or sampled:
 			continue
 		sampled = true
 		if p in [1,4] and stage.street.wheels.size()==4:
@@ -95,6 +146,10 @@ func _ready() -> void:
 			5:
 				check(stage.closeup.glow.visible and stage.closeup.planner.book.is_inside_tree(),"linterna y cuaderno")
 	check(visited==[0,1,2,3,4,5],"seis planos en orden")
+	check(sampled_actions==PROBES[1].size()+PROBES[4].size(),"recorrido de las cuatro puertas")
+	check(contacts.size()==8,"dos agarres de cada ocupante")
+	for handle in contacts:
+		check(contacts[handle]<.145,"contacto %s a %.3f m"%[handle,contacts[handle]])
 	check(previous!=null and previous.get_ref()==null and hud._comic==null,"liberar el prólogo")
 	check(not GameState.in_prologue and starts==1 and GameState.phase==GameState.PHASE_PREP,"paso único a la preparación")
 	print("CHECKS ",checks," ERRORS ",errors)
