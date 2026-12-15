@@ -206,10 +206,17 @@ func _room(r: Dictionary, layer: Node3D) -> void:
 	if r.id not in ["pa","ss","aa","hall","aseo","baño"]:
 		_label(room,center + Vector3.UP * 0.16, r.name)
 	for i in 2:
-		_outline(int(r.floor),true,r.x+i*w,r.z,d)
-		_outline(int(r.floor),false,r.z+i*d,r.x,w)
+		_outline(r,true,r.x+i*w,r.z,d,i==0)
+		_outline(r,false,r.z+i*d,r.x,w,i==0)
 	_furnish(room,r.id,w,d)
 	details.dress(room,r.id,w,d)
+	if r.id in ["cocina","garage"]:
+		var kitchen: bool = r.id == "cocina"
+		var high := preload("res://scripts/world/team_lift.gd").new()
+		var fixture: Node3D = room.get_node("Alacena" if kitchen else "BancoTrabajo")
+		high.position = fixture.position + Vector3(.48 if kitchen else .22,0,.37 if kitchen else .42)
+		high.clock = kitchen
+		room.add_child(high)
 	if _id_in_supplies(r.id):
 		var supply := Vector3(w-1.05,0,.82)
 		if r.id == "altillo": supply = Vector3(2.97,0,.79)
@@ -268,12 +275,14 @@ func _supply(root: Node3D, at: Vector3, id: String) -> void:
 
 
 # Compartir los tramos de medianera. Abrir únicamente las puertas de las áreas habilitadas.
-func _outline(f: int, vertical: bool, line: float, start: float, length: float) -> void:
-	var key := Vector3i(f, int(vertical), int(line))
+func _outline(room: Dictionary, vertical: bool, line: float, start: float, length: float, facing: bool) -> void:
+	var key := Vector3i(int(room.floor), int(vertical), int(line))
 	if not outlines.has(key):
 		outlines[key] = {}
 	for i in range(int(start*10),int((start+length)*10)):
-		outlines[key][i] = true
+		# En una medianera se ve el acabado del ambiente orientado a cámara.
+		if facing or not outlines[key].has(i):
+			outlines[key][i] = room.id
 
 
 func _gap(r: Dictionary, pt: Dictionary, width: float) -> void:
@@ -308,8 +317,19 @@ func _walls() -> void:
 			var h := 2.58 if tall else 0.53
 			var layer: Node3D = layers[key.x]
 			_solid(layer,at+Vector3.UP*1.35,span+Vector3.UP*2.7)
-			var surface := _box(layer,at+Vector3.UP*h/2,span+Vector3.UP*h,"#b6b8ac" if tall else "#b7896c")
-			surface.material_override = details.wall(key.x)
+			# Sólo el revestimiento cambia al pasar de cuarto. Se mantienen
+			# una colisión y una moldura continuas hasta la próxima puerta.
+			var along := Vector3.BACK if v else Vector3.RIGHT
+			var first := start
+			while first < stop:
+				var id: String = outlines[key][first]
+				var end := first+1
+				while end < stop and outlines[key][end]==id:
+					end += 1
+				var center := at+along*((first+end)*.05-mid)+Vector3.UP*h*.5
+				var size := span+along*((end-first)*.1-length)+Vector3.UP*h
+				art._add_box(layer,"Pared_"+id,size,center,details.wall(key.x,id))
+				first = end
 			if tall:
 				_box(layer,at+Vector3.UP*.92,span+Vector3(.055,.068,.055),"#96643c")
 			_box(layer,at+Vector3.UP*(h-.061),span+Vector3(.034,.057,.034),"#b47a4d")

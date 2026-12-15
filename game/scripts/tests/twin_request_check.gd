@@ -114,7 +114,7 @@ func play(act: int, solo: bool, miss: bool) -> void:
 	print("PEDIDO ",GameState.act," ",InputRouter.coop_mode," ",order.material)
 	check(order.enabled() and order.material==MATERIALS[act-2],"pedido del acto")
 	if solo:
-		await tap(0,JOY_BUTTON_DPAD_DOWN)
+		await tap(0,JOY_BUTTON_RIGHT_STICK)
 		check(InputRouter.partner_mode==InputRouter.PARTNER_STAY,"Máximo espera al cambiar de personaje")
 	elif act==2:
 		await tap(1)

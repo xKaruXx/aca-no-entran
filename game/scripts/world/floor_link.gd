@@ -25,12 +25,16 @@ func has_lower_exit() -> bool:
 	return exits.size()==2
 
 
-func start_trip(actor: BaseCharacter, down: bool) -> void:
+func start_trip(actor: CharacterBody3D, down: bool) -> void:
 	var end: Vector3 = exits[floor_id-1] if down and has_lower_exit() else destination
 	_trips[actor] = {"start":actor.global_position,"yaw":actor.visual_root.rotation.y,"end":end,"crossed":false}
 
 
 func update_use(actor: BaseCharacter, progress: float) -> void:
+	advance_trip(actor,progress)
+
+
+func advance_trip(actor: CharacterBody3D, progress: float) -> void:
 	if chute:
 		if lid:
 			if _close: _close.kill()
@@ -61,6 +65,8 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 	actor.global_position = foot+Vector3(0,direction*RISE*level,.39+RUN*(step-.5))
 	if t < .105:
 		actor.global_position = foot+Vector3.BACK*lerpf(0. if in_origin else -.55,.26,t/.105)
+	if actor is TiimoDog:
+		return
 	# El origen de la malla está a 13 cm del centro de la primera huella.
 	# Una suela queda plantada mientras la otra pasa sobre la contrahuella.
 	var k := floori(step)
@@ -81,6 +87,17 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 			pad.y = lerpf(pad.y,landing.y,smoothstep(.58,1.,f))
 		gait[side] = pad+actor.visual_root.global_basis.x*(.102 if side=="Right" else -.102)
 	trip.gait = gait
+
+
+func end_dog_trip(dog: TiimoDog, complete: bool) -> void:
+	if _trips.has(dog):
+		var trip: Dictionary = _trips[dog]
+		dog.global_position = trip.end if complete or trip.crossed else trip.start
+		_trips.erase(dog)
+		dog.velocity = Vector3.ZERO
+	if chute and lid:
+		_close = create_tween()
+		_close.tween_property(lid,"rotation:x",0.,.28)
 
 
 func foot_targets(actor: BaseCharacter) -> Dictionary:
@@ -160,7 +177,7 @@ func interact(actor: BaseCharacter) -> bool:
 			twin.global_position = arrival + Vector3.RIGHT * 0.62
 			twin.velocity = Vector3.ZERO
 	var dog = get_tree().get_first_node_in_group("tiimo")
-	if dog and dog.global_position.distance_to(start) < 3.0 and GameState.tiimo_bond_level > 0:
+	if dog and dog.may_enter(arrival) and InputRouter.tiimo_owner.is_empty() and dog.global_position.distance_to(start) < 3.0 and GameState.tiimo_bond_level > 0:
 		dog.global_position = arrival + Vector3.LEFT * 0.55
 		dog._has_move_target = false
 		dog._pending_bark_on_arrival = false

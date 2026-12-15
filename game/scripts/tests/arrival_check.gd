@@ -51,6 +51,12 @@ func unit_check() -> void:
 	EventBus.entry_warning.emit(vent,6.)
 	check(floor_map.warning_index == vent and is_equal_approx(floor_map.warning_left,6.),"aviso previo del respiradero")
 	var caption: String = floor_map.warning_caption()
+	var choice: String = floor_map.cover_player
+	check(choice in ["P1","P2"] and caption.begins_with(choice),"sugiere un único puesto de cobertura")
+	var recommended: BaseCharacter = floor_map.get_parent()._find_twin("maximo" if choice=="P1" else "constantino")
+	recommended.is_being_carried = true
+	check(floor_map._choose_cover(house)!=choice,"evita asignar el aviso al cautivo")
+	recommended.is_being_carried = false
 	check(tr("FLOOR_BASEMENT") in caption and tr("ENTRY_TALLER") in caption and "6 s" in caption,"el aviso identifica planta, acceso y segundos")
 	check(floor_map.warning_target(house,-1) == house.gateways[vent],"en el sótano marca el acceso preciso")
 	for floor_num in [0,1]:

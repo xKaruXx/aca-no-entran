@@ -1,8 +1,10 @@
 extends Node
-## Conexión de Gemelos. Un pedido por defensa desde la apertura de la cocina.
+## Conexión de Gemelos. Una pista y un segundo encargo opcional por defensa.
 ## La pista y la muestra viajan por separado del inventario y del cuaderno de pausa.
 enum Step { IDLE, DRAWING, SEARCH, RETURN, DONE }
 const ORDERS := {2:"alarma", 3:"harina", 4:"bloques", 5:"red", 6:"detergente"}
+const EXTRA := {2:"bolitas", 3:"detergente", 4:"pilas", 5:"alarma", 6:"bloques"}
+const Lift := preload("res://scripts/world/team_lift.gd")
 const DRAW_TIME := 1.65
 const REACH := 2.25
 var step := Step.IDLE
@@ -16,6 +18,10 @@ var maxi: BaseCharacter
 var tino: BaseCharacter
 var together := false
 var nearby: InteractiveContainer
+var delivered := 0
+var lift: Lift
+var lift_actor: BaseCharacter
+var lift_ready := false
 var _paper_view: SubViewport
 var _drawing: MeshInstance3D
 
@@ -30,19 +36,24 @@ func _phase(phase: String) -> void:
 		_reset()
 
 
-func _reset() -> void:
+func _reset(new_round := true) -> void:
 	if step == Step.DRAWING and is_instance_valid(maxi) and maxi._channel_type == "materials":
 		maxi._cancel_hyperfocus()
 	if is_instance_valid(tino) and tino._busy_item is InteractiveContainer and tino._busy_item._sample_owner == tino:
 		tino.cancel_timed_action()
 	step = Step.IDLE
-	material = ORDERS.get(GameState.act, "")
+	if new_round:
+		delivered = 0
+		material = ORDERS.get(GameState.act, "")
 	seconds = 0.
 	sample = ""
 	message_time = 0.
 	earned = 0
 	together = false
 	nearby = null
+	lift = null
+	lift_actor = null
+	lift_ready = false
 	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
 		if twin.character_id == InputRouter.CHAR_MAXIMO:
 			maxi = twin
@@ -64,6 +75,52 @@ func _can_share() -> bool:
 	var eye := Vector3.UP*1.12
 	var ray := PhysicsRayQueryParameters3D.create(maxi.global_position+eye,tino.global_position+eye,1,[maxi.get_rid(),tino.get_rid()])
 	return maxi.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _other(actor: BaseCharacter) -> BaseCharacter:
+	return tino if actor==maxi else maxi
+
+
+func _lift_for(actor: BaseCharacter) -> Lift:
+	if not actor.is_controlled:
+		return null
+	for shelf: Lift in get_tree().get_nodes_in_group("team_lifts"):
+		if shelf.in_reach(actor):
+			return shelf
+	return null
+
+
+func _update_lift() -> void:
+	lift = null
+	lift_actor = null
+	lift_ready = false
+	for shelf: Lift in get_tree().get_nodes_in_group("team_lifts"):
+		if shelf.caller:
+			lift = shelf
+			lift_actor = _other(shelf.caller) if InputRouter.coop_mode==InputRouter.MODE_2P_LOCAL else shelf.caller
+			lift_ready = shelf.in_reach(lift_actor)
+			return
+	for actor in [maxi,tino]:
+		lift = _lift_for(actor)
+		if lift:
+			lift_actor = actor
+			return
+
+
+func _extra_material() -> String:
+	# Sólo pedir muestras realmente disponibles en esta planta de la casa.
+	var supplies := {}
+	for item in get_tree().get_nodes_in_group("interactables"):
+		if item is InteractiveContainer:
+			supplies[item.reward_trap_id] = true
+	for id in [EXTRA[GameState.act],"bolitas","detergente"]:
+		if supplies.has(id) and id!=material:
+			return id
+	return ""
+
+
+func can_repeat() -> bool:
+	return step==Step.DONE and delivered==1 and message_time<=0.
 
 
 func _container() -> InteractiveContainer:
@@ -128,8 +185,8 @@ func _physics_process(delta: float) -> void:
 	if not enabled():
 		return
 	message_time = maxf(0.,message_time-delta)
-	if step == Step.DONE:
-		return
+	if step in [Step.IDLE,Step.DONE]:
+		_update_lift()
 	together = _can_share() if step != Step.SEARCH else false
 	nearby = _container() if step == Step.SEARCH and _free(tino) else null
 	if step == Step.DRAWING:
@@ -144,14 +201,30 @@ func _physics_process(delta: float) -> void:
 		seconds = maxf(0.,seconds-delta)
 		if seconds <= 0.:
 			_spend_bonus(false)
-			_reset()
+			_reset(false)
 			_say("TWINS_LATE")
 
 
 func handle(actor: BaseCharacter) -> bool:
 	if not enabled() or not _free(actor):
 		return false
-	if step == Step.IDLE and actor == maxi and _can_share():
+	if step in [Step.IDLE,Step.DONE]:
+		var shelf := _lift_for(actor)
+		# Una sola invitación para la dupla, incluso si ambos pulsan a la vez
+		# en ambientes distintos. La primera reserva se libera al alejarse.
+		if is_instance_valid(lift) and lift.caller and lift!=shelf:
+			return false
+		if shelf:
+			shelf.invite(actor,_other(actor))
+			_update_lift()
+			return true
+	if (step == Step.IDLE or can_repeat()) and actor == maxi and _can_share():
+		if can_repeat():
+			var extra := _extra_material()
+			if extra.is_empty():
+				return false
+			material = extra
+			earned = 0
 		step = Step.DRAWING
 		message_time = 0.
 		_prepare_page()
@@ -178,11 +251,14 @@ func handle(actor: BaseCharacter) -> bool:
 		maxi._play_action_anim("interact",.48)
 		var correct := sample == material
 		sample = ""
-		_spend_bonus(correct)
+		if delivered==0:
+			_spend_bonus(correct)
 		if correct:
 			step = Step.DONE
-			maxi.spare_parts += 2
-			_say("TWINS_WIN" if earned > 0 else "TWINS_PARTS")
+			delivered += 1
+			maxi.spare_parts += 2 if delivered==1 else 1
+			EventBus.inventory_changed.emit(maxi.character_id)
+			_say("TWINS_EXTRA" if delivered>1 else ("TWINS_WIN" if earned > 0 else "TWINS_PARTS"))
 		else:
 			step = Step.SEARCH
 			_say("TWINS_MISS")

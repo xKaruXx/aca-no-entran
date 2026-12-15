@@ -1,4 +1,5 @@
 extends PanelContainer
+const Neighborhood := preload("res://scripts/world/neighborhood.gd")
 ## Ventanal compartido. La vista de calle sólo se dibuja mientras alguien se asoma.
 
 var _viewport: SubViewport
@@ -6,6 +7,8 @@ var _camera: Camera3D
 var _caption := Label.new()
 var _image := SubViewportContainer.new()
 var _twins: Array[BaseCharacter] = []
+var _street: Neighborhood
+var _sky_material: ShaderMaterial
 
 
 func _ready() -> void:
@@ -35,6 +38,7 @@ func _ready() -> void:
 
 
 func _resolve_nodes() -> void:
+	_street = get_tree().get_first_node_in_group("neighborhood")
 	for node in get_tree().get_nodes_in_group("twins"):
 		if node is BaseCharacter:
 			_twins.append(node)
@@ -58,9 +62,9 @@ func _build_camera() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	var sky_material := ShaderMaterial.new()
-	sky_material.shader = preload("res://shaders/street_sky.gdshader")
-	env.sky.sky_material = sky_material
+	_sky_material = ShaderMaterial.new()
+	_sky_material.shader = preload("res://shaders/street_sky.gdshader")
+	env.sky.sky_material = _sky_material
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#b7cdee")
 	env.ambient_light_energy = 0.15
@@ -85,9 +89,28 @@ func _process(_delta: float) -> void:
 					_build_camera()
 				var outward := entry.outside_offset.normalized()
 				_camera.global_position = entry.global_position + Vector3(0.73, 1.72, 0) + outward * 0.16
-				_camera.look_at(_camera.global_position + outward + Vector3(-0.47, -0.12, 0.0))
+				var facing := outward + Vector3(-.47, -.12, 0.)
+				var caption := "PEEK_STREET"
+				var follow := 0.
+				var weather := Vector2.ZERO
+				if _street:
+					if _street.storm:
+						weather = Vector2(_street.storm.elapsed, _street.storm.light)
+					var visitor := _street.visitor
+					if is_instance_valid(visitor):
+						var t := visitor.elapsed
+						follow = smoothstep(1., 3.9, t) * (1. - smoothstep(visitor.LEAVE, visitor.END, t))
+						_camera.global_position += outward * (.22 * follow)
+						var focus := visitor.global_position + Vector3.UP*1.11
+						facing = facing.lerp(_camera.global_position.direction_to(focus), follow)
+						visitor.identify()
+						if visitor.identified:
+							caption = visitor.caption()
+				_sky_material.set_shader_parameter("storm", weather)
+				_camera.fov = lerpf(56., 31., follow)
+				_camera.look_at(_camera.global_position + facing)
 				_camera.environment.ambient_light_energy = 0.35 if GameState.power_on else 0.12 + twin.dark_adaptation * 0.025
-				_caption.text = player + "  ·  " + tr("PEEK_STREET")
+				_caption.text = player + "  ·  " + tr(caption)
 				_image.show()
 				_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 				_align_with_player(id)

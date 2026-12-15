@@ -88,5 +88,8 @@ func _ready() -> void:
 	InputRouter.set_coop_mode("1p")
 	await frames(6)
 	check(skills.visible and layer.get_node("Hotbar").visible and not layer._belts.maximo.root.visible,"regreso a 1P")
+	# Dejar que el mezclador libere el aviso de la primera entrada.
+	main.queue_free()
+	await frames(12)
 	print("HUD COOP ",checks," ERRORES ",errors)
 	get_tree().quit(errors)

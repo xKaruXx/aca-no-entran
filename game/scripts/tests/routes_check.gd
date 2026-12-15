@@ -22,17 +22,31 @@ func _ready() -> void:
 		var street = main.find_child("Neighborhood",true,false)
 		street._car_at = INF
 		street._flash_at = INF
+		street._event_at = INF
 		w._approaches = route
 		for i in range(w._spawned_count,w._thieves_to_spawn):
 			w._spawn_next_thief()
 		var initial_exp := GameState.session_exp
-		GameState.total_thieves = 30
+		# La derrota depende tanto de la mitad de la banda como del máximo
+		# de la dificultad. Aislar ambos límites sólo durante este recorrido.
+		var difficulty := ConfigLoader.get_difficulty(GameState.selected_difficulty)
+		var limit: int = difficulty.max_lost_loot
+		var total := GameState.total_thieves
+		GameState.total_thieves = 2 * (route.size() + 1)
+		difficulty.max_lost_loot = route.size() + 1
 		for i in 1900:
 			await get_tree().physics_frame
-			if GameState.stolen == 7:
+			if GameState.stolen == route.size():
 				break
+		difficulty.max_lost_loot = limit
+		GameState.total_thieves = total
 		print("Accesos ",route," · salieron ",GameState.stolen)
-		if GameState.stolen != 7 or GameState.session_exp != initial_exp or ProgressionManager.streak_count != 0:
+		var exits := GameState.stolen_entries.duplicate()
+		exits.sort()
+		var expected: Array = route.duplicate()
+		expected.sort()
+		if exits != expected or GameState.stolen != route.size() or GameState.session_exp != initial_exp or ProgressionManager.streak_count != 0:
+			print("FAIL salidas ", exits, " esperadas ", expected)
 			for enemy in w._enemies_container.get_children():
 				print("FAIL ",enemy.name," en ",enemy.global_position)
 			errors += 1

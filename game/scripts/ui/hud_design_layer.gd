@@ -41,6 +41,7 @@ var _exp_label: Label = null
 var _slots: Dictionary = {}
 var _pause_panel: PanelContainer = null
 var _cycle_hint: Label
+var _dog_bar: Label
 var _tips: Dictionary = {}
 var _belts: Dictionary = {}
 var _guide_keys := {}
@@ -110,6 +111,13 @@ func _ready() -> void:
 	add_child(_map)
 	_build_hotbar()
 	_build_belts()
+	_dog_bar = _label("",15,COL_TEXT,2)
+	_dog_bar.name = "TiimoActions"
+	_dog_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dog_bar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_dog_bar.add_theme_stylebox_override("normal",_box(Color("#122135d7"),COL_GOLD,1,9))
+	add_child(_dog_bar)
+	Glyph.attach(_dog_bar,20)
 	_build_pause_tab()
 	_build_skills_panel()
 	add_child(preload("res://scripts/ui/twin_note.gd").new())
@@ -163,7 +171,7 @@ func _process(delta: float) -> void:
 	_refresh_dynamic()
 	var solo := InputRouter.coop_mode == InputRouter.MODE_1P
 	var twin := _find_twin(InputRouter.CHAR_MAXIMO) if solo else null
-	var focused := twin != null and twin.is_controlled and twin.is_hyperfocused
+	var focused := twin != null and twin.is_controlled and twin.tunnel_vision()
 	_focus_strength = move_toward(_focus_strength, 0.82 if focused else 0.0, delta * 3.6) if solo else 0.0
 	var camera := get_viewport().get_camera_3d()
 	_tunnel.visible = _focus_strength > 0 and twin != null and camera != null and size.y > 0
@@ -660,7 +668,7 @@ func _update_tips(delta: float) -> void:
 		var tip: Dictionary = _tips[cid]
 		var label: Label = tip.label
 		tip.left = maxf(0.,tip.left-delta)
-		label.visible = tip.left > 0 and GameState.act > 1 and not GameState.is_notebook_open and not _map_open
+		label.visible = cid != InputRouter.tiimo_owner and tip.left > 0 and GameState.act > 1 and not GameState.is_notebook_open and not _map_open
 		if not label.visible:
 			continue
 		var owner_name := "P%d" % (int(tip.index)+1) if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL else tr("CHAR_"+str(cid).to_upper())
@@ -713,7 +721,7 @@ func _build_skills_panel() -> void:
 	_skills_header = _label("", 17)
 	vb.add_child(_skills_header)
 
-	for i: int in range(12):
+	for i: int in range(13):
 		var row: PanelContainer = PanelContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var rsb: StyleBoxFlat = _box(COL_PANEL_DARK, COL_BORDER_SOFT, 1, 5)
@@ -816,6 +824,7 @@ func _refresh_dynamic() -> void:
 		_refresh_belts()
 	else:
 		_refresh_hotbar(active_id)
+	_refresh_dog(coop)
 	_refresh_pause()
 	get_node("PartnerPortraits").visible = not coop
 	get_node("SkillsPanel").visible = not coop or _map_open
@@ -853,6 +862,53 @@ func _twin_status(twin: BaseCharacter, char_id: String) -> String:
 	return tr("HUD_ACTIVE") if controlled else tr("HUD_STANDBY")
 
 
+func _dog_button(keys: Array, action: String, cd := 0.) -> String:
+	var key := InputRouter.key_hint("tiimo",keys[0],keys[1],keys[2])
+	return "[%s] %s" % [key, "%ds" % ceili(cd) if cd>0. else tr(action)]
+
+
+func _refresh_dog(coop: bool) -> void:
+	var owner := InputRouter.tiimo_owner
+	var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
+	var playing := not owner.is_empty() and dog != null
+	_dog_bar.visible = playing and not _map_open
+	get_node("Hotbar").visible = not coop and not playing
+	for cid: String in _belts:
+		_belts[cid].root.visible = coop and cid!=owner
+	if not playing:
+		return
+	_cycle_hint.hide()
+	var right := coop and owner == InputRouter.CHAR_CONSTANTINO
+	var width := minf(size.x*.5-151.,476.) if coop else 476.
+	_anchor(_dog_bar,PRESET_BOTTOM_RIGHT if right else PRESET_BOTTOM_LEFT,Vector2(-width-12 if right else 12,-70),Vector2(width,60))
+	var p := dog.play
+	var link := p.nearby_link()
+	var action := "DOG_STAIRS"
+	var tino := _find_twin("constantino")
+	if link:
+		if link.chute:
+			action = "DOG_TUNNEL"
+	elif p._carrying:
+		action = "DOG_DROP"
+	elif (p.has_radio() and p._radio.global_position.distance_to(dog.global_position)<1.25) or (tino and tino._branch_a>=3 and tino.global_position.distance_to(dog.global_position)<1.65):
+		action = "DOG_FETCH"
+	elif tino and tino._branch_a>=3:
+		action = "DOG_NEAR_TINO"
+	var top := ("P2   " if right else "P1   ") if coop else ""
+	top += tr("CHAR_TIIMO").to_upper()+"    "+_dog_button(["Q","I","Y"],"DOG_BARK",dog._bark_cd)
+	top += "    "+_dog_button(["F","Enter","RT"],"DOG_NOSE",p.nose_cd)
+	top += "    "+_dog_button(["E","L","A"],action)
+	var bottom := _dog_button(["3","0",tr("DPAD_DOWN")],"DOG_BACK")
+	if link and link.has_lower_exit():
+		bottom += "    [%s] + %s" % [InputRouter.key_hint(owner,"Shift","M","B"),_dog_button(["E","L","A"],"DOG_DOWN")]
+	else:
+		bottom += "    "+_dog_button(["Shift","M","B"],"DOG_STAY")
+	if GameState.phase == GameState.PHASE_SIEGE:
+		bottom += "    "+_dog_button(["R","O","RB"],"DOG_GRIP",p.grip_cd)
+		bottom += "    "+_dog_button(["Z","K","X"],"DOG_MARK",p.mark_cd)
+	_dog_bar.text = top+"\n"+bottom
+
+
 func _refresh_cards(active_id: String) -> void:
 	for cid: String in _cards:
 		var c: Dictionary = _cards[cid]
@@ -869,6 +925,8 @@ func _refresh_cards(active_id: String) -> void:
 		var is_active: bool = cid == active_id or (cid == "tiimo" and GameState.tutorial_action in ["call","bond"])
 		if InputRouter.is_ready and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL and cid != "tiimo":
 			is_active = true
+		if not InputRouter.tiimo_owner.is_empty():
+			is_active = cid=="tiimo" or (_compact_coop and cid!=InputRouter.tiimo_owner)
 		var edge := COL_GOLD if is_active else COL_BORDER
 		if is_active and cid != "tiimo" and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
 			edge = PLAYER_COLORS[0 if cid == InputRouter.CHAR_MAXIMO else 1]
@@ -884,8 +942,8 @@ func _refresh_cards(active_id: String) -> void:
 
 		if cid == "tiimo":
 			if _compact_coop:
-				var tutorial := GameState.tutorial_action in ["bond","call"]
-				c.root.visible = tutorial or _map_open or _bond_time > 0.
+				var tutorial := GameState.tutorial_action in ["bond","call"] or (GameState.tiimo_bond_level>=2 and _help_time>0. and InputRouter.tiimo_owner.is_empty())
+				c.root.visible = _map_open or (InputRouter.tiimo_owner.is_empty() and (tutorial or _bond_time>0.))
 				c.root.modulate.a = 1. if tutorial or _map_open else smoothstep(0.,.5,_bond_time)
 				c.root.position.y = size.y - (250. if GameState.tutorial_active else 89.)
 			else:
@@ -900,6 +958,11 @@ func _refresh_cards(active_id: String) -> void:
 			const BOND_LABELS := ["HUD_TIIMO_JEALOUS", "HUD_TIIMO_TRUCE", "HUD_TIIMO_COMPANION", "HUD_TIIMO_BEST_FRIEND"]
 			(c["status"] as Label).text = tr(BOND_LABELS[lvl]).replace("[V]", "[" + key + "]")
 			(c["badge"] as Label).text = ""
+			if lvl>=2:
+				var selector := InputRouter.shared_hint("3","0",tr("DPAD_DOWN"))
+				if not InputRouter.tiimo_owner.is_empty():
+					selector = InputRouter.key_hint("tiimo","3","0",tr("DPAD_DOWN"))
+				(c.status as Label).text = "[%s] %s" % [selector,tr("DOG_PLAY" if InputRouter.tiimo_owner.is_empty() else "DOG_BACK")]
 			continue
 
 		var twin: BaseCharacter = _find_twin(cid)
@@ -922,6 +985,8 @@ func _refresh_cards(active_id: String) -> void:
 			if InputRouter.coop_mode==InputRouter.MODE_1P and active_id!=cid:
 				switch = "[%s] "%InputRouter.key_hint(cid,"Tab","Tab","LB")
 			status = switch+"[%s] "%InputRouter.key_hint(cid,"Q","I","Y")+tr("HUD_RECOVER_BAG")
+		if cid == InputRouter.tiimo_owner:
+			status = "[%s] %s" % [InputRouter.key_hint(cid,"3","0",tr("DPAD_DOWN")),tr("DOG_BACK")]
 		(c["status"] as Label).text = status
 		var fl_on: bool = twin.is_flashlight_on if twin != null else true
 		var icon: TextureRect = c["icon"]
@@ -1088,6 +1153,12 @@ func _refresh_pause() -> void:
 		caption = (caption + "     ·     " if help else "") + tr("PAD_WAVE") % InputRouter.shared_hint("G", "G", tr("DPAD_RIGHT"))
 	var border := Color("#38bdf8") if active else COL_BORDER
 	var current := _pause_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if coop and not InputRouter.tiimo_owner.is_empty() and not _map_open:
+		if can_start:
+			caption = tr("PAD_WAVE") % InputRouter.shared_hint("G","G",tr("DPAD_RIGHT"))
+		else:
+			_pause_panel.hide()
+			return
 	if _pause_label.text == caption and current and current.border_color == border:
 		return
 	_pause_label.text = caption
@@ -1146,6 +1217,19 @@ func _refresh_skills(active_id: String) -> void:
 		elif coop:
 			title = ("P2  " if p2_jump else "P1  ") + title
 		rows.append([key,title])
+	if GameState.tiimo_bond_level >= 2:
+		if not InputRouter.tiimo_owner.is_empty() and not coop:
+			_skills_header.text = tr("CHAR_TIIMO").to_upper()
+			rows = [
+				[InputRouter.key_hint("tiimo","Q","I","Y"),tr("DOG_BARK")],
+				[InputRouter.key_hint("tiimo","F","Enter","RT"),tr("DOG_NOSE")],
+				[InputRouter.key_hint("tiimo","R","O","RB"),tr("DOG_GRIP")],
+				[InputRouter.key_hint("tiimo","Z","K","X"),tr("DOG_MARK")],
+				[InputRouter.key_hint("tiimo","Shift","M","B"),tr("DOG_STAY")],
+				[InputRouter.key_hint("tiimo","3","0",tr("DPAD_DOWN")),tr("DOG_BACK")],
+			]
+		else:
+			rows.append([InputRouter.shared_hint("3","0",tr("DPAD_DOWN")),tr("DOG_PLAY")])
 	for i in _skill_rows.size():
 		var label: Label = _skill_rows[i].text
 		label.get_parent().get_parent().visible = i < rows.size()
@@ -1164,4 +1248,4 @@ func _refresh_skills(active_id: String) -> void:
 		var follow: bool = not InputRouter.is_ready or InputRouter.partner_mode == InputRouter.PARTNER_FOLLOW
 		var partner_key: String = "CHAR_MAXIMO" if partner_id == InputRouter.CHAR_MAXIMO else "CHAR_CONSTANTINO"
 		_partner_label.text = "%s / %s" % [tr(partner_key).to_upper(), tr("CHAR_TIIMO").to_upper()]
-		_partner_label.tooltip_text = tr("HUD_PARTNER_FOLLOW" if follow else "HUD_PARTNER_STAY").replace("[C]", "[" + InputRouter.key_hint(active_id, "C", "C", "↓") + "]")
+		_partner_label.tooltip_text = tr("HUD_PARTNER_FOLLOW" if follow else "HUD_PARTNER_STAY").replace("[C]", "[" + InputRouter.key_hint(active_id, "C", "C", "RS") + "]")

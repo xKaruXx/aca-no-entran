@@ -19,6 +19,7 @@ var warning_index := -1
 var warning_left := 0.
 var warning_incoming := false
 var _warning_floor := 0
+var cover_player := ""
 var _warning_total := 0.
 const ALERT := Color("#ff916d")
 
@@ -33,6 +34,7 @@ func _ready() -> void:
 
 
 func _forget_warning(_phase: String) -> void:
+	cover_player = ""
 	warning_index = -1
 	warning_left = 0.
 	warning_incoming = false
@@ -49,8 +51,11 @@ func _warn(index: int, seconds: float) -> void:
 	var entry: Node3D = house.gateways.get(index)
 	if not is_instance_valid(entry) or index<0 or index>=GameState.plan.entries.size():
 		return
+	var same := warning_index == index and warning_left>0.
 	warning_index = index
 	_warning_floor = house.floor_number(entry.global_position)
+	if not same:
+		cover_player = _choose_cover(house)
 	warning_incoming = seconds>0.
 	_warning_total = seconds if warning_incoming else 3.1
 	warning_left = _warning_total
@@ -68,11 +73,41 @@ func warning_target(house, floor_num: int) -> Node3D:
 	return house.stairways.get(floor_num)
 
 
+# Una sugerencia por aviso. No lee enemigos ni modifica los controles.
+# El destino es la primera escalera si el acceso queda en otra planta.
+func _choose_cover(house) -> String:
+	if GameState.act<4 or InputRouter.coop_mode != InputRouter.MODE_2P_LOCAL:
+		return ""
+	var best := INF
+	var chosen := ""
+	for i in 2:
+		var twin: BaseCharacter = get_parent()._find_twin(InputRouter.PLAYABLE_IDS[i])
+		if not twin or twin.is_being_carried or twin.is_captured or twin.is_paralyzed:
+			continue
+		var actor := _focus(twin)
+		var floor_id: int = house.floor_number(actor)
+		var target := warning_target(house,floor_id)
+		if target==null:
+			continue
+		var cost := actor.distance_to(target.global_position) + absf(_warning_floor-floor_id)*11.
+		if twin.character_id != InputRouter.tiimo_owner:
+			if twin.is_busy or twin.is_carrying_chair:
+				cost += 7.
+			if twin.is_hidden:
+				cost += 2.
+		if cost<best:
+			best = cost
+			chosen = "P%d" % (i+1)
+	return chosen
+
+
 func warning_caption() -> String:
 	if warning_index<0:
 		return ""
 	var entry := tr("ENTRY_"+str(GameState.plan.entries[warning_index].room).to_upper())
 	var where := tr(FLOORS[_warning_floor+1])+"  ·  "+entry
+	if not cover_player.is_empty() and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
+		where = cover_player+"  →  "+where
 	if warning_incoming:
 		return where+"  ·  %d s"%maxi(1,ceili(warning_left))
 	return tr("HOUSE_SOUND")%where
@@ -102,7 +137,7 @@ func _draw() -> void:
 		return
 	var coop := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
 	var split: bool = get_parent().get_parent().is_split_screen()
-	var different: bool = house.floor_number(twins[0].global_position) != house.floor_number(twins[1].global_position)
+	var different: bool = house.floor_number(_focus(twins[0])) != house.floor_number(_focus(twins[1]))
 	var active := 0 if coop or InputRouter.active_character_id == "maximo" else 1
 	for i in (2 if different or split else 1):
 		var player := i if different or split else active
@@ -117,8 +152,16 @@ func _draw() -> void:
 		_floor(house,twins,player,Rect2(corner,frame),large)
 
 
+func _focus(actor: BaseCharacter) -> Vector3:
+	if actor.character_id == InputRouter.tiimo_owner:
+		var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
+		if dog:
+			return dog.global_position
+	return actor.global_position
+
+
 func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void:
-	var actor: Vector3 = twins[player].global_position
+	var actor := _focus(twins[player])
 	var f: int = house.floor_number(actor)
 	var here: Dictionary = house.room_at(actor)
 	# Un eje de la casa apunta a la derecha y el otro a la izquierda.
@@ -190,6 +233,14 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void
 		var pos := target.global_position
 		var focus := _projection*Vector2(pos.x-house.STRIDE*f,pos.z)
 		_draw_warning(focus,_warning_floor-f,large)
+	var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
+	if dog and GameState.tiimo_bond_level>=2 and house.floor_number(dog.global_position)==f:
+		var pos := _projection*Vector2(dog.global_position.x-house.STRIDE*f,dog.global_position.z)
+		var r := 5. if dog.play.active() else 3.
+		draw_circle(pos,r+2.,INK,true,-1,true)
+		draw_circle(pos,r,GOLD,true,-1,true)
+		for i in [-1,0,1]:
+			draw_circle(pos+Vector2(i*r,-1.35*r+absf(i)*1.4),.45*r,GOLD,true,-1,true)
 	# Dibujar al jugador de esta cámara al final si comparten una puerta.
 	for i in [1-player,player]:
 		var twin: BaseCharacter = twins[i]

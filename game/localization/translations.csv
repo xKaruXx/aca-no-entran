@@ -541,3 +541,54 @@ LOOT_ALBUM,Álbum de fotos,Photo album,Álbum de fotos,사진첩,相册,写真�
 RESULTS_TITLE_THEFT,¡Se llevaron el botín!,They got away with the loot!,Levaram o saque!,도둑이 훔친 물건을 들고 달아났어요!,小偷带着赃物逃走了！,盗んだ物を持って逃げられた！
 ONOM_LIGHT_BUILD,¡Con luz!,Light assist!,Com luz!,빛의 도움!,照明加速！,照らして応援！
 ONOM_FAN_GAS,¡Corriente letal!,Stink storm!,Corrente letal!,악취 돌풍!,臭气旋风！,強烈なにおい風！
+LIFT_TRY,Hacer caballito,Ask for a boost,Pedir pezinho,발판 부탁하기,请求搭把手,肩車を頼む
+LIFT_CALL,¿Me hacés pie?,Give me a boost?,Me dá um pezinho?,발 좀 받쳐 줄래?,托我一下？,持ち上げて！
+LIFT_JOIN,Darle pie a tu hermano,Boost your brother,Dar pezinho pro irmão,동생 발 받치기,托起兄弟,足を支える
+LIFT_WAIT,Esperá a tu hermano,Wait for your brother,Espere seu irmão,형제를 기다려,等兄弟过来,兄弟を待とう
+LIFT_FOLLOW,Pedile que te siga,Ask him to follow,Peça para ele seguir,따라오라고 해,让他跟着你,ついてきてもらおう
+LIFT_KITCHEN,Vení a la alacena,Meet at the pantry,Vem pro armário da cozinha,부엌 찬장으로 와,快来厨房橱柜,台所の棚に来て
+LIFT_GARAGE,Vení al banco del garaje,Meet at the garage bench,Vem à bancada da garagem,차고 작업대로 와,快来车库工作台,車庫の作業台に来て
+LIFT_BUSY,Caballito %d%%,Boosting %d%%,Pezinho %d%%,받치는 중 %d%%,托举 %d%%,持ち上げ中 %d%%
+TWINS_EXTRA,¡Otra pieza para Maxi!,One more part for Maxi!,Mais uma peça pro Maxi!,마시모에게 부품 하나 더!,马西莫又得到一个零件！,マキシにもう１つ部品！
+TWINS_AGAIN,Mostrar otro dibujo,Share another sketch,Mostrar outro desenho,다른 그림 보여 주기,再展示一张图,もう一枚見せる
+TWINS_CELLS,Pilas,Batteries,Pilhas,건전지,电池,電池
+TWINS_GUARD,¡Yo vigilo!,I'll keep watch!,Eu vigio!,내가 망볼게!,我来放哨！,ぼくが見張るよ！
+TWINS_WARN,¡Ojo Maxi!,Look out Maxi!,Cuidado Maxi!,마시모 조심해!,马西莫小心！,マキシ危ない！
+EVENT_BUZZ,¿El timbre? Mirá por la ventana…,Doorbell? Check the window…,Campainha? Espie pela janela…,초인종? 창밖을 봐…,门铃响了？看看窗外…,チャイム？ 窓から見て…
+EVENT_KNOCK,¿Tocan? Mirá por la ventana…,A knock? Check the window…,Bateram? Espie pela janela…,누구지? 창밖을 봐…,有人敲门？看看窗外…,ノック？ 窓から見て…
+EVENT_NEIGHBOR,Vecina · ¿Acá también se cortó la luz?,Neighbor · Power out here too?,Vizinha · Faltou luz aí também?,이웃 · 여기도 정전인가요?,邻居 · 这里也停电了吗？,ご近所さん · そちらも停電？
+EVENT_DELIVERY,Repartidor · ¡Llegó la pizza!,Courier · Pizza delivery!,Entregador · Chegou a pizza!,배달원 · 피자 왔어요!,外卖员 · 披萨到了！,配達員 · ピザのお届けです！
+EVENT_RELIEF,¡Uf! Era la vecina…,Phew! Just the neighbor…,Ufa! Era a vizinha…,휴! 이웃이었네…,呼！原来是邻居…,よかった！ ご近所さんだ…
+EVENT_PIZZA,¡Era el de la pizza!,It was the pizza guy!,Era o entregador de pizza!,피자 배달이었어!,原来是送披萨的！,ピザ屋さんだった！
+EVENT_CELLS,¡Pilas bajas! Revisá el control de la tele,Low batteries! Check the TV remote,Pilhas fracas! Olhe o controle da TV,배터리 부족! TV 리모컨을 봐,电量不足！找找电视遥控器,電池切れ寸前！ テレビのリモコンを探そう
+EVENT_THUNDER,¡BRRRUM!,RUMBLE!,BRUUUM!,우르릉!,轰隆！,ゴロゴロ！
+DPAD_DOWN,Cruceta abajo,D-pad down,Direcional abaixo,십자키 아래,方向键下,十字キー下
+DOG_PLAY,Jugar con Tiimo,Play as Tiimo,Jogar com Tiimo,티모 조작,操控蒂莫,ティーモに交代
+DOG_BACK,Volver,Switch back,Voltar,돌아가기,切回,戻る
+DOG_INNOCENT,¡Yo no fui!,Who me?,Não fui eu!,내가 안 했어!,不是我！,僕じゃないよ！
+DOG_BITE,¡Al tobillo!,Ankles!,No tornozelo!,발목 물기,咬住脚踝,足首を狙え！
+DOG_GRIP,Morder,Bite,Morder,물기,咬住,かむ
+DOG_CLOSER,¡Más cerca!,Get closer!,Mais perto!,더 가까이!,靠近点！,もっと近く！
+DOG_BASEMENT,Sótano · Vínculo 3,Basement · Bond 3,Porão · Vínculo 3,지하실 · 유대 3,地下室 · 羁绊 3,地下室 · 絆 3
+DOG_SPLASH,¡Ducha canina!,Doggy shower!,Banho canino!,강아지 샤워!,小狗淋浴！,ワンコシャワー！
+DOG_DROP,Dejar radio,Drop radio,Largar rádio,무전기 놓기,放下对讲机,無線を置く
+DOG_FETCH,Llevar radio,Carry radio,Levar rádio,무전기 운반,叼起对讲机,無線を運ぶ
+DOG_NEAR_TINO,¡Buscá a Tino!,Find Tino!,Ache o Tino!,티노를 찾아!,去找蒂诺！,ティノを探せ！
+DOG_STAIRS,Escalera,Stairs,Escada,계단,楼梯,階段
+DOG_TUNNEL,Conducto,Chute,Duto,통로,通道,ダクト
+DOG_STAY,Sentarse,Sit,Sentar,앉기,坐下,おすわり
+DOG_BARK,Ladrar,Bark,Latir,짖기,吠叫,ほえる
+DOG_NOSE,Olfato,Sniff,Faro,냄새 맡기,嗅探,におい
+DOG_MARK,Marcar,Mark,Marcar,영역 표시,标记,マーキング
+DOG_DOWN,Bajar,Go down,Descer,내려가기,下楼,下りる
+DOG_BOND2,Control · vínculo 2,Control · Bond 2,Controlar · Vínculo 2,조작 · 유대 2,操控 · 羁绊 2,操作 · 絆 2
+INTER_1_A,Con un salame distraigo al perro.,A sausage will distract the dog.,Um salame distrai o cachorro.,소시지로 개를 유인하지.,用香肠引开狗。,サラミで犬の気を引くぞ。
+INTER_1_B,"¡Tiimo, ojo con la cocina!","Tiimo, watch the kitchen!","Tiimo, de olho na cozinha!","티모, 부엌을 지켜!",蒂莫，盯紧厨房！,ティーモ、台所を頼む！
+INTER_2_A,El portón es mío.,The garage door is mine.,O portão é meu.,차고는 내가 맡는다.,车库门交给我。,車庫の扉は任せろ。
+INTER_2_B,Entonces te espero en el patio.,Then I'll be in the yard.,Então te espero no quintal.,그럼 마당에서 기다릴게.,那我在院子等你。,じゃあ庭で待ってるよ。
+INTER_3_A,Voy por el balcón.,I'll take the balcony.,Vou pela varanda.,난 발코니로 갈게.,我走阳台。,俺はベランダから行く。
+INTER_3_B,"¡Maxi, vienen por arriba!","Maxi, they're coming upstairs!","Maxi, vêm por cima!","막시, 위로 올라와!",马克西，他们从楼上来！,マキシ、上から来るよ！
+INTER_4_A,El taller tiene dos entradas.,Two ways into the workshop.,A oficina tem duas entradas.,작업실 입구는 두 개야.,工作间有两个入口。,作業場の入り口は二つだ。
+INTER_4_B,El jardín y el respiradero…,The garden and the vent…,O jardim e o duto…,정원과 환기구…,花园和通风口……,庭と通気口だね…
+INTER_5_A,¡Todos a la vez!,All at once!,Todos ao mesmo tempo!,다 같이 간다!,一起上！,一斉に行くぞ！
+INTER_5_B,"Hasta medianoche, juntos.","Together till midnight.","Até a meia-noite, juntos.",자정까지 함께야.,一起守到午夜。,真夜中まで一緒だよ。

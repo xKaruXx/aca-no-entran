@@ -17,6 +17,8 @@ instance uniform float breeze = 0.0;
 instance uniform vec4 cushion = vec4(0.);
 instance uniform bool stairwell = false;
 instance uniform int wind_mode = 0;
+instance uniform vec2 storm = vec2(0.);
+instance uniform vec2 brush = vec2(0.);
 uniform float textile = 0.0;
 
 float hash21(vec2 p) {
@@ -45,9 +47,11 @@ void vertex() {
 		VERTEX.xz += offset*pressure*pad*.69;
 		NORMAL = normalize(NORMAL-vec3(offset.x,0.,offset.y)*pressure*8.*pad*max(0.,NORMAL.y));
 	}
-	if (wind_mode != 0) {
+	float clock = storm.x > .0 ? storm.x : TIME;
+	if (wind_mode != 0 && wind_mode != 5) {
 		vec3 world = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
-		float gust = .61*sin(1.83*TIME+world.x*.88+world.z*.41)+.27*sin(TIME*3.7+world.x*1.8)+.12*sin(TIME*5.2+world.z);
+		float gust = .61*sin(1.83*clock+world.x*.88+world.z*.41)+.27*sin(clock*3.7+world.x*1.8)+.12*sin(clock*5.2+world.z);
+		gust = gust*(1.+.64*storm.y)+.41*storm.y;
 		if (wind_mode == 1 && finish == 2) {
 			float hem = 1.-smoothstep(.95,1.71,VERTEX.y);
 			VERTEX.z += .149*hem*gust;
@@ -55,15 +59,28 @@ void vertex() {
 		} else if (wind_mode == 2 && finish == 2) {
 			float drop = 1.94+.31*pow(abs(VERTEX.x)/1.5,2.)-VERTEX.y;
 			VERTEX.z += .18*gust*max(drop,0.);
-		} else if (wind_mode == 3 && finish == 3) {
-			VERTEX.x += .023*gust*smoothstep(.41,1.8,VERTEX.y);
+		} else if (finish == 3 && wind_mode == 3) {
+			VERTEX.x += (.023+.038*storm.y)*gust*smoothstep(.08,1.62,VERTEX.y);
+		} else if (finish == 3 && wind_mode >= 4) {
+			// El ficus y las aromáticas crecen desde la tierra. En la maceta
+			// colgante, la enredadera se flexiona desde el borde hacia abajo.
+			float tip = smoothstep(.405,1.55,VERTEX.y);
+			if (wind_mode == 6) tip = 1.-smoothstep(-.055,.684,VERTEX.y);
+			if (wind_mode == 7) tip = .42*smoothstep(.216,.615,VERTEX.y);
+			float phase = world.x*2.41+world.z*.89+VERTEX.y*3.12;
+			vec2 flutter = vec2(sin(clock*1.36+phase),cos(clock*1.09+phase));
+			vec2 shift = tip*(brush+.010*flutter+vec2(.006+.019*storm.y,.004)*gust);
+			VERTEX.xz += shift;
+			VERTEX.y += (wind_mode == 6 ? 1. : -1.)*dot(shift,shift)*.59;
+			NORMAL = normalize(NORMAL+vec3(shift.x,0.,shift.y)*.62);
 		}
 	}
-	if (breeze > .001) {
+	if (wind_mode == 5) {
 		// La barra y las anillas quedan fijas. Los pliegues se abren desde abajo.
 		float hem = 1.-smoothstep(.51,2.5,VERTEX.y);
-		float phase = 2.9*TIME + 3.1*VERTEX.y + VERTEX.x;
-		float wave = breeze * hem * (.64+.28*sin(phase)+.08*sin(phase*2.+11.*VERTEX.x));
+		float phase = 2.9*clock + 3.1*VERTEX.y + VERTEX.x;
+		float pressure = min(1.4, breeze + storm.y*(.12+.36*breeze));
+		float wave = pressure * hem * (.64+.28*sin(phase)+.08*sin(phase*2.+11.*VERTEX.x));
 		VERTEX.z += wave*.32;
 		VERTEX.y += wave*wave*.077;
 		VERTEX.x += sign(VERTEX.x)*wave*.108;

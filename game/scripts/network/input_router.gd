@@ -23,6 +23,10 @@ var partner_mode: String = PARTNER_FOLLOW
 var is_tactical_slowmo: bool = false
 var tactical_slowmo_scale: float = 0.15
 var active_character_id: String = CHAR_MAXIMO
+# Se presta el puesto del jugador. El cuaderno, los puntos y el escape siguen
+# perteneciendo al gemelo, incluso si su compañero está en otra planta.
+var tiimo_owner := ""
+signal tiimo_control_changed(owner: String)
 var joypad_deadzone: float = 0.22
 var joypad_trigger_threshold: float = 0.55
 var sneak_is_toggle: bool = false
@@ -82,10 +86,13 @@ func _ready() -> void:
 		EventBus.twin_carry_started.connect(_on_twin_carry_started)
 		EventBus.restart_act_requested.connect(_on_reset_slowmo_requested)
 		EventBus.act_finished.connect(_on_act_finished)
+		EventBus.return_to_menu_requested.connect(release_tiimo)
 	is_ready = true
 
 
 func _on_pad_changed(device: int, connected: bool) -> void:
+	if not connected:
+		release_tiimo()
 	_pad_hints.clear()
 	if not connected and device == notebook_device:
 		# Si se desconecta el mando, el teclado puede terminar la misma pausa.
@@ -98,6 +105,8 @@ func _on_pad_changed(device: int, connected: bool) -> void:
 
 
 func pad_for(char_id: String) -> int:
+	if char_id == "tiimo":
+		char_id = tiimo_owner
 	var pads: Array[int] = _pad_source.call()
 	if pads.is_empty():
 		return -1
@@ -113,11 +122,15 @@ func hint_player() -> String:
 
 
 func uses_pad(char_id: String) -> bool:
+	if char_id == "tiimo":
+		char_id = tiimo_owner
 	var slot := CHAR_MAXIMO if coop_mode == MODE_1P else char_id
 	return pad_for(char_id) >= 0 and _pad_hints.get(slot, true)
 
 
 func key_hint(char_id: String, p1: String, p2: String, pad: String) -> String:
+	if char_id == "tiimo":
+		char_id = tiimo_owner
 	if uses_pad(char_id):
 		return pad
 	return p2 if coop_mode == MODE_2P_LOCAL and char_id == CHAR_CONSTANTINO else p1
@@ -206,6 +219,8 @@ func _input(event: InputEvent) -> void:
 			return
 	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
 		if coop_mode == MODE_2P_LOCAL:
+			if event.keycode == KEY_0 or event.physical_keycode == KEY_0:
+				player = CHAR_CONSTANTINO
 			for action in P2_KEYS:
 				if event.is_action(action):
 					player = CHAR_CONSTANTINO
@@ -226,6 +241,10 @@ func _input(event: InputEvent) -> void:
 			_hint_player = player
 		_pad_hints[player] = pad
 		hints_changed.emit()
+	if event is InputEventKey and not GameState.is_notebook_open:
+		if event.is_action_pressed("select_tiimo") or (_local_play() and (event.keycode == KEY_0 or event.physical_keycode == KEY_0)):
+			toggle_tiimo(player)
+			return
 	if event is InputEventJoypadButton:
 		var button := (event as InputEventJoypadButton).button_index
 		if button == JOY_BUTTON_BACK or (button == JOY_BUTTON_START and _local_play()):
@@ -247,11 +266,13 @@ func _input(event: InputEvent) -> void:
 		if GameState.phase == GameState.PHASE_MENU:
 			return
 		match button:
+			JOY_BUTTON_DPAD_DOWN:
+				toggle_tiimo(player)
 			JOY_BUTTON_DPAD_UP:
 				if is_character_controlled(hint_player()):
 					EventBus.tiimo_command_requested.emit(hint_player())
 			JOY_BUTTON_DPAD_RIGHT:
-				if is_character_controlled(hint_player()):
+				if is_character_controlled(hint_player()) or tiimo_owner == hint_player():
 					EventBus.start_wave_requested.emit()
 
 
@@ -287,7 +308,7 @@ func _physics_process(_delta: float) -> void:
 	var shortcut := GameState.tutorial_action == "call" and Input.is_action_just_pressed("p2_ability_1")
 	if shortcut:
 		_tiimo_shortcut_frame = Engine.get_physics_frames()
-	if shortcut or Input.is_action_just_pressed("tiimo_command"):
+	if tiimo_owner.is_empty() and (shortcut or Input.is_action_just_pressed("tiimo_command")):
 		var caller := CHAR_CONSTANTINO if shortcut and coop_mode == MODE_2P_LOCAL else active_character_id
 		EventBus.tiimo_command_requested.emit(caller)
 	if coop_mode == MODE_1P:
@@ -350,6 +371,7 @@ func set_coop_mode(mode: String) -> void:
 		return
 	if coop_mode == mode:
 		return
+	release_tiimo()
 	coop_mode = mode
 	_pad_hints.clear()
 	_hint_player = CHAR_CONSTANTINO if mode == MODE_2P_LOCAL and _pad_source.call().size() == 1 else CHAR_MAXIMO
@@ -375,10 +397,53 @@ func set_tactical_slowmo(active: bool) -> void:
 	EventBus.tactical_slowmo_changed.emit(is_tactical_slowmo)
 
 
+func toggle_tiimo(player: String) -> void:
+	if coop_mode == MODE_1P:
+		player = active_character_id
+	if not tiimo_owner.is_empty():
+		if tiimo_owner == player:
+			release_tiimo()
+		return
+	if GameState.in_prologue or GameState.is_notebook_open or GameState.tiimo_bond_level < 2:
+		return
+	if GameState.phase not in [GameState.PHASE_PREP, GameState.PHASE_SIEGE, GameState.PHASE_CLEANUP]:
+		return
+	var net := _get_network_manager()
+	if net and net.has_method("has_remote_p2") and net.has_remote_p2():
+		return
+	var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
+	if not dog or not dog.may_enter(dog.global_position) or dog._fiambre_distract_timer > 0. or dog._grip_left > 0.:
+		return
+	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+		if player != twin.character_id:
+			continue
+		if twin.is_being_carried or twin.is_captured or twin.is_busy or twin.is_carrying_chair or twin.is_paralyzed or is_qte_input_reserved(player):
+			return
+		_set_tiimo_owner(player)
+		return
+
+
+func release_tiimo() -> void:
+	if not tiimo_owner.is_empty():
+		_set_tiimo_owner("")
+
+
+func _set_tiimo_owner(player: String) -> void:
+	tiimo_owner = player
+	_mouse_wheel_cycle_pending = false
+	if not player.is_empty():
+		EventBus.interact_prompt_changed.emit("",Vector3.ZERO,false)
+	tiimo_control_changed.emit(player)
+	EventBus.active_character_changed.emit(active_character_id)
+	hints_changed.emit()
+
+
 func set_active_character(char_id: String) -> void:
 	if not (char_id in PLAYABLE_IDS):
 		push_error("[InputRouter] Personaje invalido: %s" % char_id)
 		return
+	if coop_mode == MODE_1P:
+		release_tiimo()
 	if active_character_id == char_id:
 		return
 	if coop_mode==MODE_1P:
@@ -398,6 +463,10 @@ func is_character_controlled(char_id: String) -> bool:
 		return false
 	if GameState != null and GameState.is_ready and (GameState.phase == GameState.PHASE_MENU or GameState.is_notebook_open):
 		return false
+	if char_id == "tiimo":
+		return not tiimo_owner.is_empty()
+	if char_id == tiimo_owner:
+		return false
 	if coop_mode == MODE_2P_LOCAL:
 		return char_id in PLAYABLE_IDS
 	return char_id == active_character_id
@@ -411,6 +480,8 @@ func get_move_vector(char_id: String) -> Vector2:
 	if not is_character_controlled(char_id):
 		return Vector2.ZERO
 
+	if char_id == "tiimo":
+		char_id = tiimo_owner
 	var move_vec: Vector2 = Vector2.ZERO
 	var joypads: Array[int] = _pad_source.call()
 
@@ -444,6 +515,8 @@ func is_sneaking_input(char_id: String) -> bool:
 	if not is_character_controlled(char_id):
 		return false
 
+	if char_id == "tiimo":
+		char_id = tiimo_owner
 	var raw_pressed: bool = false
 	var joypads: Array[int] = _pad_source.call()
 
@@ -494,7 +567,7 @@ func is_interact_just_pressed(char_id: String) -> bool:
 
 
 func is_cycle_trap_just_pressed(char_id: String) -> bool:
-	if _mouse_wheel_cycle_pending:
+	if _mouse_wheel_cycle_pending and is_character_controlled(char_id):
 		if (coop_mode == MODE_1P and char_id == active_character_id) or (coop_mode == MODE_2P_LOCAL and char_id == CHAR_MAXIMO):
 			_mouse_wheel_cycle_pending = false
 			return true
@@ -560,6 +633,8 @@ func _check_routed_just_pressed(char_id: String, p1_action: String, p2_action: S
 	if not is_character_controlled(char_id):
 		return false
 
+	if char_id == "tiimo":
+		char_id = tiimo_owner
 	var joypads: Array[int] = _pad_source.call()
 	if coop_mode == MODE_1P:
 		if Input.is_action_just_pressed(p1_action) or Input.is_action_just_pressed(p2_action):
@@ -614,6 +689,8 @@ func _is_joy_edge_pressed(device_id: int, joy_btn: int, use_rt_trigger: bool) ->
 
 
 func _on_twin_captured(character_id: String, _rescue_seconds: float) -> void:
+	if tiimo_owner == character_id:
+		release_tiimo()
 	if coop_mode != MODE_1P or active_character_id != character_id:
 		return
 	var other_id: String = CHAR_CONSTANTINO if character_id == CHAR_MAXIMO else CHAR_MAXIMO
@@ -622,6 +699,8 @@ func _on_twin_captured(character_id: String, _rescue_seconds: float) -> void:
 
 
 func _on_twin_carry_started(character_id: String, _carrier_name: String) -> void:
+	if tiimo_owner == character_id:
+		release_tiimo()
 	if coop_mode != MODE_1P or active_character_id != character_id:
 		return
 	var other_id: String = CHAR_CONSTANTINO if character_id == CHAR_MAXIMO else CHAR_MAXIMO
@@ -630,10 +709,12 @@ func _on_twin_carry_started(character_id: String, _carrier_name: String) -> void
 
 
 func _on_reset_slowmo_requested() -> void:
+	release_tiimo()
 	set_tactical_slowmo(false)
 
 
 func _on_act_finished(_victory: bool, _reason_key: String) -> void:
+	release_tiimo()
 	set_tactical_slowmo(false)
 
 

@@ -1,6 +1,8 @@
 shader_type sky;
 render_mode disable_fog;
 
+uniform vec2 storm = vec2(0.);
+
 // Tejados en dos planos más allá del borde de la calle.
 float hash(float id) {
 	return fract(sin(id * 42.17) * 923.57);
@@ -38,6 +40,12 @@ void sky() {
 	float r = distance(EYEDIR,moon);
 	float lit = (1.-smoothstep(.047,.051,r))*smoothstep(.04,.044,distance(EYEDIR,shadow));
 	color += vec3(.75,.81,.73)*lit + vec3(.105,.169,.22)*exp(-r*13.);
+	if (storm.x > 0.) {
+		vec2 flow = vec2(storm.x*.14,0.);
+		float veil = haze(p*.54-flow)*.65 + haze(p*1.72-flow*1.4)*.35;
+		color = mix(color,vec3(.014,.032,.081)+vec3(.076,.097,.129)*veil,.87);
+		color += vec3(.54,.68,.92)*storm.y*(.52+veil);
+	}
 	color = mix(color, vec3(.032,.045,.092), skyline(x*7.2, y+.088));
 	color = mix(color, vec3(.012,.023,.053), skyline(x*4.35+.23, y+.113));
 	COLOR = color;

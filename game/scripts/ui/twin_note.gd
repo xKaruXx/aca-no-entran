@@ -31,30 +31,46 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(request):
 		request = get_tree().get_first_node_in_group("twin_request")
-	if request == null or not request.enabled() or get_parent()._map_open:
+	if request == null or not request.enabled() or get_parent()._map_open or (not InputRouter.tiimo_owner.is_empty() and request.step==Request.Step.IDLE):
 		hide()
 		return
 	intro = maxf(0.,intro-delta)
 	var coop := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
 	var searching := request.step in [Request.Step.SEARCH,Request.Step.RETURN]
-	var right := coop and searching
+	var shelf := request.lift if request.step in [Request.Step.IDLE,Request.Step.DONE] else null
 	var who := "constantino" if searching else "maximo"
+	if is_instance_valid(shelf):
+		who = request.lift_actor.character_id
+	var right := coop and who=="constantino"
 	var key := "[" + InputRouter.key_hint(who,"T","9",tr("DPAD_LEFT")) + "] "
 	var headline := ""
 	var detail := ""
 	var drawing := ""
 	var fraction := 1.
 	match request.step:
-		Request.Step.IDLE:
-			if request.message_time > 0.:
+		Request.Step.IDLE, Request.Step.DONE:
+			if is_instance_valid(shelf):
+				if not shelf.caller:
+					detail = key + tr("LIFT_TRY")
+				elif coop:
+					detail = key + tr("LIFT_JOIN") if request.lift_ready else tr("LIFT_KITCHEN" if shelf.clock else "LIFT_GARAGE")
+				elif InputRouter.partner_mode==InputRouter.PARTNER_STAY:
+					detail = tr("LIFT_FOLLOW")
+				else:
+					detail = tr("LIFT_WAIT")
+			elif request.step==Request.Step.DONE and request.message_time>0.:
+				if request.earned > 0: headline = tr("TWINS_WIN") % request.earned
+				detail = tr("TWINS_PARTS" if request.delivered==1 else "TWINS_EXTRA")
+			elif request.message_time > 0.:
 				detail = tr(request.message)
-			elif request.together and request.maxi.is_controlled and (GameState.phase == GameState.PHASE_PREP or request.maxi.is_sneaking):
-				detail = key + tr("TWINS_SHARE")
-			elif intro > 0. and not request.together:
+			elif request.delivered<2 and request.together and request.maxi.is_controlled and (GameState.phase == GameState.PHASE_PREP or request.maxi.is_sneaking):
+				detail = key + tr("TWINS_SHARE" if request.delivered==0 else "TWINS_AGAIN")
+			elif request.delivered==0 and intro > 0. and not request.together:
 				detail = tr("TWINS_JOIN")
 		Request.Step.DRAWING:
 			headline = tr("TWINS_SKETCH")
-			detail = tr("TRAP_" + request.material.to_upper()) if coop else tr("TWINS_STAY")
+			var clue := "TWINS_CELLS" if request.material=="pilas" else "TRAP_"+request.material.to_upper()
+			detail = tr(clue) if coop else tr("TWINS_STAY")
 			drawing = request.material
 			fraction = 1.-smoothstep(.5,Request.DRAW_TIME,request.maxi._channel_timer)
 		Request.Step.SEARCH, Request.Step.RETURN:
@@ -68,10 +84,6 @@ func _process(delta: float) -> void:
 				detail = key + tr("TWINS_GIVE") if request.together else tr("TWINS_RETURN")
 			else:
 				detail = key + tr("TWINS_TAKE") if request.nearby else tr("TWINS_SEARCH")
-		Request.Step.DONE:
-			if request.message_time > 0.:
-				if request.earned > 0: headline = tr("TWINS_WIN") % request.earned
-				detail = tr("TWINS_PARTS")
 	if detail.is_empty():
 		hide()
 		return

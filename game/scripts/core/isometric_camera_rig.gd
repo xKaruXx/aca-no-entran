@@ -19,6 +19,14 @@ var _size_smoothing: float = 5.0
 var _is_ready: bool = false
 
 
+func _focus_for(twin: BaseCharacter) -> Vector3:
+	if InputRouter.tiimo_owner == twin.character_id:
+		var dog := get_tree().get_first_node_in_group("tiimo") as Node3D
+		if dog:
+			return dog.global_position
+	return twin.global_position
+
+
 func _ready() -> void:
 	if not ConfigLoader.is_valid:
 		push_error("[IsometricCameraRig] FAIL FAST: ConfigLoader no es valido.")
@@ -99,25 +107,25 @@ func _compute_desired_focus() -> Vector3:
 	if InputRouter.is_ready and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
 		var sum_pos: Vector3 = Vector3.ZERO
 		for target: BaseCharacter in _targets:
-			sum_pos += target.global_position
+			sum_pos += _focus_for(target)
 		return sum_pos / float(_targets.size())
 
 	var active_id: String = InputRouter.active_character_id if InputRouter.is_ready else InputRouter.CHAR_MAXIMO
 	for target: BaseCharacter in _targets:
 		if target.character_id == active_id:
-			return target.global_position
+			return _focus_for(target)
 
-	return _targets[0].global_position
+	return _focus_for(_targets[0])
 
 
 func _compute_desired_size() -> float:
 	if not InputRouter.is_ready or InputRouter.coop_mode != InputRouter.MODE_2P_LOCAL or _targets.size() < 2:
 		return _base_size
 
-	var min_pos: Vector3 = _targets[0].global_position
-	var max_pos: Vector3 = _targets[0].global_position
+	var min_pos: Vector3 = _focus_for(_targets[0])
+	var max_pos: Vector3 = _focus_for(_targets[0])
 	for i: int in range(1, _targets.size()):
-		var p: Vector3 = _targets[i].global_position
+		var p: Vector3 = _focus_for(_targets[i])
 		min_pos.x = minf(min_pos.x, p.x)
 		min_pos.z = minf(min_pos.z, p.z)
 		max_pos.x = maxf(max_pos.x, p.x)
@@ -131,7 +139,7 @@ func _compute_desired_size() -> float:
 func _update_coop_view() -> bool:
 	var separate := false
 	if not GameState.in_prologue and GameState.phase!=GameState.PHASE_MENU and _targets.size() == 2 and GameState.act > 1 and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
-		var distance := _targets[0].global_position.distance_to(_targets[1].global_position)
+		var distance := _focus_for(_targets[0]).distance_to(_focus_for(_targets[1]))
 		separate = distance > (10.0 if _split else 12.5)
 	if separate and not _right:
 		_right = SubViewportContainer.new()
@@ -163,6 +171,6 @@ func _update_coop_view() -> bool:
 	camera.size = 10.5
 	_other_camera.size = camera.size
 	var rect := get_viewport().get_visible_rect().size
-	global_position = _targets[0].global_position * Vector3(1,0,1) + camera.basis.x * camera.size * rect.aspect() * 0.25
-	_other_camera.global_transform = Transform3D(camera.basis, _targets[1].global_position * Vector3(1,0,1) + camera.position)
+	global_position = _focus_for(_targets[0]) * Vector3(1,0,1) + camera.basis.x * camera.size * rect.aspect() * 0.25
+	_other_camera.global_transform = Transform3D(camera.basis, _focus_for(_targets[1]) * Vector3(1,0,1) + camera.position)
 	return true

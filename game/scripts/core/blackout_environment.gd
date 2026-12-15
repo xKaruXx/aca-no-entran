@@ -101,6 +101,7 @@ func _apply_window_spot(cfg: Dictionary) -> void:
 	window_moon_spot.shadow_blur = 1.5
 	window_moon_spot.shadow_bias = .026
 	window_moon_spot.shadow_enabled = true
+	window_moon_spot.add_to_group("window_moonlight")
 
 
 func _on_power_restored_changed(restored: bool) -> void:

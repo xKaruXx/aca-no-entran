@@ -82,6 +82,9 @@ var _dog_front_axis: Vector3 = Vector3.FORWARD
 var _is_initialized: bool = false
 
 
+var play := preload("res://scripts/characters/tiimo_control.gd").new()
+
+
 func _ready() -> void:
 	add_to_group("tiimo")
 	if not ConfigLoader.is_valid:
@@ -102,6 +105,8 @@ func _ready() -> void:
 	_apply_palette(cfg)
 	_setup_tiimo_model(cfg)
 	add_child(_cues)
+	add_child(play)
+	play.bind(self)
 	call_deferred("_register_collision_exceptions")
 
 	if EventBus != null:
@@ -120,7 +125,16 @@ func _ready() -> void:
 
 
 # El destino es el descanso del piso actual hasta completar cada tramo.
+func may_enter(at: Vector3) -> bool:
+	return at.x >= -36. or GameState.tiimo_bond_level>=3
+
+
 func _toward(goal: Vector3, delta: float, pace: float) -> Vector3:
+	if not may_enter(goal):
+		_pending_bark_on_arrival = false
+		_has_move_target = false
+		_caller = null
+		return Vector3.ZERO
 	var director := get_tree().get_first_node_in_group("wave_director")
 	var house = director.house if director else null
 	var here := Vector3(global_position.x,0,global_position.z)
@@ -184,6 +198,9 @@ func _physics_process(delta: float) -> void:
 	if _fiambre_distract_timer > 0.0:
 		_fiambre_distract_timer = maxf(0.0, _fiambre_distract_timer - delta)
 
+	play.tick(delta)
+	if play.on_stairs(delta):
+		return
 	if GameState.is_ready and GameState.phase == GameState.PHASE_SIEGE:
 		_watch(delta)
 
@@ -191,7 +208,9 @@ func _physics_process(delta: float) -> void:
 	_listening = maxf(0.,_listening-delta)
 	if _pending_bark_on_arrival and _has_move_target and is_instance_valid(_caller):
 		_target_pos = Vector3(_caller.global_position.x,0,_caller.global_position.z)
-	if _has_move_target and _listening <= 0:
+	if play.active() and _grip_left <= 0.:
+		desired = play.steer(delta)
+	elif _has_move_target and _listening <= 0:
 		var to_t: Vector3 = Vector3(_target_pos.x - global_position.x, 0.0, _target_pos.z - global_position.z)
 		var dist: float = to_t.length()
 		if dist <= 0.75:
@@ -258,7 +277,7 @@ func _physics_process(delta: float) -> void:
 		_feint_cd = maxf(0.,_feint_cd-delta)
 		_feint_hop = maxf(0.,_feint_hop-delta)
 		var moved := Vector2(step.x,step.z).length()
-		if not _marked and _feint_cd<=0. and _fiambre_distract_timer<=0. and moved>delta and moved<1.:
+		if not _marked and play._chase<=0. and _feint_cd<=0. and _fiambre_distract_timer<=0. and moved>delta and moved<1.:
 			_try_feint()
 	_update_tiimo_skeleton_anim(delta, Vector2(step.x, step.z).length())
 
@@ -451,7 +470,7 @@ func _watch(delta: float) -> void:
 				if twin.fear_level>0. and global_position.distance_to(twin.global_position)<radius:
 					twin.relieve_fear(courage)
 	_cover_cd = maxf(0.,_cover_cd-delta)
-	if _tracking(delta) or _cover_rescue(delta):
+	if _tracking(delta) or play.active() or _cover_rescue(delta):
 		return
 	_scan_in -= delta
 	if _fiambre_distract_timer>0. or _scan_in>0.:
@@ -539,10 +558,15 @@ func _on_tiimo_lured(world_pos: Vector3, bond_gain: int, _item_type: String) -> 
 
 
 func _on_tiimo_command_requested(caller_id: String) -> void:
+	if play.active():
+		return
 	if GameState == null or GameState.tiimo_bond_level < 1:
 		return
 	var caller_node: BaseCharacter = _find_twin(caller_id)
 	if caller_node == null or GameState.phase == GameState.PHASE_MENU:
+		return
+	if not may_enter(caller_node.global_position):
+		play._say("DOG_BASEMENT")
 		return
 	_forget_scent()
 	_caller = caller_node
@@ -561,6 +585,7 @@ func _on_tiimo_command_requested(caller_id: String) -> void:
 func _on_tiimo_bribed_by_fiambre(world_pos: Vector3, distract_seconds: float) -> void:
 	if GameState.tiimo_bond_level >= 3 or (_guardian>=3 and GameState.tiimo_bond_level>=2):
 		return
+	InputRouter.release_tiimo()
 	_forget_scent()
 	var duration := distract_seconds*(.55 if GameState.tiimo_bond_level==2 else 1.)
 	_fiambre_distract_timer = maxf(_fiambre_distract_timer,duration)
@@ -590,6 +615,9 @@ func _apply_progression_bonuses() -> void:
 
 
 func _on_phase_changed(phase: String) -> void:
+	if phase not in [GameState.PHASE_PREP,GameState.PHASE_SIEGE,GameState.PHASE_CLEANUP]:
+		InputRouter.release_tiimo()
+		play.reset()
 	if phase!=GameState.PHASE_SIEGE:
 		_forget_scent()
 		_cover_cd = 0.
@@ -604,6 +632,7 @@ func _on_phase_changed(phase: String) -> void:
 
 
 func _on_restart_act_requested() -> void:
+	play.reset()
 	_on_phase_changed(GameState.PHASE_PREP)
 	global_position = _home_spot
 	velocity = Vector3.ZERO
@@ -644,6 +673,7 @@ func _refresh_status_label() -> void:
 	var pts: int = GameState.tiimo_bond_points if GameState.is_ready else 0
 	var thr: int = GameState.tiimo_bond_threshold if GameState.is_ready else 100
 	status_label.text = "%s (Nv.%d %d/%d)" % [tr("CHAR_TIIMO"), lvl, pts, thr]
+	status_label.visible = lvl < 2
 
 
 func _register_collision_exceptions() -> void:
@@ -789,10 +819,11 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 
 	var body_pitch := lerpf(cos(_trot_phase * 2.0) * 0.033, sin(_trot_phase) * 0.105, _run_weight) * trot_weight
 	var skip := sin(PI*_feint_hop/.32)
-	var root_q: Quaternion = _pose_dog_bone_chain("Root", Quaternion.IDENTITY, Quaternion(_dog_front_axis,skip*.19)*Quaternion(_dog_left_axis, body_pitch))
+	body_pitch -= .21*play.sit
+	var root_q: Quaternion = _pose_dog_bone_chain("Root", Quaternion.IDENTITY, Quaternion(_dog_front_axis,skip*.19-.1*play.paw)*Quaternion(_dog_left_axis, body_pitch))
 	var sp0_q: Quaternion = _pose_dog_bone_chain("Spine_0", root_q, Quaternion(_dog_left_axis, -body_pitch * 0.3))
 	var grip := smoothstep(0.,.2,GRIP_SECONDS-_grip_left)*smoothstep(0.,.24,_grip_left)
-	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion(_dog_left_axis,.18*grip))
+	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion(_dog_left_axis,.18*grip+.14*play.sniff))
 	var sp3_q: Quaternion = _pose_dog_bone_chain("Spine_3", sp2_q, Quaternion.IDENTITY)
 	var sp4_q: Quaternion = _pose_dog_bone_chain("Spine_4", sp3_q, Quaternion.IDENTITY)
 
@@ -800,7 +831,7 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	var bark_pulse: float = sin((1.0 - _bark_anim_timer / 0.45) * PI) if _bark_anim_timer > 0.0 else 0.0
 	var head_pitch := -bark_pulse * 0.38 + sin(_trot_phase) * 0.05 * trot_weight + sin(_idle_time * 3.8) * 0.035
 	var glance := sin(_idle_time * 2.3) * 0.17 * (1.0 - trot_weight)
-	head_pitch += .48*grip
+	head_pitch += .48*grip+play.sniff*(.51+.08*sin(_idle_time*16.))-.22*play.sit
 	glance = lerpf(glance, sin(_idle_time*14.)*.07, grip)
 	var h0_q: Quaternion = _pose_dog_bone_chain("Head_0", sp4_q, Quaternion(_dog_up_axis, glance) * Quaternion(_dog_left_axis, head_pitch * 0.45))
 	var attentive := maxf(sin(PI*_listening/.29),sin(PI*_attention/.65))
@@ -814,6 +845,7 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 
 	# Cascading Tail Wag
 	var wag_amp: float = 0.42 if (GameState != null and GameState.tiimo_bond_level >= 1) else 0.22
+	wag_amp += .29*play.sit
 	var wag0: float = sin(_tail_phase) * wag_amp * 0.45
 	var wag1: float = sin(_tail_phase - 0.6) * wag_amp * 0.65
 	var wag2: float = sin(_tail_phase - 1.2) * wag_amp * 0.85
@@ -844,6 +876,11 @@ func _pose_leg(prefix: String, parent_q: Quaternion, phase: float, front: bool) 
 	var thigh := -swing + (0.40 if front else -0.40) * fold
 	var knee := (-0.82 if front else 0.60) * fold
 	var ankle := (0.98 if front else -0.65) * fold
-	var upper := _pose_dog_bone_chain(prefix + "0", parent_q, Quaternion(_dog_left_axis, thigh))
+	var lift := play.paw if prefix == "1_Right_Limb_" else 0.
+	if not front:
+		thigh += .77*play.sit+.24*lift
+		knee -= 1.10*play.sit+.74*lift
+		ankle += .32*play.sit+.52*lift
+	var upper := _pose_dog_bone_chain(prefix + "0", parent_q, Quaternion(_dog_front_axis, lift*.97)*Quaternion(_dog_left_axis, thigh))
 	var lower := _pose_dog_bone_chain(prefix + "1", upper, Quaternion(_dog_left_axis, knee))
 	_pose_dog_bone_chain(prefix + "2", lower, Quaternion(_dog_left_axis, ankle))

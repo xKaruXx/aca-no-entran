@@ -16,6 +16,8 @@ static var _shadow: PlaneMesh
 const WOODS := ["Oak","Honey","Walnut","Mocha"]
 const FABRICS := ["Granate","Linen","Piping","Damask","Teal","Sky","Coral","Flannel","Cotton","Denim","Suede","LampSilk"]
 const LEAVES := ["Jade","Sprout","Pine"]
+const INDOOR_PLANTS := ["Ficus","ColganteVerde","Aromaticas"]
+const WIND_MODE := {"Tendedero":1,"Banderas":2,"Naranjo":3,"Jardinera":3,"Ficus":4,"Cortinas":5,"ColganteVerde":6,"Aromaticas":7}
 const FITTINGS := ["LlaveCuerda","Volante","Gramofono","Vinilo","CajitaMusical","Cisne","Despertador","Campanas","Minutero","TapaTomate","RobotTambor","BrazoIzq","BrazoDer","AgujaPresion","Carillon","Viga","Botiquin","Aromaticas","Sombrero","Balaustrada"]
 const FLOATING := ["Galletita","PilaControl","DialRadio","PilasRepuesto","TapaJardin","TapaRopas","TapaViaje","Corrediza","BarandaHueco","Escalera","EscaleraBajada","Umbral","Aplique","Flexo","LuzTaller","Guarda","Ducha","Guirnalda","Matas","Pava","Palangana","Espuma","Griferia","Tambor","Banderas","TapaCaja","TapaConducto","Pendulo","Globo","EjeGlobo","Telescopio","Piquete","Espejo","RopaLimpia","Toallero","ColganteVerde","Pelota","Pinturas","Especiero","Silla","Merienda","Cortinas","Control","Mochila","Pato","Aspas","Colgante","Velador","VajillaMesa","Peluche","Tendedero","Cortina","Llaves","Marco","Puerta","Panel","Rodapie","Porcion","Gaseosa","CajaPizza","Bloque0","Bloque1","Bloque2","Bloque3","Bolsa","Ventana","Camping","Vajilla","Cafetera","Joyero","Album","Portatil","Herramientas"]
 
@@ -81,12 +83,13 @@ static func spawn(parent: Node3D, id: String, at:=Vector3.ZERO) -> MeshInstance3
 	part.name = id
 	part.position = at
 	parent.add_child(part)
-	if id in ["Sofa","Butaca","CamaMaximo","CamaConstantino","CamaDoble","Llaves","Especiero","Pava","VajillaMesa","Peluche","Sombrero","RopaLimpia"]:
+	if id in INDOOR_PLANTS or id in ["Sofa","Butaca","CamaMaximo","CamaConstantino","CamaDoble","Llaves","Especiero","Pava","VajillaMesa","Peluche","Sombrero","RopaLimpia"]:
 		part.set_meta("home_piece",id)
 		part.add_to_group("reactive_props")
-	if id in ["Tendedero","Banderas","Naranjo","Jardinera","ColganteVerde"]:
-		part.set_instance_shader_parameter("wind_mode",1 if id=="Tendedero" else (2 if id=="Banderas" else 3))
-		part.extra_cull_margin = .19
+	if WIND_MODE.has(id):
+		part.add_to_group("wind_exposed")
+		part.set_instance_shader_parameter("wind_mode",WIND_MODE[id])
+		part.extra_cull_margin = .34
 	if DRAWERS.has(id):
 		var spec: Array = DRAWERS[id]
 		var drawer := MeshInstance3D.new()

@@ -69,6 +69,9 @@ func _show_panel() -> void:
 
 
 func _process(delta: float) -> void:
+	if closed:
+		return
+	delta = stage.dialogue_audio.advance(elapsed,delta)-elapsed
 	if not ending and panel==1 and elapsed<Story.Passenger.DEPART and elapsed+delta>=Story.Passenger.DEPART and is_instance_valid(_street):
 		_street.comic_sound(panel)
 	if not ending and panel==2 and elapsed<Story.Room.CUT and elapsed+delta>=Story.Room.CUT and is_instance_valid(_street):
@@ -95,6 +98,7 @@ func _finish() -> void:
 	if closed:
 		return
 	closed = true
+	stage.dialogue_audio.stop()
 	if ending and is_instance_valid(_street):
 		_street.comic_sound(-1)
 	set_process(false)

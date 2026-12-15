@@ -18,6 +18,7 @@ var players: Dictionary[String,AnimationPlayer] = {}
 var faces: Dictionary[String,Face] = {}
 var last := 0.
 var cues := Vector2.ZERO
+var dialogue_audio := preload("res://scripts/ui/comic_voice.gd").new()
 var lines := PackedStringArray(["",""])
 var tracks: Array[Speech] = [Speech.new(),Speech.new()]
 
@@ -40,6 +41,7 @@ func _ready() -> void:
 	add_child(light)
 	add_child(lens)
 	lens.current = true
+	add_child(dialogue_audio)
 	build()
 	present(0.)
 
@@ -63,8 +65,10 @@ func _sun(angles: Vector3, color: Color, power: float, shadows: bool) -> void:
 	add_child(sun)
 
 
-func _cast(id: String, pos: Vector3, height: float, angle: float, clip := "familia/Idle") -> void:
-	var model: Node3D = ACTORS[id].instantiate()
+func _cast(id: String, pos: Vector3, height: float, angle: float, clip := "familia/Idle",
+		scene: PackedScene = null) -> void:
+	var source: PackedScene = scene if scene else ACTORS[id]
+	var model: Node3D = source.instantiate()
 	model.name = id
 	model.position = pos
 	model.rotation.y = angle
@@ -82,8 +86,8 @@ func _cast(id: String, pos: Vector3, height: float, angle: float, clip := "famil
 	player.advance(0.)
 	players[id] = player
 	var face := Face.new()
-	face.bind(sk,model,id,true)
-	face.blink_time = BLINK[id]
+	face.bind(sk,model,id,ACTORS.has(id))
+	face.blink_time = BLINK.get(id,1.42)
 	faces[id] = face
 
 
@@ -94,13 +98,17 @@ func line_key(index: int) -> String:
 func _dialogue(starts: Vector2, ends: Vector2) -> void:
 	# Los globos y los labios comparten la traducción y el reloj de la viñeta.
 	cues = starts
+	dialogue_audio.bind(PackedStringArray([line_key(0),line_key(1)]),starts,ends)
 	for i in 2:
 		lines[i] = tr(line_key(i))
-		tracks[i].prepare(lines[i],ends[i]-starts[i])
+		tracks[i].prepare(lines[i],dialogue_audio.time_for(i))
 
 
 func _voice(turn: int, clock: float) -> Vector4:
-	return Vector4.ZERO if turn<0 else tracks[turn].sample(clock-cues[turn])
+	if turn<0:
+		return Vector4.ZERO
+	var at := clock-cues[turn]
+	return tracks[turn].sample(at)*dialogue_audio.amplitude(turn,at)
 
 
 func _articulation(turn: int, clock: float) -> float:

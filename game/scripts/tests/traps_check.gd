@@ -160,6 +160,7 @@ func _ready() -> void:
 	var street = main.find_child("Neighborhood",true,false)
 	street._car_at = INF
 	street._flash_at = INF
+	street._event_at = INF
 	w._spawn_next_thief()
 	var first = w._enemies_container.get_child(0)
 	var other = w._enemies_container.get_child(1)

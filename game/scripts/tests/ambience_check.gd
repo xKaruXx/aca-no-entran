@@ -32,6 +32,11 @@ func _ready() -> void:
 	var w = main.get_node("WaveDirector")
 	var a: BaseCharacter = main.get_node("Characters/Maximo")
 	var c: BaseCharacter = main.get_node("Characters/Constantino")
+	var walls: Dictionary = w.house.details.wall_finishes
+	for id in ["cocina","lavadero","baño","aseo"]:
+		check(walls.has(id) and walls[id].get_shader_parameter("ceramic")==true,"revestimiento de "+id)
+	check(walls.has("garage") and walls.garage.get_shader_parameter("workbay")==true,"pintura de garaje")
+	check(walls.has("gemelos") and walls.gemelos.get_shader_parameter("stars")==true,"papel del dormitorio")
 
 	# Medir en el modificador. Al terminar el cuadro, Godot restaura la pose base.
 	for actor: BaseCharacter in [a,c]:
@@ -52,10 +57,28 @@ func _ready() -> void:
 	var response = w.house.response
 	var sofa
 	var keys
+	var ficus
+	var plants := {}
 	for p in response.props:
 		if p.id=="Sofa": sofa = p
 		if p.id=="Llaves": keys = p
+		if p.foliage:
+			plants[p.id] = true
+			if p.node.name=="LivingCornerPlant":
+				ficus = p
 	check(sofa!=null and keys!=null and response.props.size()>=15,"muebles en las plantas")
+	check(ficus!=null and plants.has_all(["Ficus","ColganteVerde","Aromaticas"]),"vegetación de interior")
+	if ficus:
+		a.global_position = ficus.node.global_position+Vector3.RIGHT*.48
+		a.velocity = Vector3.FORWARD*4.
+		response._physics_process(1./60.)
+		check(ficus.live and ficus.offset>.01 and ficus.node.transform==ficus.rest,"las hojas ceden sin mover la maceta")
+		GameState.set_notebook_open(true)
+		var offset: float = ficus.offset
+		await frames(4)
+		check(ficus.offset==offset,"pausa del roce de hojas")
+		GameState.set_notebook_open(false)
+		a.velocity = Vector3.ZERO
 	a.global_position = sofa.node.to_global(Vector3(.59,0,.94))
 	await frames(18)
 	check(sofa.live and sofa.offset>.24,"apoyo en el respaldo")
@@ -68,6 +91,7 @@ func _ready() -> void:
 	a.velocity = Vector3.ZERO
 	await frames(131)
 	check(not sofa.live and not keys.live and keys.node.transform==keys.rest,"recobran forma y posición")
+	check(ficus and not ficus.live and ficus.offset==0.,"vuelve el follaje a reposo")
 	InputRouter.set_coop_mode("1p")
 	InputRouter.set_active_character("maximo")
 	InputRouter.set_partner_mode("follow")
@@ -80,6 +104,8 @@ func _ready() -> void:
 		a._handle_interact_action()
 		await frames(205)
 		check(box.moved and box.rewarded,"el compañero se acerca y ayuda en "+str(box.rest))
+	EventBus.return_to_menu_requested.emit()
+	await frames(6)
 	print("CONTACTOS ",samples)
 	print("CHECKS ",checks," ERRORS ",errors)
 	get_tree().quit(int(errors!=0))

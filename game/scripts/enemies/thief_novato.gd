@@ -51,6 +51,15 @@ var _lamp_base_energy := 0.0
 var _unlit_range := 2.1
 var trap_awareness := 1.0
 var _instinct := preload("res://scripts/enemies/thief_instinct.gd").new()
+var _attention := preload("res://scripts/characters/stage_attention.gd").new()
+var _witness_at := Vector3.INF
+var _signal_partner: ThiefNovato
+var _signal_cd := 0.
+var _signal_left := 0.
+var _signal_reply := 0.
+var _signal_at := Vector3.INF
+const SIGNAL_SECONDS := .92
+const SIGNAL_COOLDOWN := 12.
 var _cues := preload("res://scripts/enemies/house_cues.gd").new()
 var _listen_in := 0.
 var _ambient_cd := 0.
@@ -232,6 +241,7 @@ func _ready() -> void:
 	_setup_visuals(cfg)
 	trap_awareness = float(cfg.get("trap_awareness", 1.0))
 	_instinct.configure(enemy_id,model_variant_index)
+	_attention.reset(enemy_id,model_variant_index)
 	add_child(_cues)
 	_build_vision_cone_mesh()
 	if GameState.act > 1 and DisplayServer.get_name() != "headless":
@@ -500,6 +510,7 @@ func _physics_process(delta: float) -> void:
 	_distraction_cd -= delta
 	_ambient_cd -= delta
 	_instinct.advance(delta,global_position,-visual_root.global_basis.z,current_moral/maxf(1.,max_moral),_enrage_timer>0.)
+	_advance_signal(delta)
 
 	if taunt_window_remaining > 0.0:
 		taunt_window_remaining = maxf(0.0, taunt_window_remaining - delta)
@@ -1204,6 +1215,7 @@ func _witness_accident(kind: String, _damage: float, _effect: String, at: Vector
 	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 		return
 	_instinct.remember(kind,at,true)
+	_witness_at = at
 	_instinct.startle(-visual_root.global_basis.x.dot(offset))
 
 
@@ -1224,6 +1236,7 @@ func hear_ambient(at: Vector3, radius: float) -> void:
 		return
 	_ambient_cd = 4.5
 	_following_noise = true
+	_witness_at = Vector3.INF
 	_instinct.startle(-visual_root.global_basis.x.dot(at-global_position))
 	_lured_by = ""
 	_investigate_target = Vector3(at.x,0.,at.z)
@@ -1312,6 +1325,66 @@ func sight_distance() -> float:
 	return lerpf(_unlit_range, _vision_range, smoothstep(0.0, 4.0, flashlight_remaining)) if torch_lit() else _unlit_range
 
 
+func _can_see_signal(from: ThiefNovato) -> bool:
+	if self==from or state!=State.PATROL or _crossing or _packing() or _has_loot or _state_timer>0. or _is_at_entry_breaching:
+		return false
+	if _enrage_timer>0. or _distraction_cd>0. or _instinct.fear>.55 or is_queued_for_deletion():
+		return false
+	var offset := from.global_position-global_position
+	if offset.length()>minf(sight_distance(),4.8) or -visual_root.global_basis.z.dot(offset.normalized())<cos(_vision_half_angle_rad):
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*1.22,from.global_position+Vector3.UP*1.22,1,[get_rid(),from.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _start_signal() -> void:
+	# Sólo una pareja y sólo después del tutorial. El aviso es visual: no
+	# sustituye la vista del compañero ni anula los cebos de los jugadores.
+	if GameState.act<2 or GameState.phase!=GameState.PHASE_SIEGE or _signal_cd>0. or _has_loot or _packing() or _enrage_timer>0. or is_instance_valid(_slice):
+		return
+	var distance := INF
+	for peer: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
+		if peer._signal_cd>0. or not peer._can_see_signal(self):
+			continue
+		var d := global_position.distance_squared_to(peer.global_position)
+		if d<distance:
+			distance = d
+			_signal_partner = peer
+	if not is_instance_valid(_signal_partner):
+		return
+	_signal_cd = SIGNAL_COOLDOWN
+	_signal_partner._signal_cd = SIGNAL_COOLDOWN
+	_signal_left = SIGNAL_SECONDS
+	_signal_at = _last_seen
+
+
+func _advance_signal(dt: float) -> void:
+	_signal_cd = maxf(0.,_signal_cd-dt)
+	_signal_reply = maxf(0.,_signal_reply-dt)
+	if _signal_left<=0.:
+		return
+	if state!=State.CHASE or _crossing or _has_loot or is_instance_valid(_slice):
+		_signal_partner = null
+		_signal_left = 0.
+		return
+	_signal_left = maxf(0.,_signal_left-dt)
+	if not is_instance_valid(_signal_partner) or _signal_left>SIGNAL_SECONDS-.38:
+		return
+	# Cuando el brazo se extiende, el receptor debe seguir mirando. Se
+	# investiga la posición original; no se hereda el blanco de la persecución.
+	var peer := _signal_partner
+	_signal_partner = null
+	if not peer._can_see_signal(self):
+		return
+	peer._signal_reply = .52
+	peer._following_noise = true
+	peer._lured_by = ""
+	peer._investigate_target = _signal_at
+	peer._investigate_wait = 1.1
+	peer._state_stuck_timer = 0.
+	peer.state = State.INVESTIGATE
+
+
 func _scan_for_twins(_delta: float) -> bool:
 	if visual_root == null:
 		return false
@@ -1359,6 +1432,8 @@ func _scan_for_twins(_delta: float) -> bool:
 
 	if best_twin != null:
 		_last_seen = best_twin.global_position
+		if state in [State.PATROL,State.ENTERING]:
+			_start_signal()
 		_target_twin = best_twin
 		state = State.CHASE
 		_lose_sight_timer = _lose_sight_seconds
@@ -1779,6 +1854,44 @@ func _trap_expression(delta: float) -> void:
 			_face.update(delta, 3)
 
 
+func _direct_attention(dt: float, cfg: Dictionary, speed: float, working: bool, trapped: bool) -> void:
+	var focus := Vector3.INF
+	var eyes_height := (collision_shape.shape as CapsuleShape3D).height*.89
+	var busy := working or _crossing or trapped or is_instance_valid(_carried_twin) or _has_loot
+	if working or _crossing:
+		focus = _attention.hands_target(cfg)
+	elif is_instance_valid(_carried_twin):
+		focus = _carried_twin.global_position+Vector3.UP*.9
+	elif trapped:
+		if _toy_reaction in ["alfombra","bolitas","detergente","silla","bloques","tiimo"]:
+			var fell_left := _toy_reaction in ["alfombra","bloques","tiimo"]
+			var side := -1. if fell_left else 1.
+			# Primero mira el suelo, luego planta el pie de apoyo y se incorpora.
+			# El impulso se comprime para reacciones cortas sin cambiar su duración.
+			var duration := maxf(.01,_hop_elapsed+_state_timer)
+			var recover := 1.-clampf(_state_timer/minf(.66,duration*.48),0.,1.)
+			cfg.regain = sin(PI*recover)*.86
+			cfg.footing_side = side
+			if _hop_elapsed>minf(.25,duration*.25) and recover<.74:
+				focus = visual_root.to_global(Vector3(.24*side,.12,-.66))
+	elif state==State.CHASE:
+		focus = _last_seen+Vector3.UP*.93
+		if _signal_left>0. and not busy:
+			var elapsed := SIGNAL_SECONDS-_signal_left
+			cfg.beckon = smoothstep(0.,.19,elapsed)*smoothstep(0.,.32,_signal_left)
+			cfg.point = smoothstep(.18,.43,elapsed)
+	elif _witness_at.is_finite() and absf(_instinct.glance)>.05:
+		focus = _witness_at+Vector3.UP*.46
+	elif state==State.INVESTIGATE:
+		if global_position.distance_to(_investigate_target)>1.35:
+			focus = _investigate_target+Vector3.UP*.61
+		if _signal_reply>0.:
+			cfg.head_pitch_add = float(cfg.get("head_pitch_add",0.))+.24*sin(TAU*(1.-_signal_reply/.52))
+	var fear := 1. if state==State.FLEEING else maxf(_instinct.fear,.72*absf(_instinct.glance))
+	_attention.update(dt,visual_root,eyes_height,focus,fear,cfg,busy,speed/_chase_speed)
+	_face.gaze_target = _attention.eyes
+
+
 func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 	if _lifted_prop and not _packing():
 		Motion.restore_loot(self)
@@ -1888,6 +2001,7 @@ func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 		if _holds_torch() and not fl_on:
 			# Aun sin batería conserva la linterna, pero apuntando al suelo.
 			overlay_cfg.get_or_add("contacts",{}).Right = {"grip":"torch"}
+		_direct_attention(delta,overlay_cfg,hs,working,reacting or state==State.TRAPPED_SLIP)
 		_retarget_animator.apply_overlay(delta, overlay_cfg)
 		return
 

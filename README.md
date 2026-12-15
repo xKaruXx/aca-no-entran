@@ -33,6 +33,8 @@
 
 ## Cómo jugar los seis actos del prototipo
 
+Consultá la [guía del trío y los resultados de las partidas en Normal](design/13-trio-y-prueba-de-juego.md) para ver las acciones combinadas y cómo se probaron los seis actos.
+
 [Estado del juego y mecánicas pendientes](design/12-estado-del-juego.md) · [Cómo combinar las habilidades de los tres](design/09-acto-1-y-defensa.md#jugadas-en-equipo)
 
 [Plano de la casa por acto](design/08-plano-casa.html) · [Pruebas, controles y habilidades en equipo](design/09-acto-1-y-defensa.md) · [Prólogo, gestos y muebles](design/10-arte-y-animacion.md)
@@ -60,7 +62,24 @@ Elegí **Coop Local 2P** en el menú. Con dos mandos, el primero controla a Máx
 | Cambiar de personaje en 1P | LB | Tab | — |
 | Ver mapa y controles en 2P | Mantener LB | Mantener Tab | Mantener Tab |
 | Pausa táctica en 1P | Start | Espacio | — |
-| Seguir o quedarse en 1P | Cruceta abajo | C | — |
+| Seguir o quedarse en 1P | Clic del stick derecho (RS) | C | — |
+| Manejar a Tiimo o volver al gemelo | Cruceta abajo | 3 | 0 |
+
+**Jugar con Tiimo.** Al desbloquear el acto 3, el vínculo llega al nivel 2. Pulsá el selector de Tiimo para prestarle tu puesto. En cooperativo, el otro jugador conserva a su hermano y su inventario. El gemelo que dejás espera donde estaba y sigue expuesto. Si lo atrapan, recuperás el control para escapar. La pausa y las mejoras siguen perteneciendo al mismo jugador. El control directo está pensado para partidas locales.
+
+| Acción de Tiimo | Mando Xbox | Teclado P1 | Teclado P2 |
+|---|---|---|---|
+| Seguir rastros y ver siluetas cercanas | RT | F | Enter |
+| Ladrar para distraer o avisar a Maxi | Y | Q | I |
+| Morder el tobillo y hacer soltar la bolsa | RB | R | O |
+| Levantar la pata y dejar un charco | X | Z | K |
+| Sentarse quieto o caminar despacio | B | Shift | M |
+| Escalera, conducto o walkie | A | E | L |
+| Bajar si el descanso tiene dos salidas | B + A | Shift + E | M + L |
+
+Durante el asedio, marcá junto a un ladrón y dejá que el siguiente pise el charco. Si Tiimo se sienta fuera de la luz dentro de los tres segundos de la broma, gana el premio **Carita de Santo**. Desde el vínculo 3, al desbloquear el acto 5, acepta bajar al sótano y resiste el fiambre.
+
+Con la rama de chamuyo de Constantino en nivel 3, acercá a Tiimo y usá **A** para llevar la radio. Podés soltarla con **A** lejos de las escaleras. Cuando Constantino use **Y**, su voz va a salir desde la radio incluso si está en otra planta. En solitario volvé a Constantino con **2** o cambiá de hermano con **LB**.
 
 **Cuatro partidas.** Abrí *Mis partidas* con **Y** o **F2** en la portada. Elegí un espacio libre con **A** o **Enter** para empezar, o uno ocupado para volver a esa campaña. El juego recuerda la última partida que elegiste. Para reiniciar sólo la seleccionada, usá **X** o **R** y confirmá. Tu partida anterior sigue en el espacio 1.
 
@@ -74,7 +93,7 @@ Con teclado y mouse también podés usar el clic izquierdo para la linterna, el 
 
 En pantalla dividida cada hermano tiene su tarjeta, su inventario y un mapa translúcido de su planta. LB amplía el plano del jugador que lo mantiene apretado. Tab muestra los de ambos. La guía se oculta al soltar.
 
-**Avisos de entrada.** Desde el acto 2, el indicador dorado avisa el piso, el acceso y los segundos que faltan. Si estás en otro piso, seguí la flecha de la escalera. Cuando el ruido llega al acceso, la marca pasa a naranja y desaparece a los pocos segundos. Al terminar el acto, el resumen de robos muestra cada objeto perdido, su ambiente y la salida que conviene cubrir.
+**Avisos de entrada.** En cooperativo desde el acto 4, el mapa sugiere qué jugador puede cubrir cada acceso según la planta, la distancia y si tiene las manos ocupadas. Desde el acto 2, el indicador dorado avisa el piso, el acceso y los segundos que faltan. Si estás en otro piso, seguí la flecha de la escalera. Cuando el ruido llega al acceso, la marca pasa a naranja y desaparece a los pocos segundos. Al terminar el acto, el resumen de robos muestra cada objeto perdido, su ambiente y la salida que conviene cubrir.
 
 Acercate al ventanal del comedor durante la preparación o el asedio. Podés mirar con el pasador puesto. En pantalla dividida, la vista de la calle aparece del lado de quien se asoma. Soltá el control o alejate para cerrar la vista.
 

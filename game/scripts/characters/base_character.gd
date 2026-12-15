@@ -127,6 +127,9 @@ var _hud_sync_timer: float = 0.0
 var _beam_mat: ShaderMaterial = null
 var _model_root: Node3D = null
 var _face := preload("res://scripts/characters/facial_performance.gd").new()
+var _attention := preload("res://scripts/characters/stage_attention.gd").new()
+var _look_in := 0.
+var _noticed := Vector3.INF
 var _taunt_time := 0.
 var _smile_time := 0.
 var _skeleton: Skeleton3D = null
@@ -173,6 +176,8 @@ const LOAD_SPEED := .54
 var _laying: Node3D
 const TrapContacts := preload("res://scripts/characters/trap_contacts.gd")
 var _assembly: TrapContacts
+const Watch := preload("res://scripts/characters/twin_watch.gd")
+var _watch: Watch
 var _lit_work := 0.
 var _rescue_target: BaseCharacter
 const CaptureSeat := preload("res://scripts/characters/capture_seat.gd")
@@ -241,6 +246,7 @@ func _ready() -> void:
 	_setup_collision_capsule()
 	_apply_visual_palette(cfg)
 	_setup_character_model(cfg)
+	_attention.reset(character_id)
 	_setup_flashlight(cfg)
 	_setup_trap_preview()
 
@@ -357,7 +363,7 @@ func _physics_process(delta: float) -> void:
 		_paralyze_timer -= delta
 		_paralyze_shake_phase += delta * 42.0
 		if body_pivot != null:
-			body_pivot.position.x = sin(_paralyze_shake_phase) * 0.045
+			body_pivot.position.x = sin(_paralyze_shake_phase) * 0.007
 		_update_procedural_skeleton_anim(delta)
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -390,7 +396,7 @@ func _physics_process(delta: float) -> void:
 				exit_hide_spot()
 			elif _is_prompt_owner() and EventBus != null:
 				EventBus.interact_prompt_changed.emit(tr("PROMPT_EXIT_HIDE"), global_position + Vector3(0.0, 1.35, 0.0), true)
-		elif InputRouter.is_ready and InputRouter.coop_mode == InputRouter.MODE_1P and InputRouter.partner_mode == InputRouter.PARTNER_FOLLOW:
+		elif InputRouter.is_ready and InputRouter.tiimo_owner.is_empty() and InputRouter.coop_mode == InputRouter.MODE_1P and InputRouter.partner_mode == InputRouter.PARTNER_FOLLOW:
 			var follow_leader: BaseCharacter = _find_active_sibling()
 			if follow_leader == null or not follow_leader.is_hidden:
 				exit_hide_spot()
@@ -400,7 +406,7 @@ func _physics_process(delta: float) -> void:
 		if is_hyperfocused:
 			_cancel_hyperfocus()
 		_set_trap_preview_visible(false)
-		if InputRouter.is_ready and InputRouter.coop_mode == InputRouter.MODE_1P:
+		if InputRouter.is_ready and InputRouter.coop_mode == InputRouter.MODE_1P and InputRouter.tiimo_owner.is_empty():
 			_process_partner_ai(delta)
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, _friction * delta)
@@ -792,6 +798,9 @@ func reset_for_act(spawn_pos: Vector3) -> void:
 	_taunt_time = 0.
 	_smile_time = 0.
 	_face.reset()
+	_attention.reset(character_id)
+	_look_in = 0.
+	_noticed = Vector3.INF
 	jump.reset(self)
 	_clear_seat()
 	_action_anim_timer = 0.
@@ -905,7 +914,7 @@ func _process_partner_ai(delta: float) -> void:
 			_follow_stair(stair, down)
 			return
 	else:
-		for box in get_tree().get_nodes_in_group("team_chests"):
+		for box in get_tree().get_nodes_in_group("team_chests")+get_tree().get_nodes_in_group("team_lifts"):
 			if box.caller==leader and box.wait_time>0.:
 				rendezvous = box.helper_target()
 				assisting = true
@@ -1091,6 +1100,8 @@ func _handle_interact_action(secondary := false) -> void:
 			_laying.global_position = place_pos
 			_laying.build(trap_id, float(ConfigLoader.get_trap_config(trap_id).trigger_radius), precise)
 			_assembly = TrapContacts.new(_laying,trap_id,precise,crafting)
+			if precise and GameState.act>=2 and int(ConfigLoader.get_trap_config(trap_id).get("tier",1))>=2:
+				_watch = Watch.new()
 			_assembly.advance(_laying,self,0.)
 
 
@@ -1158,6 +1169,7 @@ func _release_busy_target() -> void:
 		_laying.queue_free()
 		_laying = null
 		_assembly = null
+		_watch = null
 		_lit_work = 0.
 	if is_instance_valid(_busy_item):
 		_busy_item.cancel_use(self)
@@ -1171,7 +1183,7 @@ func get_busy_progress() -> float:
 
 func _process_timed_action(delta: float) -> void:
 	_set_trap_preview_visible(false)
-	var work := delta
+	var work := _watch.advance(self,delta) if _watch else delta
 	if _assembly and character_id == InputRouter.CHAR_CONSTANTINO:
 		# A plena luz tarda un 20 % menos. Sólo cuenta el tiempo durante el
 		# cual el haz alcanza las manos, sin acelerar el resto de la simulación.
@@ -1207,8 +1219,8 @@ func _process_timed_action(delta: float) -> void:
 			velocity.x = move.x / maxf(delta,.001)
 			velocity.z = move.z / maxf(delta,.001)
 			to_target = focus.focus_position() - global_position - move
-		if focus.is_in_group("team_chests"):
-			to_target = Vector3.BACK
+		if focus.is_in_group("team_chests") or focus.is_in_group("team_lifts"):
+			to_target = Vector3.BACK if focus.is_in_group("team_chests") else Vector3.FORWARD
 			var to_grip: Vector3 = focus.stance(self)-global_position
 			velocity = (to_grip*18.).limit_length(_walk_speed)
 		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
@@ -1894,6 +1906,67 @@ func _update_expression(delta: float) -> void:
 		_face.update(delta, -1)
 
 
+func _nearby_focus() -> Vector3:
+	# Muestrear a ritmo de fijaciones, sin seguir a nadie detrás de una pared.
+	var best := Vector3.INF
+	var distance := 5.1
+	for enemy: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
+		if enemy.is_queued_for_deletion() or not enemy.is_visible_in_tree() or enemy.state==ThiefNovato.State.BREACHING:
+			continue
+		var d := enemy.global_position.distance_to(global_position)
+		if d<distance and _thief_in_view(enemy):
+			distance = d
+			best = enemy.global_position + Vector3.UP*(enemy.collision_shape.shape.height*.87)
+	if best.is_finite():
+		return best
+	for other: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+		if other==self or other.is_hidden or not other.is_visible_in_tree():
+			continue
+		var showing := other._channel_type=="materials" and other._channel_timer<.77
+		if not (showing or other._face.talking() or other.is_captured or is_captured or other.is_paralyzed):
+			continue
+		var offset := other.global_position-global_position
+		if offset.length_squared()>12.25 or offset.dot(visual_root.global_basis.z)>.0:
+			continue
+		var at := other.global_position+Vector3.UP*(.69 if showing or other.is_captured else 1.)
+		var ray := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.89,at,1,[get_rid(),other.get_rid()])
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			return at
+	return Vector3.INF
+
+
+func _direct_attention(delta: float, cfg: Dictionary, speed: float) -> void:
+	var focus := Vector3.INF
+	var busy := is_carrying_chair or is_busy or is_being_carried or is_hyperfocused or hide_motion!=null
+	var h := 1.-.33*_anim_crouch_target
+	if is_being_carried and is_instance_valid(_carrier_thief):
+		focus = _carrier_thief.global_position+Vector3.UP*1.53
+	elif is_hyperfocused:
+		# Alterna entre el modelo y el cuaderno en vez de dibujar mirando al vacío.
+		if is_instance_valid(_channel_target) and fmod(_channel_timer,1.08)<.37:
+			focus = _channel_target.global_position+Vector3.UP*1.41
+			cfg.head_pitch_add -= .23
+		else:
+			focus = visual_root.to_global(Vector3(-.1,.67,-.36))
+	elif _rescue_target:
+		focus = _rescue_target.global_position+Vector3.UP*.49
+	elif is_busy:
+		focus = _attention.hands_target(cfg)
+		if not focus.is_finite() and _laying:
+			focus = _laying.global_position
+	elif not (is_hidden or hide_motion or is_being_carried):
+		_look_in -= delta
+		if _look_in<=0.:
+			_look_in = .14
+			_noticed = _nearby_focus()
+		focus = _noticed
+	if is_captured or is_paralyzed:
+		h = .71
+	var fear := 1. if is_paralyzed or is_in_escape_qte else smoothstep(28.,96.,fear_level)
+	_attention.update(delta,visual_root,h,focus,fear,cfg,busy,speed/4.)
+	_face.gaze_target = _attention.eyes
+
+
 func _update_procedural_skeleton_anim(delta: float) -> void:
 	_sync_hand_flashlight()
 	if _skeleton == null:
@@ -1948,6 +2021,8 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 				_retarget_animator.set_locomotion(1.72,.07,.08)
 			elif _busy_item and _busy_item.is_in_group("team_chests"):
 				_retarget_animator.set_locomotion(minf(h_speed,1.25),.135,.1)
+			elif _busy_item and _busy_item.is_in_group("team_lifts"):
+				_retarget_animator.set_locomotion(minf(h_speed,1.85),_busy_item.bend(self,progress),.085)
 			elif _busy_item is InteractiveEntry and not is_carrying_chair:
 				_retarget_animator.set_locomotion(minf(h_speed,1.45),0.,.1)
 			elif _busy_item is InteractiveTiimoItem:
@@ -2009,7 +2084,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			"hyperfocus_blend": _hyperfocus_blend,
 			"sketch_osc": sin(Time.get_ticks_msec() * 0.016),
 			"show_page": 1.-smoothstep(.22,.68,_channel_timer) if _channel_type == "materials" else 0.,
-			"head_yaw_add": sin(Time.get_ticks_msec() * 0.025) * 0.22 if is_paralyzed else (hide_motion.glance if hide_motion else 0.0),
+			"head_yaw_add": .035*sin(_paralyze_shake_phase*.46) if is_paralyzed else (hide_motion.glance if hide_motion else 0.0),
 			# Con mucho miedo (poco coraje) agita los brazos al correr.
 			"panic_arms_blend": clampf((fear_level - 70.0) / 25.0, 0.0, 1.0) if (not is_carrying_chair and not is_hyperfocused and not is_captured and Vector2(velocity.x, velocity.z).length() > 1.0) else 0.0,
 			"panic_wave": sin(Time.get_ticks_msec() * 0.02),
@@ -2029,6 +2104,8 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			overlay_cfg.look_ahead = .86 * straighten
 		if _busy_item is InteractiveEntry and not is_carrying_chair:
 			overlay_cfg.contacts = _busy_item.hand_contacts(self,progress,"player")
+		elif _busy_item and _busy_item.is_in_group("team_lifts"):
+			_busy_item.pose(self,progress,overlay_cfg)
 		elif _busy_item and _busy_item.is_in_group("team_chests"):
 			overlay_cfg.contacts = _busy_item.supports(self,progress)
 			var effort := sin(PI*progress)
@@ -2043,6 +2120,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			overlay_cfg.contacts = _busy_item.get("contacts")
 		else:
 			ObjectContacts.apply(self,overlay_cfg,progress,chair)
+		_direct_attention(delta,overlay_cfg,h_speed)
 		_retarget_animator.apply_overlay(delta, overlay_cfg)
 		if _notebook_prop != null and is_instance_valid(_notebook_prop):
 			_notebook_prop.visible = is_hyperfocused
@@ -2289,6 +2367,9 @@ func _play_taunt(key: String, duration: float) -> void:
 
 
 func _walkie_target() -> Vector3:
+	var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
+	if dog and dog.play.has_radio():
+		return dog.play.transmit()
 	# Proyectar el chamuyo hacia donde mira Constantino, hasta un punto
 	# transitable. Si hay una trampa en esa dirección, usarla como señuelo.
 	var director := get_tree().get_first_node_in_group("wave_director")
@@ -2405,6 +2486,10 @@ func _cancel_hyperfocus() -> void:
 func _can_sketch(thief: ThiefNovato) -> bool:
 	if not is_instance_valid(thief) or thief.is_fleeing() or thief.is_sketched:
 		return false
+	return _thief_in_view(thief)
+
+
+func _thief_in_view(thief: ThiefNovato) -> bool:
 	var offset := thief.global_position - global_position
 	var dist := offset.length()
 	if dist > float(_abilities_cfg.get("maximo_sketch_range", 7.2)) or -visual_root.global_basis.z.dot(offset.normalized()) < 0.35:
@@ -2542,8 +2627,16 @@ func _find_nearest_tauntable_thief(max_range: float) -> ThiefNovato:
 	return best
 
 
-func _on_tiimo_barked(_world_pos: Vector3, _radius: float) -> void:
-	if character_id == InputRouter.CHAR_MAXIMO and is_hyperfocused and _is_enemy_nearby(_partner_danger_radius):
+func tunnel_vision() -> bool:
+	return is_hyperfocused or (_watch!=null and GameState.phase==GameState.PHASE_SIEGE and _watch.alerted_by.is_empty())
+
+
+func _on_tiimo_barked(at: Vector3,radius: float) -> void:
+	if character_id!=InputRouter.CHAR_MAXIMO or not tunnel_vision() or global_position.distance_to(at)>radius or not _is_enemy_nearby(_partner_danger_radius):
+		return
+	if _watch:
+		_watch.alerted_by = "tiimo"
+	elif is_hyperfocused:
 		_cancel_hyperfocus()
 
 
@@ -2734,7 +2827,7 @@ func _process_survival(delta: float) -> void:
 	if dark_vision_fill != null:
 		if is_controlled and not (is_captured or is_being_carried or is_hidden or GameState.power_on):
 			var radius := float(_lighting_cfg.get("dark_vision_fill_range", 2.65))
-			dark_vision_fill.omni_range = float(_lighting_cfg.get("hyperfocus_vision_range", 1.05)) if is_hyperfocused else radius
+			dark_vision_fill.omni_range = float(_lighting_cfg.get("hyperfocus_vision_range", 1.05)) if tunnel_vision() else radius
 			dark_vision_fill.light_energy = _dark_fill_max_energy * smoothstep(0.18, 1.0, dark_adaptation)
 		else:
 			dark_vision_fill.light_energy = 0.0

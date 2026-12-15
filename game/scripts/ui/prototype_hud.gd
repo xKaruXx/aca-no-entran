@@ -114,6 +114,7 @@ var _res_comment_label: Label = null
 var _res_summary_label: Label = null
 var _res_thefts: PanelContainer
 var _res_theft_grid: GridContainer
+var _interlude := preload("res://scripts/ui/act_interlude.gd").new()
 var _res_notebook_btn: Button = null
 var _res_retry_btn: Button = null
 var _res_menu_btn: Button = null
@@ -800,6 +801,7 @@ func _build_results_overlay() -> void:
 		column.add_theme_constant_override("line_spacing",4)
 		_res_theft_grid.add_child(column)
 
+	vbox.add_child(_interlude)
 	var btn_row: HBoxContainer = HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(btn_row)
@@ -1498,6 +1500,8 @@ func is_split_screen() -> bool:
 
 
 func _fear_amount(cid: String) -> float:
+	if cid == InputRouter.tiimo_owner:
+		return 0.
 	var twin := _find_twin_node(cid)
 	if not twin or GameState.phase not in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]:
 		return 0.
@@ -1509,7 +1513,7 @@ func _fear_amount(cid: String) -> float:
 func _refresh_fear_overlay() -> void:
 	var split := is_split_screen()
 	if _dog_label:
-		_dog_label.visible = not split
+		_dog_label.visible = not split and InputRouter.tiimo_owner.is_empty()
 	fear_overlay.anchor_right = .5 if split else 1.
 	_fear_p2.visible = split
 	if split:
@@ -1636,6 +1640,7 @@ func _refresh_notebook_overlay() -> void:
 func _refresh_results_overlay() -> void:
 	if _results_overlay == null:
 		return
+	_interlude.show_act(GameState.act if GameState.can_advance() else 0)
 	if is_instance_valid(_reunion):
 		_results_overlay.hide()
 		return

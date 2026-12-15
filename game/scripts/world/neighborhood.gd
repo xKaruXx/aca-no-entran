@@ -1,6 +1,9 @@
 extends Node3D
 const ART := preload("res://scripts/world/home_furniture.gd")
 const Car := preload("res://scripts/world/neighborhood_car.gd")
+const Storm := preload("res://scripts/world/night_storm.gd")
+const Visitor := preload("res://scripts/world/street_visitor.gd")
+const SURPRISES := ["neighbor", "delivery", "power", "car", "battery"]
 ## La cámara del ventanal comparte la calle con la partida. La escenografía no bloquea el paso.
 var _art: Node3D
 var _car := Node3D.new()
@@ -16,10 +19,19 @@ var _rng := RandomNumberGenerator.new()
 var _materials := {}
 var _engine := AudioStreamPlayer.new()
 var _relay := AudioStreamPlayer.new()
+var storm: Storm
+var visitor: Visitor
+var _draw := RandomNumberGenerator.new()
+var _bag: Array[String] = []
+var _previous := ""
+var _surprise := ""
+var _event_at := INF
 
 
 func _ready() -> void:
 	_art = get_parent()
+	add_to_group("neighborhood")
+	_draw.randomize()
 	_rng.seed = 9227
 	Car.park(self,Vector3(-6.3,-.04,-18.4),PI*.5,true,Color("#c38b47"))
 	Car.park(self,Vector3(7.8,-.04,-18.4),-PI*.5,false,Color("#589194"))
@@ -60,7 +72,7 @@ func _exit_tree() -> void:
 
 func _practice(action: String) -> void:
 	# Falsa alarma durante la práctica, antes de que exista ningún novato.
-	if action == "peek" and GameState.phase == GameState.PHASE_PREP and _car_at == INF:
+	if action == "peek" and GameState.act == 1 and GameState.phase == GameState.PHASE_PREP and _car_at == INF:
 		_car_at = _time
 
 
@@ -208,14 +220,93 @@ func _phase(phase: String) -> void:
 	_car_done = false
 	_car_at = INF
 	_flash_at = INF
+	_event_at = INF
+	_surprise = ""
+	if is_instance_valid(visitor):
+		visitor.queue_free()
+	visitor = null
+	var raining := GameState.act == 6 and phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]
+	if storm and (not raining or phase == GameState.PHASE_PREP):
+		remove_child(storm)
+		storm.queue_free()
+		storm = null
+	if raining and not storm:
+		storm = Storm.new()
+		add_child(storm)
 	if _power_end < INF and phase != GameState.PHASE_CLEANUP:
 		EventBus.power_restored_changed.emit(false)
 	_power_end = INF
 	if phase == GameState.PHASE_SIEGE:
 		var cfg: Dictionary = ConfigLoader.get_act1_wave_config().surprises
-		_car_at = randf_range(cfg.car_start[0],cfg.car_start[1])
-		_flash_at = randf_range(cfg.power_start[0],cfg.power_start[1])
 		_duration = cfg.power_seconds
+		if GameState.act == 1:
+			_car_at = _draw.randf_range(cfg.car_start[0],cfg.car_start[1])
+			_flash_at = _draw.randf_range(cfg.power_start[0],cfg.power_start[1])
+		else:
+			_surprise = _next_event()
+			match _surprise:
+				"battery": _event_at = _draw.randf_range(30., 36.)
+				"neighbor", "delivery": _event_at = _draw.randf_range(10., 16.)
+				_: _event_at = _draw.randf_range(7., 16.)
+
+
+func _next_event() -> String:
+	# Al terminar la bolsa, no repetir la última sorpresa en el primer sorteo.
+	if _bag.is_empty():
+		_bag.assign(SURPRISES)
+	var index := _draw.randi_range(0, _bag.size()-1)
+	if _bag[index] == _previous and _bag.size() > 1:
+		index = (index + 1) % _bag.size()
+	_previous = _bag.pop_at(index)
+	return _previous
+
+
+func _low_cells() -> bool:
+	# Sólo una linterna en uso y ya gastada. Si no quedan repuestos en el
+	# control remoto, el evento se reemplaza sin quitarle luz a nadie.
+	var remote := _art.get_node("Furniture/RemoteBatteries/BatteryInteractable") as InteractiveBattery
+	if remote._uses_remaining <= 0:
+		return false
+	var target: BaseCharacter
+	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+		if not twin.is_controlled or twin.is_captured or not twin.is_flashlight_on:
+			continue
+		if twin.battery_level <= 5. or twin.battery_level > 46.:
+			continue
+		if not target or twin.battery_level < target.battery_level:
+			target = twin
+	if not target:
+		return false
+	# Todavía hay margen para apagarla o buscar pilas antes de quedarse a oscuras.
+	target.battery_level = minf(target.battery_level, 12.)
+	EventBus.survival_state_changed.emit(target.character_id, target.battery_level, target.fear_level)
+	EventBus.onomatopoeia_requested.emit("EVENT_CELLS", target.global_position + Vector3.UP*1.52, Color("#ffc85f"))
+	return true
+
+
+func _run_event() -> void:
+	_event_at = INF
+	match _surprise:
+		"car":
+			_car_at = _time
+		"power":
+			_flash_at = _time
+		"battery":
+			if not _low_cells():
+				_car_at = _time
+		"neighbor", "delivery":
+			# La segunda entrada de la oleada también usa la puerta. Si el
+			# ladrón todavía está afuera, dejarle libre el camino hasta que pase.
+			for thief: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
+				var gate := thief._assigned_entry
+				if gate and gate.entry_id == "front_door" and thief.state == ThiefNovato.State.BREACHING and not thief.is_queued_for_deletion():
+					_event_at = _time + 1.
+					return
+			visitor = Visitor.new()
+			visitor.kind = _surprise
+			add_child(visitor)
+			if storm:
+				storm.tracks.watch(visitor, visitor._pose)
 
 
 func _cue(key: String) -> void:
@@ -231,6 +322,8 @@ func _process(delta: float) -> void:
 	if GameState.is_notebook_open:
 		return
 	_time += delta
+	if _time >= _event_at:
+		_run_event()
 	if _time >= _car_at and not _car_done:
 		if not _car.visible:
 			_car.show()

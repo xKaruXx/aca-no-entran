@@ -30,6 +30,14 @@ var show_page := 0.
 var panic_wave: float = 0.0
 var head_yaw: float = 0.0
 var head_pitch: float = 0.0
+var head_roll := 0.
+var chest_lift := 0.
+var chest_turn := 0.
+var shoulder_lift := 0.
+var beckon := 0.
+var point := 0.
+var regain := 0.
+var footing_side := 1.
 var crawl := 0.0
 var hop := 0.0
 var chair_weight := 0.
@@ -70,7 +78,7 @@ var _bone_axis: Dictionary = {}
 func setup_from_skeleton(skel: Skeleton3D) -> void:
 	for side in ["Left","Right"]:
 		hands[side] = Hand.new(skel,side)
-	for b: String in ["Hips", "Spine", "Chest", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+	for b: String in ["Hips", "Spine", "Chest", "Head", "LeftShoulder", "RightShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
 			"RightUpperArm", "RightLowerArm", "RightHand", "RightMiddleProximal",
 			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]:
 		var idx: int = skel.find_bone(b)
@@ -140,6 +148,14 @@ func apply_config(delta: float, cfg: Dictionary) -> void:
 	stride = lerpf(stride, float(cfg.get("stride", 0.0)), a)
 	head_yaw = lerpf(head_yaw, float(cfg.get("head_yaw_add", 0.0)), a)
 	head_pitch = lerpf(head_pitch, float(cfg.get("head_pitch_add", 0.0)), a)
+	head_roll = cfg.get("head_roll",0.)
+	chest_lift = cfg.get("chest_lift",0.)
+	chest_turn = cfg.get("chest_turn",0.)
+	shoulder_lift = cfg.get("shoulder_lift",0.)
+	beckon = cfg.get("beckon",0.)
+	point = cfg.get("point",0.)
+	regain = cfg.get("regain",0.)
+	footing_side = cfg.get("footing_side",1.)
 	spine_lean = lerpf(spine_lean, float(cfg.get("spine_lean_add", 0.0)), a)
 
 
@@ -176,6 +192,15 @@ func _process_modification_with_delta(delta: float) -> void:
 		_rotate_global(skel,_bones.Chest,untwist)
 		_rotate_global(skel,_bones.Head,untwist.inverse())
 
+	# El cuello compensa parte del vaivén de la caja torácica. Esta capa
+	# va antes de los apoyos y las manos, para no arrastrar los contactos.
+	if _bones.has("Chest") and (absf(chest_lift)+absf(chest_turn)>.001):
+		_rotate_global(skel,_bones.Chest,Quaternion(U,chest_turn)*Quaternion(L,chest_lift))
+		if _bones.has("Head"):
+			_rotate_global(skel,_bones.Head,Quaternion(L,-.66*chest_lift))
+	if absf(shoulder_lift)>.001 and _bones.has("LeftShoulder") and _bones.has("RightShoulder"):
+		_rotate_global(skel,_bones.LeftShoulder,Quaternion(F,shoulder_lift))
+		_rotate_global(skel,_bones.RightShoulder,Quaternion(F,-shoulder_lift))
 	if hop > .005 and _bones.has("Hips") and _bones.has("LeftUpperLeg") and _bones.has("LeftLowerLeg"):
 		var lift := skel.get_bone_global_pose(_bones.Hips)
 		lift.origin += U * (.069 * hop)
@@ -313,6 +338,21 @@ func _process_modification_with_delta(delta: float) -> void:
 		_rotate_global(skel,_bones.Head,Quaternion(F,.2*taunt))
 	if reaction_strength > .01:
 		_react(skel,U,F,L)
+	if regain>.001:
+		# Apoyo de emergencia del pie que quedó libre. La pelvis se mantiene
+		# sobre la pierna de carga y el brazo opuesto frena el giro.
+		var leg := "Left" if footing_side>0. else "Right"
+		var arm := "Right" if footing_side>0. else "Left"
+		_aim(skel,leg+"UpperLeg",-U+F*.64+L*.45*footing_side,regain)
+		_aim(skel,leg+"LowerLeg",-U-F*.49,regain)
+		_aim(skel,arm+"UpperArm",-L*footing_side+F*.62-U*.34,regain)
+		_aim(skel,arm+"LowerArm",F-U*.41,regain)
+		if _bones.has("Spine"):
+			_rotate_global(skel,_bones.Spine,Quaternion(F,.17*regain*footing_side)*Quaternion(L,.20*regain))
+	if beckon>.001 and not contacts.has("Left"):
+		# Levanta la mano libre y después extiende el brazo hacia el hallazgo.
+		_aim(skel,"LeftUpperArm",L*(.58-.32*point)+F*(.36+.57*point)-U*(.44-.39*point),beckon)
+		_aim(skel,"LeftLowerArm",U*(1.-1.14*point)+F*(.16+.82*point)-L*.17,beckon)
 	var fl: float = flashlight * (1.0 - clampf(carry + held + hyperfocus + panic + chair_weight + pickup + take_reach + working + reaction_strength, 0.0, 1.0))
 	if fl > 0.01:
 		# Codo bajo y algo separado del cuerpo. El antebrazo sostiene el peso.
@@ -339,8 +379,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		var facing := skel.get_bone_global_pose(_bones.Head).basis.orthonormalized().z
 		var tilt := asin(clampf(-facing.y,-1.,1.))
 		pitch += (.075-.88*tilt)*look_ahead
-	if _bones.has("Head") and (absf(head_yaw) > 0.001 or absf(pitch) > 0.001):
-		_rotate_global(skel, int(_bones["Head"]), Quaternion(U, head_yaw) * Quaternion(L, pitch))
+	if _bones.has("Head") and (absf(head_yaw) > 0.001 or absf(pitch) > 0.001 or absf(head_roll)>.001):
+		_rotate_global(skel, int(_bones["Head"]), Quaternion(U, head_yaw) * Quaternion(L, pitch) * Quaternion(F,head_roll))
 	if not gait:
 		body_contacts.feet(skel,self,footing,treads)
 	_pose_hands(skel,1. if holding_torch else fl,delta)
@@ -416,6 +456,8 @@ func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
 			hand.pose(sk,"pen" if right else "hold",hyperfocus)
 		if not right and taunt>.01:
 			hand.pose(sk,"wave",taunt)
+		if not right and beckon>.01 and not contacts.has(side):
+			hand.pose(sk,"open",beckon)
 		if maxf(panic,crawl)>.01:
 			hand.pose(sk,"open",maxf(panic,crawl))
 		if held>.01:
@@ -511,6 +553,17 @@ func _react(sk: Skeleton3D, up: Vector3, front: Vector3, left: Vector3) -> void:
 				fore = up*.63+front*.72+out*.25
 				pitch = .33
 				roll = -.18*hop
+			"tiimo":
+				# Una pierna retenida: pivota sobre el otro pie, baja la mano
+				# del mismo lado y tira del tobillo dos veces.
+				var tug := pow(maxf(0.,sin(t*7.8)),2.)
+				upper = out*.45+front*.22-up if s>0. else out+front*.32+up*(.31+tug*.24)
+				fore = front*.63-up if s>0. else front+.44*up
+				pitch = .42-.21*tug
+				roll = -.12+.19*tug
+				if s>0.:
+					_aim(sk,"LeftUpperLeg",-up+front*(.29+.62*tug)+out*.18,w)
+					_aim(sk,"LeftLowerLeg",-up-front*(.23+.48*tug),w)
 			"bolitas":
 				var balance := sin(t*9.)*(.3+.7*shock)
 				upper = out+up*(.92*shock-.62+s*balance*.57)

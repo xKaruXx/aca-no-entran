@@ -46,6 +46,29 @@ func _line(points: Array, color: Color, start := 0., weight := 2.6) -> void:
 
 func _doodle() -> void:
 	match sketch:
+		"bolitas":
+			# El remolino de color y el reflejo se leen incluso en el papel 3D.
+			for i in 4:
+				var center: Vector2 = [Vector2(24,43),Vector2(47,46),Vector2(39,24),Vector2(18,21)][i]
+				var radius: float = [11.,9.,11.,7.][i]
+				var color: Color = [RED,BLUE,GREEN,GOLD][i]
+				var ink := clampf((progress-i*.177)*3.,0.,1.)
+				if ink<=0.: continue
+				draw_arc(center,radius,-.2,TAU*ink-.2,24,INK,2.2,true)
+				if ink>.48:
+					draw_arc(center+Vector2(2,-1),radius*.72,.38,3.56,14,color,3.6,true)
+					draw_circle(center+Vector2(-3,-4),1.9,Color.WHITE)
+		"pilas":
+			for i in 2:
+				var x := 15+21*i
+				var y := 17+5*i
+				var offset := .26*i
+				_line([[x,y],[x+17,y],[x+17,y+34],[x,y+34],[x,y]],INK,offset)
+				_line([[x+5,y-3],[x+12,y-3]],GOLD,offset+.096,4.)
+				_line([[x+1,y+13],[x+16,y+13]],RED,offset+.15,3.)
+				_line([[x+4,y+7],[x+12,y+7]],BLUE,offset+.22)
+				_line([[x+8,y+3],[x+8,y+11]],BLUE,offset+.263)
+				_line([[x+5,y+27],[x+12,y+27]],BLUE,offset+.364)
 		"alarma":
 			if progress > 0.: draw_arc(Vector2(35,37),18.,0.,TAU*progress,30,INK,3.,true)
 			_line([[17,26],[12,20],[15,15],[21,12],[26,15],[17,26]],RED,.18,4.)

@@ -84,12 +84,31 @@ func _power(on: bool) -> void:
 		shade.set_shader_parameter("emission_strength",1.2 if on else 0.)
 
 
-func wall(floor_id: int) -> Material:
-	if not wall_finishes.has(floor_id):
+const WALL_PAINT := {
+	"cocina":"#d1d9b9","lavadero":"#b4d2d6","aseo":"#bfd6d0","baño":"#a9c8c7",
+	"garage":"#afaca0","gemelos":"#9fbdcd","padres":"#b8c6ad","estudio":"#9eb6a8"
+}
+
+
+func wall(floor_id: int,room: String) -> Material:
+	var key := room if WALL_PAINT.has(room) else str(floor_id)
+	if wall_finishes.has(key):
+		return wall_finishes[key]
+	if floor_id == -1:
+		wall_finishes[key] = art._make_brick_mat()
+	else:
 		var mat: ShaderMaterial = art._make_plaster_wall_mat(2.58)
-		mat.set_shader_parameter("wall_color",Color({0:"#d8ccad",1:"#a9bfb5",2:"#deb47f",-1:"#a39083"}[floor_id]))
-		wall_finishes[floor_id] = art._make_brick_mat() if floor_id == -1 else mat
-	return wall_finishes[floor_id]
+		var base: String = {0:"#d8ccad",1:"#a9bfb5",2:"#deb47f"}[floor_id]
+		mat.set_shader_parameter("wall_color",Color(WALL_PAINT.get(room,base)))
+		if room in ["cocina","lavadero","aseo","baño"]:
+			mat.set_shader_parameter("ceramic",true)
+			mat.set_shader_parameter("trim_color",Color("#759989" if room=="cocina" else "#487984"))
+		elif room=="gemelos":
+			mat.set_shader_parameter("stars",true)
+		elif room=="garage":
+			mat.set_shader_parameter("workbay",true)
+		wall_finishes[key] = mat
+	return wall_finishes[key]
 
 
 func _box(root: Node3D,p: Vector3,size: Vector3,color: String) -> MeshInstance3D:
@@ -267,6 +286,7 @@ func window_light(root: Node3D) -> void:
 	moon.light_size = .081
 	moon.shadow_enabled = true
 	moon.shadow_blur = 1.46
+	moon.add_to_group("window_moonlight")
 
 
 # Macizos bajos en grupos cortos para que el frustum de cada cámara descarte
@@ -289,6 +309,7 @@ func _flowerbeds(root: Node3D) -> void:
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(group)
 		group.set_instance_shader_parameter("wind_mode",3)
+		group.add_to_group("wind_exposed")
 
 
 func _outdoors(root: Node3D,id: String) -> void:
@@ -444,7 +465,7 @@ func dress(root: Node3D,id: String,w: float,d: float) -> void:
 		"cocina":
 			# Respaldo del estante. El muro de la cocina se recorta al mirar el comedor.
 			_box(root,Vector3(.10,1.07,7.55),Vector3(.14,2.16,2.36),WOOD)
-			_box(root,Vector3(.185,1.34,7.55),Vector3(.047,1.43,2.18),"#b8c8ac")
+			art._add_box(root,"Azulejos",Vector3(.047,1.43,2.18),Vector3(.185,1.34,7.55),wall(0,id))
 			_box(root,Vector3(.13,2.154,7.55),Vector3(.24,.098,2.45),INK)
 			HOME_ART.spawn(root,"Guarda",Vector3(.224,1.194,7.55)).rotation.y = PI*.5
 			HOME_ART.spawn(root,"Especiero",Vector3(.464,1.69,7.55)).rotation.y = PI*.5

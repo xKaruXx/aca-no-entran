@@ -153,9 +153,42 @@ func _dialogues(ending: bool) -> void:
 		_rhythm(turns)
 
 
+func _audio() -> void:
+	var previous := TranslationServer.get_locale()
+	TranslationServer.set_locale("es")
+	var voice := preload("res://scripts/ui/comic_voice.gd").new()
+	add_child(voice)
+	var keys := PackedStringArray(["EPI_MOM","EPI_MESS","EPI_NEAT","EPI_M","EPI_C"])
+	for i in 12:
+		if i!=5:
+			keys.append("PRO_LINE_%02d" % i)
+	for i in range(1,6):
+		keys.append("INTER_%d_A" % i)
+		keys.append("INTER_%d_B" % i)
+	for key in keys:
+		voice.bind(PackedStringArray([key,"PRO_LINE_05"]),Vector2(.2,1.4),Vector2(1.,1.9))
+		check(voice.clips[0]!=null and voice.clips[1]==null,"audio de "+key+" y aullido aparte")
+		var levels := voice.levels[0]
+		check(levels.size()>25 and levels.to_byte_array().size()>0 and levels[levels.size()-1]<.3,"silencio final de "+key)
+		if voice.clips[0]:
+			var clock := 0.
+			var dt := 1./60.
+			var real_time := 0.
+			while clock<1. and real_time<12.:
+				clock = voice.advance(clock,dt)
+				real_time += dt
+			check(absf(real_time-.2-maxf(.8,voice.clips[0].get_length()))<.035,"el globo abarca la frase "+key)
+	TranslationServer.set_locale("en")
+	voice.bind(PackedStringArray(["PRO_LINE_00","PRO_LINE_01"]),Vector2(.2,1.4),Vector2(1.,1.9))
+	check(voice.clips[0]==null and voice.clips[1]==null and is_equal_approx(voice.advance(0.,.5),.5),"sonido según el idioma")
+	voice.free()
+	TranslationServer.set_locale(previous)
+
+
 func _ready() -> void:
 	await get_tree().process_frame
 	GameState.progress_file = ""
+	_audio()
 	_phonemes()
 	_dialogues(false)
 	_dialogues(true)

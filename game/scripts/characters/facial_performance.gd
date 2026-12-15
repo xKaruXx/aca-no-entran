@@ -113,6 +113,10 @@ func say(text: String, duration := 0.) -> void:
 	_speech.prepare(text,_duration)
 
 
+func talking() -> bool:
+	return _time < _duration
+
+
 func chew(amount: float, rounded := 0.) -> void:
 	_chewing = Vector4(clampf(amount,0.,1.),clampf(rounded,0.,1.),0.,0.)
 
