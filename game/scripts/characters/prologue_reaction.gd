@@ -10,11 +10,15 @@ func _process_modification_with_delta(_dt: float) -> void:
 	if not seated:
 		var side := "Right" if m else "Left"
 		var beat := sin(6.8*t+(.0 if m else 1.7))
-		var turn := smoothstep(1.3 if m else 2.2,2.42 if m else 3.14,t)
-		var back := smoothstep(4.,5.37,t)
-		var look := (-1. if m else 1.)*turn
-		_rotate_global(sk,_bones.Chest,Quaternion(axis_up,look*.39))
-		_rotate_global(sk,_bones.Head,Quaternion(axis_up,look*(.78-.46*back))*Quaternion(axis_left,-.14+turn*.11-.09*back))
+		# Primero se despiden y luego buscan la mirada del hermano.
+		# El torso acompaña el giro para evitar que el cuello tire del mentón.
+		var turn := smoothstep(1.05 if m else 1.96,2.18 if m else 3.08,t)
+		var back := smoothstep(4.26,5.41,t)
+		var side_sign := -1. if m else 1.
+		var body := smoothstep(1.17 if m else 2.14,2.41 if m else 3.32,t)
+		var nod := sin(PI*smoothstep(2.62 if m else 3.46,3.29 if m else 4.11,t))
+		_rotate_global(sk,_bones.Chest,Quaternion(axis_up,side_sign*body*(.63-.18*back)))
+		_rotate_global(sk,_bones.Head,Quaternion(axis_up,side_sign*turn*(.82-.32*back))*Quaternion(axis_left,-.14+turn*.11-.09*back+.054*nod))
 		_wave(sk,side,beat,1.-turn)
 		_fingers(sk,"Left" if m else "Right",.69)
 		return

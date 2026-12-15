@@ -5,6 +5,8 @@ extends CharacterBody3D
 
 const GUARD_BARK := "tiimo_guardia"
 const GRIP_SECONDS := 3.
+const Face := preload("res://scripts/characters/tiimo_face.gd")
+var face := Face.new()
 
 @onready var visual_root: Node3D = $VisualRoot
 @onready var body_mesh: MeshInstance3D = $VisualRoot/Body
@@ -622,6 +624,7 @@ func _on_restart_act_requested() -> void:
 	_run_weight = 0.0
 	_tail_phase = 0.0
 	_idle_time = 0.0
+	face.reset()
 	visual_root.rotation.y = 0.0
 	_fiambre_distract_timer = 0.0
 	_refresh_status_label()
@@ -672,6 +675,8 @@ func _set_mesh_mat(mesh_node: MeshInstance3D, col: Color, rough: float) -> void:
 
 func _setup_tiimo_model(cfg: Dictionary) -> void:
 	var model_path: String = str(cfg.get("model_scene_path", ""))
+	if model_path == "res://assets/models/characters/tiimo.glb":
+		model_path = Face.MODEL.resource_path
 	if model_path.is_empty() or not ResourceLoader.exists(model_path) or visual_root == null:
 		return
 	var packed: PackedScene = load(model_path) as PackedScene
@@ -722,6 +727,7 @@ func _setup_tiimo_model(cfg: Dictionary) -> void:
 
 	_compute_dog_orientation_axes()
 	preload("res://scripts/characters/wardrobe.gd").bind(_skeleton, instance, "tiimo")
+	face.bind(_skeleton)
 	for key: String in _bone_indices:
 		if key.ends_with("_Limb_3"):
 			var idx: int = _bone_indices[key]
@@ -798,6 +804,8 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	glance = lerpf(glance, sin(_idle_time*14.)*.07, grip)
 	var h0_q: Quaternion = _pose_dog_bone_chain("Head_0", sp4_q, Quaternion(_dog_up_axis, glance) * Quaternion(_dog_left_axis, head_pitch * 0.45))
 	var attentive := maxf(sin(PI*_listening/.29),sin(PI*_attention/.65))
+	var chewing := _fiambre_distract_timer>0. and not _has_move_target
+	face.live(delta, _idle_time, .54*trot_weight+.46*_run_weight, bark_pulse, attentive, grip, chewing)
 	var h1_q: Quaternion = _pose_dog_bone_chain("Head_1", h0_q, Quaternion(_dog_left_axis, head_pitch * 0.55) * Quaternion(_dog_front_axis,.32*attentive))
 
 	var ear_flop: float = sin(_trot_phase) * 0.14 * trot_weight + bark_pulse * 0.25 - attentive*.21

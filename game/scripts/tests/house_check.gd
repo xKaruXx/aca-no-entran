@@ -69,13 +69,17 @@ func _check_controls(m: BaseCharacter,c: BaseCharacter) -> void:
 
 func _ready() -> void:
 	await get_tree().process_frame
-	var temporary := FileAccess.create_temp(FileAccess.READ_WRITE, "aca-campana-", "cfg", true)
+	var temporary := FileAccess.create_temp(FileAccess.READ_WRITE, "aca-campana-", "cfg", false)
 	if not temporary:
 		push_error("No se pudo aislar la prueba de campaña.")
 		get_tree().quit(1)
 		return
-	GameState.progress_file = temporary.get_path_absolute()
+	# Al asignar progress_file se carga la partida. El archivo temporal vacío
+	# parecería una partida dañada y bloquearía el guardado de los seis actos.
+	var path := temporary.get_path_absolute()+".partida.cfg"
 	temporary.close()
+	GameState.progress_file = path
+	check(not GameState.save_problem and not GameState.has_campaign,"partida temporal limpia")
 	GameState.unlocked_act = 1
 	var main := preload("res://scenes/main.tscn").instantiate()
 	add_child(main)

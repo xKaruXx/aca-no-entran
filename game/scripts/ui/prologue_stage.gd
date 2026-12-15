@@ -7,6 +7,8 @@ const ACTORS := {
 	"constantino": preload("res://assets/models/characters/constantino.glb"),
 }
 const Face := preload("res://scripts/characters/facial_performance.gd")
+const Speech := preload("res://scripts/characters/speech_track.gd")
+const BLINK := {"mama":1.63,"papa":3.05,"maximo":.89,"constantino":2.37}
 
 var panel := 0
 var lens := Camera3D.new()
@@ -15,6 +17,9 @@ var actors: Dictionary[String,Node3D] = {}
 var players: Dictionary[String,AnimationPlayer] = {}
 var faces: Dictionary[String,Face] = {}
 var last := 0.
+var cues := Vector2.ZERO
+var lines := PackedStringArray(["",""])
+var tracks: Array[Speech] = [Speech.new(),Speech.new()]
 
 
 func _ready() -> void:
@@ -22,6 +27,7 @@ func _ready() -> void:
 	own_world_3d = true
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	msaa_3d = Viewport.MSAA_2X
+	screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	var light := WorldEnvironment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#223b68")
@@ -75,17 +81,34 @@ func _cast(id: String, pos: Vector3, height: float, angle: float, clip := "famil
 	player.play(clip)
 	player.advance(0.)
 	players[id] = player
-	if panel == 0 and id in ["maximo","constantino"]:
-		preload("res://scripts/characters/wardrobe.gd").bind(sk,model,id)
-	else:
-		var face := Face.new()
-		face.bind(sk,model,id,true)
-		face.blink_time = 1.21 if id in ["mama","maximo"] else 2.84
-		faces[id] = face
+	var face := Face.new()
+	face.bind(sk,model,id,true)
+	face.blink_time = BLINK[id]
+	faces[id] = face
 
 
-func _speech(t: float, start: float, pause: float, end: float) -> float:
-	var phrase := smoothstep(start,start+.14,t)*(1.-smoothstep(end-.23,end,t))
-	phrase *= smoothstep(.055,.21,absf(t-pause))
-	var beat := (t-start)*23. + .56*sin(9.*t)
-	return phrase*(.49-.36*cos(beat)+.14*sin(13.*t))
+func line_key(index: int) -> String:
+	return "PRO_LINE_%02d" % (panel*2+index)
+
+
+func _dialogue(starts: Vector2, ends: Vector2) -> void:
+	# Los globos y los labios comparten la traducción y el reloj de la viñeta.
+	cues = starts
+	for i in 2:
+		lines[i] = tr(line_key(i))
+		tracks[i].prepare(lines[i],ends[i]-starts[i])
+
+
+func _voice(turn: int, clock: float) -> Vector4:
+	return Vector4.ZERO if turn<0 else tracks[turn].sample(clock-cues[turn])
+
+
+func _articulation(turn: int, clock: float) -> float:
+	return 0. if turn<0 else tracks[turn].weight(clock-cues[turn])
+
+
+func _say(id: String, clock: float, dt: float, turn: int, mood := Vector3.ZERO,
+		smile := 0., squint := 0., laugh := 0.) -> void:
+	var voice := _voice(turn,clock)
+	faces[id].speak(dt,maxf(voice.x,laugh),mood,smile,squint,
+			voice.y,voice.z,voice.w,_articulation(turn,clock))

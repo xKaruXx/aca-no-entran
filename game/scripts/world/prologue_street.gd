@@ -266,7 +266,7 @@ func _passenger(id: String, driver: bool) -> void:
 	faces.append(face)
 
 
-func present(clock: float, lens: Camera3D) -> void:
+func present(clock: float, lens: Camera3D, voice := Vector4.ZERO, articulating := 0.) -> void:
 	var t := clock if van else maxf(clock-Passenger.DEPART,0.)
 	var dt := clock-last
 	var distance := .0
@@ -282,7 +282,7 @@ func present(clock: float, lens: Camera3D) -> void:
 			var dolly := smoothstep(1.53,4.72,t)
 			lens.position = Vector3(-3.6+.96*t/6.5+2.23*dolly,1.19+.59*dolly,7.-2.67*dolly)
 			lens.look_at(Vector3(-.01,1.286+.4*dolly,.683+distance*.61))
-			lens.fov = 28.4+4.91*dolly
+			lens.fov = 28.4-4.9*dolly
 	else:
 		# El conductor termina de saludar antes de arrancar.
 		distance = -.12*t-.571*pow(maxf(.0,t-1.72),2.)
@@ -292,9 +292,11 @@ func present(clock: float, lens: Camera3D) -> void:
 		if clock<Passenger.DEPART:
 			_family_camera(lens,clock)
 		else:
-			lens.position = Vector3(0,1.3,3.3)
-			lens.look_at(Vector3(0,1.3,0))
-			lens.fov = 34.
+			# Cuando el auto se aleja, bajar a la altura de los ojos de los chicos.
+			var follow := smoothstep(1.44,4.11,t)
+			lens.position = Vector3(0,1.3-.16*follow,3.3)
+			lens.look_at(Vector3(0,1.3-.31*follow,0.))
+			lens.fov = 34.-2.3*follow
 	for tire in wheels:
 		tire.rotation.x = distance/(.382 if van else .354)
 	for i in poses.size():
@@ -303,12 +305,17 @@ func present(clock: float, lens: Camera3D) -> void:
 		contacts[i].position = Vector3(pos.x,0.,pos.z)
 		contacts[i].visible = poses[i].standing>.63
 		if van:
-			var speaks := smoothstep(2.89,3.08,t)*(1.-smoothstep(5.89,6.12,t))
-			var phrase := (.52+.31*sin(19.*t)+.15*sin(11.1*t))*smoothstep(.016,.141,absf(t-4.197))
-			var mood := Vector3(0.,0.,.57) if i==0 else Vector3(0.,.26,.37)
-			faces[i].speak(dt,speaks*phrase if i==0 else 0.,mood)
+			if i==0:
+				var question := smoothstep(5.08,5.49,t)*(1.-smoothstep(6.02,6.42,t))
+				var mood := Vector3(.35*question,.23*question,.49*(1.-question))
+				faces[i].speak(dt,voice.x,mood,0.,0.,voice.y,voice.z,voice.w,articulating)
+			else:
+				var glance := smoothstep(3.15,3.86,t)*(1.-smoothstep(5.78,6.48,t))
+				var grin := smoothstep(5.68,6.08,t)*(1.-smoothstep(6.34,6.75,t))
+				faces[i].speak(dt,0.,Vector3(0.,.18*glance,.37-.23*grin),.23*glance+.39*grin)
 		else:
-			faces[i].speak(dt,0.)
+			var wave := 1.-smoothstep(1.25,2.,clock)
+			faces[i].speak(dt,0.,Vector3.ZERO,.16+.44*wave)
 	last = clock
 
 

@@ -149,14 +149,7 @@ func _text(at: Vector2, value: String, pixels: int, color: Color) -> void:
 
 
 func _speech(index: int) -> void:
-	var cue: float = Family.DAD_CUE if panel==0 else Story.ANSWER[panel]
-	var first := .74 if panel==2 else .12
-	var start := Story.Passenger.DEPART if panel==1 else 0.
-	if ending:
-		cue = 2.72 if panel==1 else 3.26
-		first = .18
-		start = 0.
-	var t := clampf((elapsed-start-(first if index == 0 else cue))/.24,0,1)
+	var t := clampf((elapsed-stage.cues[index])/.24,0,1)
 	if t <= 0:
 		return
 	var who: String = speakers[panel][index]
@@ -170,9 +163,7 @@ func _speech(index: int) -> void:
 	var width := font.get_string_size(speaker,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x + 40
 	_box(Rect2(867,y-24,width,46),color,10,3)
 	_text(Vector2(887,y+6),speaker,21,INK)
-	var line := tr("PRO_LINE_%02d" % (panel*2+index))
-	if ending:
-		line = tr(stage.line_key(index))
+	var line := stage.lines[index]
 	var px := 31 if panel == 5 and index == 1 else 26
 	while font.get_multiline_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,336,px).y > 142 and px > 16:
 		px -= 1

@@ -1,6 +1,7 @@
 extends Node3D
 ## Pose de cine sobre el esqueleto de Tiimo, sin IA, colisiones ni eventos del nivel.
-const Model := preload("res://assets/models/characters/tiimo.glb")
+const Face := preload("res://scripts/characters/tiimo_face.gd")
+var face := Face.new()
 var sk: Skeleton3D
 var bones := {}
 var anchor := Vector3.ZERO
@@ -8,13 +9,12 @@ var yaw := 0.
 var _model := Transform3D.IDENTITY
 var _height := 1.
 var _on_sofa := false
-var _tongue: MeshInstance3D
 
 
 func setup(at: Vector3, heading: float, height: float) -> void:
 	anchor = at
 	yaw = heading
-	var dog := Model.instantiate() as Node3D
+	var dog := Face.MODEL.instantiate() as Node3D
 	add_child(dog)
 	dog.scale = Vector3.ONE * height
 	sk = dog.find_children("*","Skeleton3D",true,false)[0]
@@ -23,6 +23,7 @@ func setup(at: Vector3, heading: float, height: float) -> void:
 	for i in sk.get_bone_count():
 		bones[String(sk.get_bone_name(i)).trim_prefix("tripo__")] = i
 	preload("res://scripts/characters/wardrobe.gd").bind(sk,dog,"tiimo")
+	face.bind(sk)
 
 
 func _turn(key: String, angles: Vector3) -> void:
@@ -36,8 +37,6 @@ func _turn(key: String, angles: Vector3) -> void:
 
 func present(panel: int, t: float) -> void:
 	_on_sofa = panel==6
-	if _tongue:
-		_tongue.hide()
 	if _on_sofa:
 		_reunion(t)
 		return
@@ -47,10 +46,12 @@ func present(panel: int, t: float) -> void:
 	var rise := 0.
 	var wag := sin(10.*t)
 	var step := 0.
+	var blink := Face.blink_at(t)
 	match panel:
 		1:
 			# Cuando se oye su nombre se vuelve hacia los chicos.
 			var answer := smoothstep(1.46,2.54,t)
+			face.pose((.73+.09*sin(10.*t))*(1.-answer), blink, .76, .64*answer, .68*sin(PI*answer))
 			step = .74*answer
 			turn = .99*answer+.08*sin(t*2.)
 			tilt = -.19*answer
@@ -58,15 +59,20 @@ func present(panel: int, t: float) -> void:
 		2:
 			var jump := smoothstep(1.23,1.78,t)
 			var howl := smoothstep(1.98,2.45,t)*(1.-smoothstep(3.23,4.44,t))
+			face.pose(howl*(.89+.07*sin(15.*t)), maxf(blink, howl), .0, .72*howl, -.55*(1.-jump))
 			rise = .96*jump
 			tilt = -.32*smoothstep(.66,1.06,t)+.45*jump-.44*howl
 			turn = -.64*(1.-smoothstep(.73,1.27,t))-.45*smoothstep(3.58,4.52,t)
 			cock += .07*sin(11.*t)*howl
 			wag *= .37
 		5:
+			var bark := sin(PI*smoothstep(3.66,4.03,t))
+			face.pose(bark, maxf(blink, .34*bark), 0., -.92*bark, -.68*cos(2.1*t))
 			turn = -.47+.92*smoothstep(1.51,2.53,t)-.44*smoothstep(2.88,3.51,t)
-			tilt = -.23+.18*smoothstep(2.79,3.54,t)-.22*sin(PI*smoothstep(3.66,4.03,t))
+			tilt = -.23+.18*smoothstep(2.79,3.54,t)-.22*bark
 			cock += .19*cos(4.4*t)
+		_:
+			face.pose(0., blink, 0., 0., 0.)
 	# El giro del cuerpo usa como pivote las patas traseras.
 	var pivot := Vector3(0,.008,-.342)*sk.get_parent_node_3d().scale.x
 	var facing := Basis(Vector3.UP,yaw+step)
@@ -95,6 +101,8 @@ func _reunion(t: float) -> void:
 	var lift := first+second
 	var greet := smoothstep(2.47,2.94,t)*(1.-smoothstep(3.1,3.43,t))
 	greet += smoothstep(5.32,5.78,t)*(1.-smoothstep(5.96,6.29,t))
+	var blink := maxf(Face.blink_at(t), smoothstep(.71, .98, greet))
+	face.pose(.76+.09*sin(15.*t), blink, .85*(1.-greet), .84, .6*side)
 	var pivot := Vector3(0.,0.,-.357)*_height
 	var yaw_shift := side*.94
 	var rise := .38*lift+.075*greet
@@ -129,48 +137,9 @@ func lick(t: float, maximo: bool, cheek: Vector3) -> void:
 	var beat := t-(2.94 if maximo else 5.78)
 	if not _on_sofa or absf(beat)>.27:
 		return
-	if not _tongue:
-		_tongue = _make_tongue()
-		add_child(_tongue)
 	var bone := int(bones.Head_1)
 	var head := sk.global_transform*sk.get_bone_global_pose(bone)*sk.get_bone_global_rest(bone).affine_inverse()
-	var mouth := head*(_model.affine_inverse()*(Vector3(0,.551,.453)*_height))
 	var sweep := smoothstep(-.17,.12,beat)
 	var extension := 1.-smoothstep(.087,.26,absf(beat))
 	var goal := cheek+Vector3.UP*lerpf(-.014,.015,sweep)
-	var axis := (goal-mouth).normalized()
-	var length := minf(.077,mouth.distance_to(goal))*extension
-	if length<.002:
-		_tongue.hide()
-		return
-	var side := Vector3.UP.cross(axis).normalized()
-	var normal := axis.cross(side)
-	_tongue.global_transform = Transform3D(Basis(side,normal,axis*(length/.07)),mouth)
-	_tongue.show()
-
-
-func _make_tongue() -> MeshInstance3D:
-	# Una sola superficie curva, de sección elíptica y punta redondeada.
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 10:
-		var u := i/9.
-		var taper := sqrt(1.-pow(u,6.))
-		for j in 12:
-			var a := TAU*j/12.
-			tool.set_normal(Vector3(.5*cos(a),sin(a),.44*pow(u,5.)).normalized())
-			tool.add_vertex(Vector3(.014*taper*cos(a),.006*taper*sin(a)-.009*sin(PI*u),.07*u))
-			if i==0:
-				continue
-			var v := i*12+j
-			var w := i*12+(j+1)%12
-			for index in [v-12,v,w,w,w-12,v-12]:
-				tool.add_index(index)
-	var tip := MeshInstance3D.new()
-	tip.mesh = tool.commit()
-	var tint := StandardMaterial3D.new()
-	tint.albedo_color = Color("#e35f74")
-	tint.roughness = .55
-	tip.material_override = tint
-	tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return tip
+	face.lick((_model*(head.affine_inverse()*goal))/_height, extension)

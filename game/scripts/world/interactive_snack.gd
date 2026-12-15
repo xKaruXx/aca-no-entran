@@ -18,6 +18,8 @@ var _owner_twin: BaseCharacter
 var grip: Vector3
 const CUP_CENTER := Vector3(.466,.137,-.391)
 const CRUST := Vector3(.117,.017,.158)
+const SLICE_TIP := Vector3(.004,.017,.003)
+var _straw_tip: Vector3
 
 
 func approach_position() -> Vector3:
@@ -182,6 +184,8 @@ func _finish_glass(glass: MeshInstance3D) -> void:
 		strip.mesh = tube
 		strip.position.y = -.056+.042*i
 		straw.add_child(strip)
+		if i == 6:
+			_straw_tip = CUP_CENTER + straw.transform * (strip.position + Vector3.UP * tube.height * .5)
 
 
 func _put_back() -> void:
@@ -206,32 +210,32 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 		_held = _portions[_uses_left-1] if pizza else _cup
 		_rest = _held.transform
 	var origin := global_transform*_rest
-	var lift := smoothstep(.22,.534,progress)
+	var lift := smoothstep(.266,.534,progress)
 	var sip := smoothstep(.49,.645,progress)
 	var back := 0. if pizza else smoothstep(.69,.959,progress)
 	var amount := lift*(1.-back)
 	var facing := actor.visual_root.global_basis.orthonormalized()
 	var mouth := actor.mouth_position()
+	var size := 1. - .94 * smoothstep(.667, .872, progress) if pizza else 1.
 	var take := Transform3D.IDENTITY
 	if pizza:
-		# La punta se acerca primero. La mano sostiene el borde de la masa.
-		take.basis = facing*Basis(Vector3.UP,PI*.75)*Basis(Vector3.RIGHT,-.09)
-		take.origin = mouth+facing*Vector3(.022,-.068,-.079+.089*sip)
+		# Anclar la punta a la boca aunque la porción se achique al morder.
+		take.basis = facing * Basis(Vector3.UP, PI * .62) * Basis(Vector3.RIGHT, -.09)
+		take.origin = mouth + facing * Vector3(.022 * (1. - sip), -.007, -.026 + .037 * sip) - take.basis * SLICE_TIP * size
 	else:
-		# Girar alrededor de la punta de la pajita, no de la base de la botella.
-		take.basis = facing*Basis(Vector3.RIGHT,-.154*sip)
-		take.origin = mouth+facing*Vector3(.008,-.006,-.137+.119*sip)-take.basis*(CUP_CENTER+Vector3(.06,.217,0))
+		# Orientar la pajita hacia el personaje para dejar el vaso por delante del pecho.
+		take.basis = facing * Basis(Vector3.RIGHT, .22 * sip) * Basis(Vector3.UP, -1.)
+		take.origin = mouth + facing * Vector3(0., -.004, -.059 + .066 * sip) - take.basis * _straw_tip
 	# El pivote del vaso está fuera de la malla. Interpolar directamente el
 	# origen lo haría describir un arco que atraviesa toda la mesa.
 	var pivot := CRUST if pizza else CUP_CENTER
 	var pose := origin.interpolate_with(take,amount)
 	pose.origin = (origin*pivot).lerp(take*pivot,amount)-pose.basis*pivot
-	pose.origin.y += (.049 if pizza else .102)*sin(PI*amount)
-	if pizza:
-		pose.origin += facing.z*.054*sin(PI*amount)
+	pose.origin.y += (.049 if pizza else .12)*sin(PI*amount)
+	pose.origin += facing.z*.054*sin(PI*amount)
 	_held.global_transform = pose
 	if pizza:
-		_held.scale = Vector3.ONE*(1.-.94*smoothstep(.667,.872,progress))
+		_held.scale = Vector3.ONE * size
 		_held.visible = progress<.866
 	grip = _held.to_global(CRUST if pizza else CUP_CENTER+Vector3(.062,.003,.002))
 

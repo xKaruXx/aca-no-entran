@@ -43,6 +43,10 @@ func build() -> void:
 			street._glow(street.chassis,Vector3(side*.71,.66,-2.22),.75,Color(1.,.84,.57,.54))
 		street._house(Vector3(.6,y,17.7)).rotation.y = PI
 		return
+	if panel==1:
+		_dialogue(Vector2(.18,2.72),Vector2(2.44,5.48))
+	else:
+		_dialogue(Vector2(.18,3.26),Vector2(2.88,5.68))
 	var hall := preload("res://scripts/world/farewell_hall.gd").new()
 	add_child(hall)
 	_sun(Vector3(-38,-28,0),Color("#ffdfbc"),1.05,true)
@@ -97,24 +101,33 @@ func present(t: float) -> void:
 		lens.fov = 26.
 		var laugh_m := smoothstep(2.79,3.1,t)
 		var laugh_c := smoothstep(5.62,5.94,t)
-		faces.maximo.speak(dt,_speech(t,.15,1.51,3.)+.34*laugh_m*(1.-smoothstep(3.28,3.62,t)),
-			Vector3.ZERO,.21+.73*laugh_m,1.-smoothstep(.07,.29,absf(t-2.98)))
-		faces.constantino.speak(dt,_speech(t,3.26,4.4,5.91)+.59*laugh_c*(1.-smoothstep(6.1,6.58,t)),
-			Vector3(0,.39*(1.-laugh_c),0),.31+.69*laugh_c,1.-smoothstep(.12,.34,absf(t-5.87)))
+		# Cierran los ojos al recibir el lametón y se ríen en dos tiempos.
+		_say("maximo",t,dt,0,Vector3.ZERO,.21+.73*laugh_m,
+				1.-smoothstep(.07,.29,absf(t-2.98)),_laugh(t-2.94))
+		_say("constantino",t,dt,1,Vector3(0,.13*(1.-laugh_c),0),.31+.69*laugh_c,
+				1.-smoothstep(.12,.34,absf(t-5.87)),_laugh(t-5.78))
 	else:
 		if t>=2.55 and last<2.55:
 			players.papa.play("familia/Idle_Talking",.28)
 			players.mama.play("familia/Idle",.28)
-		var look := smoothstep(1.32,3.2,t)
-		lens.position = Vector3(-.39+.5*look,1.31,3.28+.67*look)
-		lens.look_at(Vector3(-.08+.26*look,1.26-.42*look,0))
-		lens.fov = 34.
-		faces.mama.speak(dt,_speech(t,.19,1.12,2.44))
-		faces.papa.speak(dt,_speech(t,2.71,3.84,5.48))
+		# Mostrar el piso al seguir la mirada y volver a la reacción del padre.
+		var look := smoothstep(1.32,3.11,t)
+		var floor_view := look*(1.-smoothstep(4.42,5.77,t))
+		lens.position = Vector3(-.39+.5*look,1.31,3.28+.67*floor_view)
+		lens.look_at(Vector3(-.08+.26*look,1.31-.47*floor_view,0))
+		lens.fov = 28.+6.*floor_view
+		var surprise := smoothstep(1.78,2.73,t)*(1.-smoothstep(4.54,5.56,t))
+		_say("mama",t,dt,0,Vector3(.34*surprise,0.,0.),.44-.21*surprise)
+		var reaction := Vector3(.27,.32,0.) if tidy else Vector3(.41,0.,.28)
+		_say("papa",t,dt,1,reaction*surprise,.48 if tidy else .24*(1.-surprise))
 	for pose in poses:
 		pose.time = t
 		players[pose.actor].advance(dt)
 	last = t
+
+
+func _laugh(beat: float) -> float:
+	return .71*(1.-smoothstep(.046,.2,absf(beat-.17))) + .51*(1.-smoothstep(.025,.21,absf(beat-.49)))
 
 
 class ReunionPose extends "res://scripts/characters/farewell_pose.gd":

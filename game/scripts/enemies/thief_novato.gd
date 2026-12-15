@@ -323,7 +323,9 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 		return
 
 	var dmg: float = float(trap_cfg.get("moral_damage", 30.0)) * sketch_damage_mult * extra_mult
+	var shout: String = trap_cfg.get("onomatopoeia_key", "")
 	if trap_id == "harina" and state == State.TRAPPED_SLIP:
+		shout = "ONOM_GHOST"
 		dmg *= 1.75
 		EventBus.onomatopoeia_requested.emit("ONOM_GHOST",global_position+Vector3.UP*2.15,Color("#fff6cd"))
 	_stealing = 0
@@ -345,9 +347,16 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 
 	if trap_id == "bolitas" and _resists_bolitas_stun:
 		_shrug_anim_timer = 0.55
+		_face.say(tr("ONOM_RESIST_BOLITAS"), .82)
 		if EventBus != null:
 			EventBus.onomatopoeia_requested.emit("ONOM_RESIST_BOLITAS", global_position + Vector3(0.0, 1.9, 0.0), Color("#f59e0b"))
 		return
+
+	# La campana y las caídas hacen ruido, sólo algunas trampas provocan un grito.
+	match shout:
+		"ONOM_GHOST", "ONOM_NET": _face.say(tr(shout), .76)
+		"ONOM_BLOCKS", "ONOM_FLOUR": _face.say(tr(shout), .56)
+		_: _face.say("")
 
 	var away_dir: Vector3 = Vector3(global_position.x - trap_pos.x, 0.0, global_position.z - trap_pos.z)
 	if away_dir.length_squared() < 0.001 and visual_root != null:
@@ -446,6 +455,7 @@ func apply_gas_hit(moral_damage: float, stun_seconds: float) -> bool:
 		if _has_loot and not can_be_taunted():
 			taunt_window_remaining = float(ConfigLoader.get_abilities_config().get("constantino_taunt_window_seconds",3.))
 			taunted_this_hit = false
+			_face.say(tr("ONOM_SACK_TAUNT"), 1.12)
 			EventBus.onomatopoeia_requested.emit("ONOM_SACK_TAUNT",global_position+Vector3.UP*2.15,Color("#ffde73"))
 		elif not _has_loot:
 			_stealing = 0.
@@ -818,6 +828,7 @@ func _begin_grab_twin(twin: BaseCharacter) -> void:
 	_grab_facing = twin.visual_root.rotation.y
 	twin.set_being_grabbed(self)
 	if EventBus != null:
+		_face.say(tr("ONOM_GRABBED"), .72)
 		EventBus.onomatopoeia_requested.emit("ONOM_GRABBED", global_position + Vector3(0.0, 1.9, 0.0), Color("#ef4444"))
 		EventBus.twin_carry_started.emit(twin.character_id, name)
 		EventBus.escape_qte_updated.emit(twin.character_id, true, _qte_cursor, _qte_sweet_min, _qte_sweet_max, 1.0)
@@ -851,6 +862,7 @@ func _process_grabbing_twin(delta: float) -> void:
 			return
 		else:
 			if EventBus != null:
+				_carried_twin.speak_line("ONOM_QTE_FAIL", .58)
 				EventBus.onomatopoeia_requested.emit("ONOM_QTE_FAIL", global_position + Vector3(0.0, 1.9, 0.0), Color("#f97316"))
 			_begin_carrying_twin()
 			return
@@ -918,6 +930,7 @@ func _succeed_escape_qte() -> void:
 	state = State.TRAPPED_STUN
 	_set_cone_color(_cone_color_chase)
 	if EventBus != null:
+		_face.say(tr("ONOM_ENRAGED"), .9)
 		EventBus.onomatopoeia_requested.emit("ONOM_ENRAGED", global_position + Vector3(0.0, 2.0, 0.0), Color("#ef4444"))
 
 
@@ -1038,6 +1051,7 @@ func _try_bribe_tiimo() -> void:
 				_slice = Motion.slice_prop()
 				add_child(_slice)
 			if EventBus != null:
+				_face.say(tr("ONOM_FIAMBRE"), 1.14)
 				EventBus.onomatopoeia_requested.emit("ONOM_FIAMBRE", global_position + Vector3(0.0, 1.9, 0.0), Color("#f97316"))
 				EventBus.tiimo_bribed_by_fiambre.emit(bait_pos, _fiambre_distract_seconds)
 			break
@@ -1138,6 +1152,7 @@ func _enter_fleeing() -> void:
 		visual_root.rotation.z = 0.0
 	_apply_outside_stealth_mode(true)
 	if EventBus != null:
+		_face.say(tr("ONOM_FLEE"), .89)
 		EventBus.onomatopoeia_requested.emit("ONOM_FLEE", global_position + Vector3(0.0, 1.8, 0.0), Color("#facc15"))
 
 
@@ -1162,6 +1177,7 @@ func _finish_flee() -> void:
 func _capture_twin(twin: BaseCharacter) -> void:
 	twin.set_captured(_seat_anchor, _rescue_seconds)
 	if EventBus != null:
+		_face.say(tr("ONOM_CAUGHT"), .64)
 		EventBus.onomatopoeia_requested.emit("ONOM_CAUGHT", twin.global_position + Vector3(0.0, 1.5, 0.0), Color("#ef4444"))
 	_target_twin = null
 	_state_timer = 1.1
@@ -1706,20 +1722,68 @@ func _pose_bone_chain(key: String, parent_world_q: Quaternion, add_world_q: Quat
 	return (add_world_q * parent_world_q).normalized()
 
 
+func _update_expression(delta: float) -> void:
+	if state == State.FLEEING:
+		_face.update(delta, 0, 1. - .38 * smoothstep(.95, 2., _flee_elapsed))
+	elif state in [State.TRAPPED_SLIP, State.TRAPPED_STUN, State.TRAPPED_BLOCKED]:
+		_trap_expression(delta)
+	elif _shrug_anim_timer > 0.:
+		_face.update(delta, 5, .75)
+	elif _enrage_timer > 0. or state in [State.CHASE, State.GRABBING_TWIN] or _is_at_entry_breaching:
+		_face.update(delta, 2, clampf(_instinct.temper, .68, 1.))
+	elif _instinct.fear > .1 or absf(_instinct.glance) > .1:
+		_face.update(delta, 0, maxf(_instinct.fear, absf(_instinct.glance) * .68))
+	else:
+		_face.update(delta, -1)
+
+
+func _trap_expression(delta: float) -> void:
+	# Compartir el reloj con las poses del cuerpo. El susto anticipa el impacto
+	# y el gesto de dolor cede al incorporarse, aun en trampas largas como la red.
+	var t := _hop_elapsed
+	var anger := 1. if _enrage_timer > 0. else clampf(.68 * _instinct.temper, .45, 1.)
+	match _toy_reaction:
+		"detergente", "alfombra":
+			var fall := 1. - _state_timer / maxf(.001, _slip_duration)
+			var impact := .32 if _toy_reaction == "alfombra" else .52
+			if fall < impact:
+				_face.update(delta, 0)
+			elif fall < impact + .2:
+				_face.update(delta, 3)
+			else:
+				_face.update(delta, 2, anger)
+		"bolitas", "silla":
+			var hit := .34 if _toy_reaction == "bolitas" else .19
+			if t < hit + .44:
+				_face.update(delta, 0 if t < hit else 3)
+			else:
+				_face.update(delta, 2, anger)
+		"red":
+			if t < .38:
+				_face.update(delta, 0)
+			else:
+				_face.update(delta, 2, anger * (.81 + .19 * sin(t * 7.4)))
+		"bloques":
+			_face.update(delta, 3, .26 + .74 * absf(sin(t * 8.)))
+		"harina":
+			_face.update(delta, 3, .56 + .44 * sin(t * 13.))
+		"gas":
+			_face.update(delta, 3, .53 + .47 * (1. - smoothstep(.3, .84, t)))
+		"alarma", "ruido":
+			_face.update(delta, 0, 1. - .69 * smoothstep(.21, 1.1, t))
+		"tiimo":
+			_face.update(delta, 0 if t < .26 else 3)
+		"escape":
+			_face.update(delta, 3 if t < .19 else 2)
+		_:
+			_face.update(delta, 3)
+
+
 func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 	if _lifted_prop and not _packing():
 		Motion.restore_loot(self)
 	var fl_on := torch_lit()
-	if state == State.TRAPPED_SLIP or state == State.FLEEING or (_toy_reaction == "alarma" and state == State.TRAPPED_BLOCKED):
-		_face.update(delta,0)
-	elif state in [State.TRAPPED_STUN,State.TRAPPED_BLOCKED]:
-		_face.update(delta,3 if _toy_reaction != "red" else 2)
-	elif _enrage_timer > 0. or state in [State.CHASE,State.GRABBING_TWIN] or _is_at_entry_breaching:
-		_face.update(delta,2)
-	elif _instinct.fear>.1 or absf(_instinct.glance)>.1:
-		_face.update(delta,0,maxf(_instinct.fear,absf(_instinct.glance)*.68))
-	else:
-		_face.update(delta,-1)
+	_update_expression(delta)
 	if _hand_flashlight != null:
 		_hand_flashlight.set_held(_holds_torch(), fl_on)
 	else:

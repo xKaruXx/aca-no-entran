@@ -73,7 +73,9 @@ func _window(x: float, z: float, span: float, street: bool) -> void:
 func farewell_window() -> void:
 	_window(0.,.12,1.36,true)
 	HOME.spawn(self,"Ficus",Vector3(-1.48,0,.47))
-	fill(Vector3(-.56,1.81,1.55),Color("#ffcb87"),.71,2.1)
+	fill(Vector3(-.56,1.81,1.55),Color("#ffcb87"),.61,2.1)
+	# Rebote cálido del living al girarse los chicos frente a la ventana.
+	fill(Vector3(-.04,1.14,1.39),Color("#ffe2c4"),.22,1.18)
 	fill(Vector3(.84,1.27,-.22),Color("#9bc7ff"),.92,1.9)
 	HOME.spawn(self,"Banquito",Vector3(0,0,.63)).scale = Vector3(1.05,1.38,1.5)
 

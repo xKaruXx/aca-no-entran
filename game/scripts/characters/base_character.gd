@@ -127,6 +127,8 @@ var _hud_sync_timer: float = 0.0
 var _beam_mat: ShaderMaterial = null
 var _model_root: Node3D = null
 var _face := preload("res://scripts/characters/facial_performance.gd").new()
+var _taunt_time := 0.
+var _smile_time := 0.
 var _skeleton: Skeleton3D = null
 var _retarget_animator: HumanoidAnimator = null
 var _bone_indices: Dictionary = {}
@@ -586,6 +588,9 @@ func apply_fear_paralysis(seconds: float) -> void:
 	if is_captured or hide_motion or seconds <= 0.0:
 		return
 	_cancel_hyperfocus()
+	_taunt_time = 0.
+	_smile_time = 0.
+	speak_line("ONOM_PARALYZED", 1.3)
 	is_paralyzed = true
 	_paralyze_timer = maxf(_paralyze_timer, seconds)
 	_paralyze_shake_phase = 0.0
@@ -632,6 +637,8 @@ func set_being_grabbed(carrier: Node3D) -> void:
 		_active_hide_spot = null
 	if collision_shape != null:
 		collision_shape.disabled = true
+	_taunt_time = 0.
+	_face.say("")
 	is_being_carried = true
 	_drop_chair()
 	_cancel_hyperfocus()
@@ -665,16 +672,19 @@ func escape_from_grab(push_pos: Vector3, immunity_seconds: float) -> void:
 	var extra := 1.25 if _recent_escape > 0. else 0.
 	_recent_escape = 7.
 	_release_carry_state(push_pos, immunity_seconds+extra)
+	speak_line("ONOM_ESCAPED", .52)
 	_play_action_anim("escape", 0.55)
 
 
 func release_from_carry(drop_pos: Vector3, immunity_seconds: float) -> void:
 	_release_carry_state(drop_pos, immunity_seconds)
+	speak_line("ONOM_RESCUED", .52)
 	_play_action_anim("escape", 0.45)
 
 
 func _release_carry_state(target_pos: Vector3, immunity_seconds: float) -> void:
 	_clear_seat()
+	_smile_time = .9
 	is_being_carried = false
 	is_in_escape_qte = false
 	_carrier_thief = null
@@ -732,6 +742,8 @@ func set_captured(penitence_pos: Vector3, rescue_seconds: float) -> void:
 		_active_hide_spot = null
 	if collision_shape != null:
 		collision_shape.disabled = false
+	_taunt_time = 0.
+	_face.say("")
 	is_captured = true
 	_drop_chair()
 	_cancel_hyperfocus()
@@ -758,6 +770,8 @@ func rescue(rescuer_id: String) -> void:
 		return
 	is_captured = false
 	_clear_seat(true)
+	_smile_time = 1.1
+	speak_line("ONOM_RESCUED", .52)
 	rescue_time_remaining = 0.0
 	if body_pivot != null:
 		body_pivot.scale.y = 1.0
@@ -775,6 +789,9 @@ func rescue(rescuer_id: String) -> void:
 
 func reset_for_act(spawn_pos: Vector3) -> void:
 	_recent_escape = 0.
+	_taunt_time = 0.
+	_smile_time = 0.
+	_face.reset()
 	jump.reset(self)
 	_clear_seat()
 	_action_anim_timer = 0.
@@ -1000,7 +1017,8 @@ func _handle_interact_action(secondary := false) -> void:
 			seconds *= .5
 		if begin_timed_action(seconds, "Fixing_Kneeling", "PROMPT_BUSY_RESCUE", func() -> void:
 			if is_instance_valid(captured_sibling) and captured_sibling.is_captured:
-				captured_sibling.rescue(character_id)):
+				captured_sibling.rescue(character_id)
+				_smile_time = .85):
 			_rescue_target = captured_sibling
 		return
 
@@ -1013,8 +1031,15 @@ func _handle_interact_action(secondary := false) -> void:
 			var target: InteractableBase = nearest_interactable
 			if begin_timed_action(use_seconds, _busy_clip_for(target), target.get_busy_label(), func() -> void:
 				if is_instance_valid(target) and target.can_interact(self):
-					target.interact(self)):
+					var used := target.interact(self)
+					if used and target is InteractiveSnack:
+						_smile_time = .72
+						if target.snack_kind == "soda":
+							speak_line("ONOM_BURP", .46)):
 				_busy_item = target
+				if target is InteractiveSnack:
+					_face.say("")
+					_taunt_time = 0.
 				if target.is_in_group("stairs"):
 					target.start_trip(self,secondary)
 				target.update_use(self, 0.0)
@@ -1077,6 +1102,8 @@ func trap_place_seconds(trap_id: String) -> float:
 
 
 func mouth_position() -> Vector3:
+	if is_instance_valid(_face.lips):
+		return _face.mouth_position()
 	var center := visual_root.to_global(Vector3(0,.994,0))
 	if _skeleton and _bone_indices.has("Head"):
 		center = _skeleton.to_global(_skeleton.get_bone_global_pose(_bone_indices["Head"]).origin)
@@ -1820,23 +1847,61 @@ func _pose_bone_chain(key: String, parent_world_q: Quaternion, add_world_q: Quat
 	return (add_world_q * parent_world_q).normalized()
 
 
+func speak_line(key: String, duration := 0.) -> void:
+	# Articular sólo el diálogo del globo, sin los puntos de EXP ni efectos escritos.
+	var line := tr(key).get_slice("(", 0).strip_edges()
+	if key in ["ONOM_FART_NERVOUS", "ONOM_FART_SOUND"]:
+		var parts := line.split(" ", false, 1)
+		if parts.size() < 2:
+			return
+		line = parts[1]
+	_face.say(line, duration)
+
+
+func _update_expression(delta: float) -> void:
+	_smile_time = maxf(0., _smile_time - delta)
+	_taunt_time = maxf(0., _taunt_time - delta)
+	if is_busy and _busy_item is InteractiveSnack:
+		# La punta de la pizza y la pajita llegan en el 64,5 % de update_use.
+		# Cerrar la mandíbula con el primer bocado antes de volver a masticar.
+		var progress := get_busy_progress()
+		var take := smoothstep(.46, .6, progress) * (1. - smoothstep(.67, .74, progress))
+		if _busy_item.snack_kind == "pizza":
+			var bite := sin(PI * clampf((progress - .74) / .23, 0., 1.))
+			_face.chew(.93 * take + .4 * bite)
+		else:
+			_face.chew(.2 * take, take)
+		_face.update(delta, -1)
+		return
+	_face.chew(0.)
+	if is_paralyzed or is_in_escape_qte:
+		_face.update(delta, 0)
+	elif is_being_carried:
+		_face.update(delta, 0, .8)
+	elif is_captured:
+		_face.update(delta, 0, 1. - .56 * smoothstep(0., 6., rescue_time_remaining))
+	elif _action_anim_type == "fart" and _action_anim_timer > 0.:
+		_face.update(delta, 3 if character_id == InputRouter.CHAR_MAXIMO else 5, .68)
+	elif _taunt_time > 0.:
+		_face.update(delta, 1)
+	elif _smile_time > 0.:
+		_face.update(delta, 5, .86 * smoothstep(0., .35, _smile_time))
+	elif is_hyperfocused or is_carrying_chair or _rescue_target != null or _assembly:
+		_face.update(delta, 2, .32)
+	elif fear_level > 55.:
+		_face.update(delta, 0, smoothstep(55., 85., fear_level))
+	else:
+		_face.update(delta, -1)
+
+
 func _update_procedural_skeleton_anim(delta: float) -> void:
 	_sync_hand_flashlight()
 	if _skeleton == null:
 		return
 
+	_update_expression(delta)
 	if _retarget_animator != null and _retarget_animator.is_valid:
 		_action_anim_timer = maxf(0.,_action_anim_timer-delta)
-		if is_paralyzed or is_being_carried or is_captured:
-			_face.update(delta,0)
-		elif _action_anim_type == "taunt" and _action_anim_timer>0:
-			_face.update(delta,1)
-		elif is_hyperfocused or is_carrying_chair:
-			_face.update(delta,2,.32)
-		elif fear_level > 55.:
-			_face.update(delta,0,smoothstep(55.,85.,fear_level))
-		else:
-			_face.update(delta,-1)
 		var h_speed: float = Vector2(velocity.x, velocity.z).length()
 		var b_alpha: float = clampf(12.0 * delta, 0.0, 1.0)
 		var fl_pose: bool = is_flashlight_on and not (is_paralyzed or is_busy or is_captured or is_being_carried)
@@ -1890,7 +1955,9 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			elif h_speed > 0.5:
 				_retarget_animator.set_locomotion(h_speed, 0.0)
 			elif eating:
-				_retarget_animator.set_locomotion(0.,.17*sin(PI*progress))
+				# Flexiona al alcanzar la mesa y se endereza antes de morder.
+				var reach := smoothstep(.04, .2, progress) * (1. - smoothstep(.24, .45, progress))
+				_retarget_animator.set_locomotion(0., .052 * reach, .09)
 			elif tuning:
 				_retarget_animator.set_locomotion(0.,.14*sin(progress*PI))
 			elif lifting or setting or _small_pickup():
@@ -1915,7 +1982,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 
 		var snack_weight := 0.
 		if eating:
-			snack_weight = smoothstep(.09,.357,progress)*(1.-smoothstep(.754 if _busy_item.snack_kind=="pizza" else .905,1.,progress))
+			snack_weight = smoothstep(.04,.266,progress)*(1.-smoothstep(.754 if _busy_item.snack_kind=="pizza" else .905,1.,progress))
 		var overlay_cfg: Dictionary = {
 			"jump_lift": jump.lift,
 			"jump_bend": jump.bend if not is_busy else 0.,
@@ -1955,6 +2022,11 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			# El torso compensa la carga al frenar y al cambiar de dirección.
 			overlay_cfg.spine_lean_add = -.075*_carry_blend+.047*_load_lean.y
 			overlay_cfg.head_pitch_add += .087*_carry_blend
+		elif eating:
+			var reach := smoothstep(.03, .19, progress) * (1. - smoothstep(.31, .48, progress))
+			var straighten := smoothstep(.24, .49, progress) * (1. - smoothstep(.77, .98, progress))
+			overlay_cfg.spine_lean_add = .23 * reach - .09 * straighten
+			overlay_cfg.look_ahead = .86 * straighten
 		if _busy_item is InteractiveEntry and not is_carrying_chair:
 			overlay_cfg.contacts = _busy_item.hand_contacts(self,progress,"player")
 		elif _busy_item and _busy_item.is_in_group("team_chests"):
@@ -2186,7 +2258,7 @@ func _trigger_ability_1() -> void:
 				_can_finish_lure = false
 				_ability1_cd = float(_abilities_cfg.get("constantino_chamuyo_cooldown", 6.0)) * _cooldown_mult
 				_set_sneaking_state(false)
-				_play_action_anim("taunt", 0.65)
+				_play_taunt("ONOM_TAUNT", 1.32)
 				if GameState != null:
 					GameState.reward_twin(character_id, "burla_de_remate")
 				if EventBus != null:
@@ -2200,13 +2272,20 @@ func _trigger_ability_1() -> void:
 			return
 		_can_finish_lure = true
 		_ability1_cd = float(_abilities_cfg.get("constantino_chamuyo_cooldown", 6.0)) * _cooldown_mult
-		_play_action_anim("taunt", 0.65)
+		_play_taunt("ONOM_CHAMUYO", 1.05)
 		if EventBus != null:
 			var source := _walkie_target() if _branch_a>=3 else global_position
 			EventBus.decoy_noise_emitted.emit(source, _base_chamuyo_radius, character_id)
 			EventBus.onomatopoeia_requested.emit("ONOM_CHAMUYO", source + Vector3(0.0, 1.5, 0.0), Color("#f97316"))
 			EventBus.practiced.emit("lure")
 			EventBus.ability_state_changed.emit(character_id)
+
+
+func _play_taunt(key: String, duration: float) -> void:
+	# El gesto de lengua continúa un instante después de la frase y del manotazo.
+	_play_action_anim("taunt", 0.65)
+	_taunt_time = duration + .34
+	speak_line(key, duration)
 
 
 func _walkie_target() -> Vector3:
@@ -2252,6 +2331,7 @@ func _trigger_ability_2() -> void:
 			float(_abilities_cfg.get("maximo_nervous_fart_stun_seconds", 2.0))
 		)
 		if EventBus != null:
+			speak_line("ONOM_FART_NERVOUS", .82)
 			EventBus.onomatopoeia_requested.emit("ONOM_FART_NERVOUS", global_position + Vector3(0.0, 1.5, 0.0), Color("#4ade80"))
 			EventBus.ability_state_changed.emit(character_id)
 		return
@@ -2279,6 +2359,7 @@ func _trigger_ability_2() -> void:
 			if hit and GameState.phase==GameState.PHASE_SIEGE:
 				GameState.reward_twin(character_id,"comedic_skill")
 			if EventBus != null:
+				speak_line("ONOM_FART_SOUND", .68)
 				EventBus.onomatopoeia_requested.emit("ONOM_FART_SOUND", global_position + Vector3(0.0, 1.5, 0.0), Color("#4ade80"))
 				EventBus.ability_state_changed.emit(character_id)
 		else:
@@ -2396,12 +2477,15 @@ func _process_hyperfocus(delta: float) -> void:
 				GameState.reward_twin(character_id,"retrato_del_chorro")
 			if EventBus != null:
 				EventBus.route_reveal_requested.emit(reveal_sec)
+				_smile_time = 1.12
+				speak_line("ONOM_SKETCH_DONE", 1.2)
 				EventBus.onomatopoeia_requested.emit("ONOM_SKETCH_DONE", target.global_position + Vector3(0.0, 1.8, 0.0), Color("#38bdf8"))
 		_ability1_cd = float(_abilities_cfg.get("maximo_notebook_cooldown", 8.0)) * _cooldown_mult
 	else:
 		_ability1_cd = float(_abilities_cfg.get("maximo_notebook_cooldown", 8.0)) * _cooldown_mult
 		if EventBus != null:
 			EventBus.route_reveal_requested.emit(reveal_sec)
+			speak_line("ONOM_NOTEBOOK_SCAN", 1.16)
 			EventBus.onomatopoeia_requested.emit("ONOM_NOTEBOOK_SCAN", global_position + Vector3(0.0, 1.6, 0.0), Color("#38bdf8"))
 			EventBus.practiced.emit("plan")
 
