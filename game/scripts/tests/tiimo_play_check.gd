@@ -94,6 +94,13 @@ func _ready() -> void:
 	EventBus.restart_act_requested.emit()
 	await frames(6)
 	check(InputRouter.tiimo_owner.is_empty() and not dog.play.has_radio() and dog.play._slick==null,"reinicio sin mando ni objetos residuales")
+	# El reinicio vuelve a arrancar la lluvia del acto 6. Cerrar la escena
+	# antes de apagar el servidor de audio.
+	EventBus.return_to_menu_requested.emit()
+	await frames(12)
+	main.queue_free()
+	await frames(12)
+	check(not is_instance_valid(dog), "se libera Tiimo al salir de la partida")
 	print("CHECKS ",checks," ERRORS ",errors)
 	get_tree().quit(int(errors!=0))
 

@@ -17,7 +17,16 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 	if not (actor.is_busy or actor.is_carrying_chair or actor._seat or actor.hide_motion or actor.is_hyperfocused):
 		return
 	var facing := actor.visual_root.global_basis.orthonormalized()
-	if actor.is_hyperfocused and actor._notebook_prop:
+	if is_instance_valid(actor._cell_pouch):
+		var pouch := actor._cell_pouch
+		var handle: Vector3 = pouch.handle()
+		var x := pouch.global_basis.x.normalized()
+		var strap := Solid.capsule(handle - x * .03, handle + x * .03, .007)
+		var weight := smoothstep(.105, .369, p) * (1. - smoothstep(.9, .989, p))
+		var grab := _touch(handle, "pinch", weight, x, strap)
+		grab.precision = true
+		cfg.contacts = {"Right": grab}
+	elif actor.is_hyperfocused and actor._notebook_prop:
 		_sketch(actor,cfg)
 	elif actor.hide_motion and actor.hide_motion.crawl>.01:
 		var motion: Variant = actor.hide_motion

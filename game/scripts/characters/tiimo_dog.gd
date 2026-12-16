@@ -272,7 +272,7 @@ func _physics_process(delta: float) -> void:
 			desired = _toward(idle_goal,delta,minf(_walk_speed * 0.35, to_idle.length() * 2.4))
 
 	# Primero orienta el pecho. No sale disparado de espaldas al cambiar de objetivo.
-	if not desired.is_zero_approx():
+	if not desired.is_zero_approx() and not play.courier.working():
 		var yaw := atan2(-desired.x, -desired.z)
 		visual_root.rotation.y = rotate_toward(visual_root.rotation.y, yaw, delta * 13.0)
 		var alignment := -visual_root.basis.z.dot(desired.normalized())
@@ -828,6 +828,7 @@ func _pose_dog_bone_chain(key: String, parent_world_q: Quaternion, add_world_q: 
 
 func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	if _skeleton == null:
+		play.courier.pose(delta)
 		return
 
 	if _bark_anim_timer > 0.0:
@@ -846,9 +847,10 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 
 	var body_pitch := lerpf(cos(_trot_phase * 2.0) * 0.033, sin(_trot_phase) * 0.105, _run_weight) * trot_weight
 	var skip := sin(PI*_feint_hop/.32)
-	body_pitch -= .21*play.sit
+	var reach := play.courier.reach()
+	body_pitch -= .21*play.sit+.61*reach
 	var root_q: Quaternion = _pose_dog_bone_chain("Root", Quaternion.IDENTITY, Quaternion(_dog_front_axis,skip*.19-.1*play.paw)*Quaternion(_dog_left_axis, body_pitch))
-	var sp0_q: Quaternion = _pose_dog_bone_chain("Spine_0", root_q, Quaternion(_dog_left_axis, -body_pitch * 0.3))
+	var sp0_q: Quaternion = _pose_dog_bone_chain("Spine_0", root_q, Quaternion(_dog_left_axis, -body_pitch * 0.3-.20*reach))
 	var grip := smoothstep(0.,.2,GRIP_SECONDS-_grip_left)*smoothstep(0.,.24,_grip_left)
 	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion(_dog_left_axis,.18*grip+.14*play.sniff))
 	var sp3_q: Quaternion = _pose_dog_bone_chain("Spine_3", sp2_q, Quaternion.IDENTITY)
@@ -860,10 +862,13 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	var glance := sin(_idle_time * 2.3) * 0.17 * (1.0 - trot_weight)
 	head_pitch += .48*grip+play.sniff*(.51+.08*sin(_idle_time*16.))-.22*play.sit
 	glance = lerpf(glance, sin(_idle_time*14.)*.07, grip)
+	var carrying := play.courier.jaw()
+	head_pitch -= .12*carrying-.085*reach
+	glance *= 1.-maxf(carrying,reach)
 	var h0_q: Quaternion = _pose_dog_bone_chain("Head_0", sp4_q, Quaternion(_dog_up_axis, glance) * Quaternion(_dog_left_axis, head_pitch * 0.45))
 	var attentive := maxf(sin(PI*_listening/.29),sin(PI*_attention/.65))
 	var chewing := _fiambre_distract_timer>0. and not _has_move_target
-	face.live(delta, _idle_time, .54*trot_weight+.46*_run_weight, bark_pulse, attentive, grip, chewing)
+	face.live(delta, _idle_time, .54*trot_weight+.46*_run_weight, bark_pulse, attentive, maxf(grip,carrying), chewing)
 	var h1_q: Quaternion = _pose_dog_bone_chain("Head_1", h0_q, Quaternion(_dog_left_axis, head_pitch * 0.55) * Quaternion(_dog_front_axis,.32*attentive))
 
 	var ear_flop: float = sin(_trot_phase) * 0.14 * trot_weight + bark_pulse * 0.25 - attentive*.21
@@ -890,11 +895,18 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	# Compensar el balanceo con la pata más baja en vez de elevar todo el modelo.
 	if not _paw_rest_height.is_empty() and _bone_indices.has("Root"):
 		var clearance := INF
+		var anchor := Vector3.ZERO
+		# Fijar la pata de apoyo mientras se inclina hacia el borde de la mesa.
+		if reach > 0. and _bone_indices.has("1_Left_Limb_3"):
+			var heel: int = _bone_indices["1_Left_Limb_3"]
+			var offset := _skeleton.get_bone_global_rest(heel).origin - _skeleton.get_bone_global_pose(heel).origin
+			anchor = offset.slide(_dog_up_axis) * smoothstep(0.,.16,reach)
 		for idx: int in _paw_rest_height:
 			var paw := _skeleton.get_bone_global_pose(idx).origin
 			clearance = minf(clearance, paw.dot(_dog_up_axis) - float(_paw_rest_height[idx]))
 		var flight := 0.025 * _run_weight * maxf(0.0, -cos(_trot_phase * 2.0))+.068*skip
-		_skeleton.set_bone_pose_position(_bone_indices["Root"], _root_rest_pos + _dog_up_axis * (flight - clearance))
+		_skeleton.set_bone_pose_position(_bone_indices["Root"], _root_rest_pos + anchor + _dog_up_axis * (flight - clearance))
+	play.courier.pose(delta)
 
 
 func _pose_leg(prefix: String, parent_q: Quaternion, phase: float, front: bool) -> void:
@@ -904,7 +916,15 @@ func _pose_leg(prefix: String, parent_q: Quaternion, phase: float, front: bool) 
 	var knee := (-0.82 if front else 0.60) * fold
 	var ankle := (0.98 if front else -0.65) * fold
 	var lift := play.paw if prefix == "1_Right_Limb_" else 0.
-	if not front:
+	var reach := play.courier.reach()
+	if front:
+		thigh -= .23*reach
+		knee += .54*reach
+		ankle += .34*reach
+	else:
+		thigh += .57*reach
+		knee -= .33*reach
+		ankle += .29*reach
 		thigh += .77*play.sit+.24*lift
 		knee -= 1.10*play.sit+.74*lift
 		ankle += .32*play.sit+.52*lift

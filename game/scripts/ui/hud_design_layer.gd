@@ -42,6 +42,7 @@ var _slots: Dictionary = {}
 var _pause_panel: PanelContainer = null
 var _cycle_hint: Label
 var _dog_bar: Label
+var _courier_tip_shown := false
 var _tips: Dictionary = {}
 var _belts: Dictionary = {}
 var _guide_keys := {}
@@ -674,6 +675,7 @@ func _layout(coop: bool) -> void:
 
 
 func _reset_tips(phase: String) -> void:
+	_courier_tip_shown = false
 	for cid in _tips:
 		_tips[cid].left = 0.
 		if phase == GameState.PHASE_PREP and GameState.act > 1:
@@ -689,11 +691,36 @@ func _hint_trap(cid: String,id: String) -> void:
 	_tips[cid].id = id
 
 
+# Una pista en el espacio de las trampas, sin abrir otra tarjeta durante el asedio.
+func _offer_courier() -> void:
+	if _courier_tip_shown or GameState.phase != GameState.PHASE_SIEGE or GameState.tiimo_bond_level < 2:
+		return
+	if GameState.is_notebook_open or _map_open or not InputRouter.tiimo_owner.is_empty():
+		return
+	for cid in _tips:
+		if _tips[cid].left > 0. or not _map.remote_available(cid):
+			continue
+		var actor := _find_twin(cid)
+		var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
+		if not actor or not dog or not actor.is_controlled or actor.is_busy or actor.is_carrying_chair or actor.is_paralyzed or actor.is_hidden or actor.is_captured or actor.is_being_carried:
+			continue
+		if dog._grip_left > 0. or dog._fiambre_distract_timer > 0. or dog.play._carrying or not dog.may_enter(actor.global_position) or not dog.may_enter(dog.global_position):
+			continue
+		_tips[cid].id = "courier"
+		_tips[cid].left = 5.
+		_courier_tip_shown = true
+		return
+
+
 func _update_tips(delta: float) -> void:
+	_offer_courier()
 	for cid in _tips:
 		var tip: Dictionary = _tips[cid]
 		var label: Label = tip.label
 		tip.left = maxf(0.,tip.left-delta)
+		var courier: bool = tip.id == "courier"
+		if courier and (not InputRouter.tiimo_owner.is_empty() or not _map.remote_available(cid)):
+			tip.left = 0.
 		label.visible = cid != InputRouter.tiimo_owner and tip.left > 0 and GameState.act > 1 and not GameState.is_notebook_open and not _map_open
 		if not label.visible:
 			continue
@@ -702,7 +729,7 @@ func _update_tips(delta: float) -> void:
 			label.hide()
 			continue
 		var owner_name := "P%d" % (int(tip.index)+1) if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL else tr("CHAR_"+str(cid).to_upper())
-		var hint := InputRouter.key_hint(cid,"Z","K","X")
+		var hint := InputRouter.key_hint(cid,"3","0",tr("DPAD_DOWN")) if courier else InputRouter.key_hint(cid,"Z","K","X")
 		label.text = " %s   [%s]   %s " % [owner_name, hint, tr("HINT_"+str(tip.id).to_upper())]
 		label.reset_size()
 		if _compact_coop and tip.index == 1:
@@ -897,6 +924,9 @@ func _twin_status(twin: BaseCharacter, char_id: String) -> String:
 		return tr("HUD_HIDDEN")
 	if twin.is_sneaking:
 		return tr("HUD_STATE_SNEAKING")
+	var room := _map.battery_room(char_id)
+	if not room.is_empty() and twin.battery_level <= twin._battery_low_threshold:
+		return tr("HUD_ITEM_BATTERY") + "  →  " + tr("ROOM_" + room.to_upper())
 	var controlled: bool = InputRouter.is_character_controlled(char_id) if InputRouter.is_ready else char_id == InputRouter.CHAR_MAXIMO
 	return tr("HUD_ACTIVE") if controlled else tr("HUD_STANDBY")
 
@@ -923,10 +953,13 @@ func _refresh_dog(coop: bool) -> void:
 	var p := dog.play
 	var link := p.nearby_link()
 	var action := "DOG_STAIRS"
+	var cell := p.cell_hint()
 	var tino := _find_twin("constantino")
 	if link:
 		if link.chute:
 			action = "DOG_TUNNEL"
+	elif not cell.is_empty():
+		action = cell
 	elif p._carrying:
 		action = "DOG_DROP"
 	elif (p.has_radio() and p._radio.global_position.distance_to(dog.global_position)<1.25) or (tino and tino._branch_a>=3 and tino.global_position.distance_to(dog.global_position)<1.65):
@@ -936,7 +969,13 @@ func _refresh_dog(coop: bool) -> void:
 	var top := ("P2   " if right else "P1   ") if coop else ""
 	top += tr("CHAR_TIIMO").to_upper()+"    "+_dog_button(["Q","I","Y"],"DOG_BARK",dog._bark_cd)
 	top += "    "+_dog_button(["F","Enter","RT"],"DOG_NOSE",p.nose_cd)
-	top += "    "+_dog_button(["E","L","A"],action)
+	if p.courier.working():
+		var title := tr("DOG_CELL_TAKE" if p.courier.collecting() else "DOG_CELL_GIVE")
+		top += "    %s %d%%" % [title, roundi(100. * p.courier.progress())]
+	elif action == "DOG_CELL_BRING":
+		top += "    " + _map.delivery_caption()
+	else:
+		top += "    " + _dog_button(["E","L","A"],action)
 	var bottom := _dog_button(["3","0",tr("DPAD_DOWN")],"DOG_BACK")
 	if link and link.has_lower_exit():
 		bottom += "    [%s] + %s" % [InputRouter.key_hint(owner,"Shift","M","B"),_dog_button(["E","L","A"],"DOG_DOWN")]
@@ -1030,7 +1069,11 @@ func _refresh_cards(active_id: String) -> void:
 		var fl_on: bool = twin.is_flashlight_on if twin != null else true
 		var icon: TextureRect = c["icon"]
 		icon.modulate = Color.WHITE if fl_on else Color(0.45, 0.48, 0.55, 1.0)
-		(c["badge"] as Label).text = "%d%%" % int(ceil(twin.battery_level)) if twin != null else ""
+		var badge := c["badge"] as Label
+		badge.text = "%d%%" % int(ceil(twin.battery_level)) if twin != null else ""
+		badge.modulate = Color.WHITE
+		if twin and twin.battery_level <= twin._battery_low_threshold:
+			badge.modulate = Color("#ff9481") if twin.battery_level <= 0. else COL_GOLD
 
 
 func _fmt_time(seconds: float) -> String:

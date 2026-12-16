@@ -4,6 +4,7 @@ extends InteractableBase
 
 @export var glow_mesh_path: NodePath = NodePath("../Glow")
 
+var _courier: TiimoDog
 var _uses_remaining: int = 2
 var _max_uses: int = 2
 var _restore_amount: float = 65.0
@@ -19,6 +20,53 @@ func _ready() -> void:
 		_max_uses = int(surv.get("battery_pickup_max_uses", 2))
 	_glow = get_node_or_null(glow_mesh_path) as MeshInstance3D
 	reset_interactable()
+
+
+# La recarga que viaja en el estuche se descuenta del control al retirarla.
+# El otro hermano todavía puede usar la que queda sobre la mesa.
+func has_charge() -> bool:
+	return _uses_remaining > 0 and pieces.available(null)
+
+
+func reserve_for(dog: TiimoDog) -> bool:
+	if not is_instance_valid(dog) or is_instance_valid(_courier) or not has_charge():
+		return false
+	_courier = dog
+	_uses_remaining -= 1
+	_sync_stock()
+	return true
+
+
+func is_reserved_for(dog: TiimoDog) -> bool:
+	return is_instance_valid(dog) and dog == _courier
+
+
+func release_for(dog: TiimoDog) -> void:
+	if not is_reserved_for(dog):
+		return
+	_courier = null
+	_uses_remaining += 1
+	_sync_stock()
+
+
+func deliver_to(dog: TiimoDog, receiver: BaseCharacter) -> bool:
+	if not is_reserved_for(dog) or not is_instance_valid(receiver):
+		return false
+	var pouch := dog.play.courier.pouch
+	if not receiver.is_receiving_cell(pouch) or not receiver.can_receive_cell(dog, pouch):
+		return false
+	_courier = null
+	receiver.restore_battery(_restore_amount)
+	EventBus.interactable_used.emit("battery", name, global_position)
+	return true
+
+
+func _sync_stock() -> void:
+	# No soltar la pieza que otro jugador está levantando al devolver el estuche.
+	if pieces.available(null):
+		pieces.release(null, _uses_remaining)
+	if _glow:
+		_glow.visible = _uses_remaining > 0
 
 
 func can_interact(actor: BaseCharacter) -> bool:
@@ -51,6 +99,7 @@ func interact(actor: BaseCharacter) -> bool:
 
 
 func reset_interactable() -> void:
+	_courier = null
 	_uses_remaining = _max_uses
 	pieces.release(null,_uses_remaining)
 	if _glow != null:

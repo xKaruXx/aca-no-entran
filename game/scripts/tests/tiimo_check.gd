@@ -39,6 +39,9 @@ func _ready() -> void:
 	_guard(dog,rookie,m,c)
 	await _scout(dog,rookie,m,director.get("house").gateways[0])
 	dog._cues.stop()
+	main.queue_free()
+	for i in 12:
+		await get_tree().physics_frame
 	print("CHECKS ",checks," ERRORS ",errors)
 	get_tree().quit(int(errors!=0))
 

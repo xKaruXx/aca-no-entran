@@ -28,6 +28,9 @@ func _ready() -> void:
 		check(not pet.sk.has_node("Vestuario_Spine_4") and not dog._skeleton.has_node("Vestuario_Spine_4"), "Tiimo sin pañuelo en las dos escenas")
 		var clothes := preload("res://assets/models/characters/vestuario.glb").instantiate()
 		check(not clothes.find_child("tiimo__*", true, false), "la biblioteca de ropa ya no incluye el pañuelo")
+		for part: MeshInstance3D in clothes.find_children("*", "MeshInstance3D", true, false):
+			var mat := part.mesh.surface_get_material(0) as StandardMaterial3D
+			check(mat != null and mat.vertex_color_use_as_albedo, "color de vestuario "+part.name)
 		clothes.free()
 		_rig(pet)
 		_panels(pet)

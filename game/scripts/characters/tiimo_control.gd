@@ -26,10 +26,12 @@ var _blink := 0.
 var _stairs: Link
 var _travel := 0.
 var _night: OmniLight3D
+var courier := preload("res://scripts/characters/tiimo_courier.gd").new()
 
 
 func bind(actor: TiimoDog) -> void:
 	dog = actor
+	courier.dog = dog
 	InputRouter.tiimo_control_changed.connect(_control)
 	_night = OmniLight3D.new()
 	_night.light_color = Color("#adc2ea")
@@ -44,7 +46,16 @@ func active() -> bool:
 	return not InputRouter.tiimo_owner.is_empty()
 
 
+func cell_source() -> InteractiveBattery:
+	return courier.source()
+
+
+func cell_hint() -> String:
+	return courier.hint()
+
+
 func _control(owner: String) -> void:
+	courier.cancel()
 	dog._pending_bark_on_arrival = false
 	dog._has_move_target = false
 	dog._caller = null
@@ -69,6 +80,7 @@ func _control(owner: String) -> void:
 
 
 func reset() -> void:
+	courier.cancel()
 	_clear_scent()
 	for prop in [_slick,_radio]:
 		if is_instance_valid(prop):
@@ -90,6 +102,7 @@ func reset() -> void:
 
 
 func tick(dt: float) -> void:
+	courier.validate()
 	nose_cd = maxf(0.,nose_cd-dt)
 	grip_cd = maxf(0.,grip_cd-dt)
 	mark_cd = maxf(0.,mark_cd-dt)
@@ -111,7 +124,7 @@ func tick(dt: float) -> void:
 		if before > .4 and _lift_time <= .4:
 			_leave_mark()
 	paw = move_toward(paw,float(_lift_time>.21),dt*5.)
-	var sitting := active() and not _stairs and dog._grip_left<=0. and _lift_time<=0. and InputRouter.is_sneaking_input("tiimo") and InputRouter.get_move_vector("tiimo").length_squared()<.02
+	var sitting := active() and not courier.working() and not _stairs and dog._grip_left<=0. and _lift_time<=0. and InputRouter.is_sneaking_input("tiimo") and InputRouter.get_move_vector("tiimo").length_squared()<.02
 	sit = move_toward(sit,float(sitting),dt*3.6)
 	if _innocent>0. and sit>.94 and not _lit():
 		_innocent = 0.
@@ -133,6 +146,8 @@ func steer(dt: float) -> Vector3:
 	if not twin:
 		InputRouter.release_tiimo()
 		return Vector3.ZERO
+	if courier.working():
+		return courier.steer(dt)
 	var move := twin._project_input_to_camera_xz(InputRouter.get_move_vector("tiimo"))
 	if not InputRouter.is_qte_input_reserved(InputRouter.tiimo_owner) and _lift_time<=0. and _chase<=0.:
 		if InputRouter.is_interact_just_pressed("tiimo"):
@@ -169,8 +184,8 @@ func steer(dt: float) -> Vector3:
 	return move*dog._walk_speed*(.43 if sneak else 1.)
 
 
-func _open_ray(a: Vector3,b: Vector3) -> bool:
-	var lift := Vector3.UP*.28
+func _open_ray(a: Vector3,b: Vector3,height := .28) -> bool:
+	var lift := Vector3.UP*height
 	var exclude: Array[RID] = [dog.get_rid()]
 	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
 		exclude.append(twin.get_rid())
@@ -201,6 +216,7 @@ func _bite(t: ThiefNovato) -> bool:
 		t._stealing = 0.
 	if not t.stumble_over_tiimo(true):
 		return false
+	courier.cancel()
 	dog._marked = t
 	dog._start_grip()
 	grip_cd = 11.
@@ -359,6 +375,10 @@ func nearby_link() -> Link:
 	return null
 
 
+func radio_in_reach() -> bool:
+	return has_radio() and _radio.global_position.distance_to(dog.global_position)<1.25 and _open_ray(dog.global_position,_radio.global_position)
+
+
 func use() -> void:
 	var link := nearby_link()
 	if link:
@@ -377,8 +397,10 @@ func use() -> void:
 		_radio.global_position = dog.global_position+Vector3.UP*.07
 		_radio.global_rotation = Vector3(0,dog.visual_root.global_rotation.y,PI*.5)
 		_say("DOG_DROP")
-	elif has_radio() and _radio.global_position.distance_to(dog.global_position)<1.25 and _open_ray(dog.global_position,_radio.global_position):
+	elif not courier.pouch and radio_in_reach():
 		_carrying = true
+	elif courier.use():
+		return
 	elif tino and tino._branch_a>=3 and not tino.is_captured and not tino.is_being_carried and tino.global_position.distance_to(dog.global_position)<1.65 and _open_ray(dog.global_position,tino.global_position):
 		if not has_radio():
 			_build_radio()
@@ -394,10 +416,10 @@ func on_stairs(dt: float) -> bool:
 	_travel += dt/(.58 if _stairs.chute else 1.13)
 	_stairs.advance_trip(dog,minf(1.,_travel))
 	dog.velocity = Vector3.ZERO
-	dog._update_tiimo_skeleton_anim(dt,dt*2.1)
 	if _travel>=1.:
 		_stairs.end_dog_trip(dog,true)
 		_stairs = null
+	dog._update_tiimo_skeleton_anim(dt,dt*2.1)
 	return true
 
 

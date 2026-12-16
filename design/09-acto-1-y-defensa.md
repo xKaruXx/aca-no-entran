@@ -128,6 +128,12 @@ La alacena del acto 2 tiene un despertador. Lo guarda quien trepa o, si le falta
 
 **Desatar al hermano.** Acercate a la silla con las manos libres y tocá **A** en el mando o la tecla de interacción de tu puesto. Si llegás por detrás, el personaje rodea el respaldo. Necesita espacio para agacharse y alcanzar las cuerdas. El rescate tarda unos 2 s y Constantino puede reducirlo a la mitad con su habilidad. Si se interrumpe el rescate, se restablecen las tres vueltas.
 
+**Pilas bajas.** Desde el acto 2, durante el asedio, al llegar al 20 % el porcentaje cambia de color y la linterna hace dos bajones suaves. En el mapa de cada jugador aparece el repuesto disponible más cercano en su planta o la escalera para llegar a otra. El rescate tiene prioridad. El evento sorpresa solo puede adelantar el aviso si todavía hay pilas en el control de la tele.
+
+**Mandar a Tiimo.** Con vínculo 2, pasá a Tiimo con **cruceta abajo** (**3** o **0**). Si algún hermano está al 20 % o menos, acercate a la mesa ratona del living y tocá **A** (**E** o **L**). Tiimo se alza, toma el estuche por el asa y puede cruzar entre plantas. La barra indica el nombre del destinatario y su ambiente. El mapa marca la escalera y, cuando llegás, señala al gemelo. Para entrar al sótano, Tiimo necesita vínculo 3. Volvé a tocar el botón junto al gemelo. Necesita tener las manos libres para agacharse y tomarlo. La entrega dura 1,1 s y recupera 65 puntos. Si la linterna estaba apagada, sigue apagada.
+
+El control tiene dos recargas compartidas. Tiimo reserva una al comenzar el viaje. Si volvés al gemelo antes de entregarla, la recarga vuelve a estar disponible. Para llevar el estuche, primero soltá el walkie.
+
 **Pedir cobertura.** Con vínculo 2 o superior, llamá a Tiimo al lado de la silla con **cruceta arriba** o **V**. Al llegar, Tiimo vigila en silencio durante 5 s. El indicador te muestra cuándo empezar a desatar. Mientras trabajás, Tiimo puede salir al cruce de un ladrón y demorarlo 3 s si lo alcanza sin una pared de por medio. El hermano libre tiene que terminar el rescate.
 
 ## Inventario y trampas de los actos 2 a 6
@@ -238,6 +244,9 @@ Estas escenas se ejecutan con `godot --headless --max-fps 60 --path game res://s
 | `campaign_check.tscn` | Menús, compras, habilidades, recuperación del botín y confirmación de partida nueva. |
 | `slots_check.tscn` | Cuatro campañas independientes, migración, selección persistente y archivos dañados o de una versión futura. |
 | `pause_check.tscn` | Foco y compras de P1 y P2, teclado, dos mandos, desconexión y pausa táctica en solitario. |
+| `battery_event_check.tscn` | Umbral de aviso, pausa del parpadeo, reserva y contacto de la mano de ambos gemelos con el asa. |
+| `battery_map_check.tscn` | Repuestos por planta y jugador, escaleras y prioridad de rescate. |
+| `dog_courier_check.tscn` | Recogida en diagonal, apoyo de las patas, escaleras, reparto de la última carga, interrupción y entrega en 1P y 2P. |
 | `tiimo_check.tscn` | Habilidades de Tiimo, avisos y reacciones de los ladrones. |
 | `arrival_check.tscn` | Avisos por planta, escalera y pausa. Con `ANE_ARRIVAL_LIVE=1` espera toda la preparación del acto 5 y verifica las dos primeras llegadas reales. |
 | `theft_report_check.tscn` | Salida con botín, nombres de los objetos, reinicio del historial y tarjeta de resultados en los seis idiomas. |

@@ -583,6 +583,12 @@ DOG_CLOSER,¡Más cerca!,Get closer!,Mais perto!,더 가까이!,靠近点！,も
 DOG_BASEMENT,Sótano · Vínculo 3,Basement · Bond 3,Porão · Vínculo 3,지하실 · 유대 3,地下室 · 羁绊 3,地下室 · 絆 3
 DOG_SPLASH,¡Ducha canina!,Doggy shower!,Banho canino!,강아지 샤워!,小狗淋浴！,ワンコシャワー！
 DOG_DROP,Dejar radio,Drop radio,Largar rádio,무전기 놓기,放下对讲机,無線を置く
+HINT_COURIER,Con Tiimo buscá pilas en el living,Fetch batteries in the lounge as Tiimo,Busque pilhas na sala com o Tiimo,티모로 거실에서 건전지 찾기,切换到蒂莫去客厅取电池,ティーモで居間に電池を取りに行く
+DOG_CELL_TAKE,Traer pilas,Fetch cells,Buscar pilhas,건전지 가져오기,叼起电池包,電池を運ぶ
+DOG_CELL_BRING,Acercate a un gemelo,Go to a twin,Vá até um gêmeo,쌍둥이에게 가기,靠近兄弟,兄弟のそばへ
+DOG_CELL_GIVE,Dar pilas,Give cells,Dar pilhas,건전지 건네기,交出电池包,電池を渡す
+DOG_CELL_RECEIVE,Recibiendo pilas %d%%,Taking batteries %d%%,Recebendo pilhas %d%%,건전지 받는 중 %d%%,接过电池 %d%%,電池を受け取る %d%%
+ONOM_CELLS_LOW,¡Pilas bajas!,Low batteries!,Pilhas fracas!,건전지 부족!,电量不足！,電池が少ない！
 DOG_FETCH,Llevar radio,Carry radio,Levar rádio,무전기 운반,叼起对讲机,無線を運ぶ
 DOG_NEAR_TINO,¡Buscá a Tino!,Find Tino!,Ache o Tino!,티노를 찾아!,去找蒂诺！,ティノを探せ！
 DOG_STAIRS,Escalera,Stairs,Escada,계단,楼梯,階段

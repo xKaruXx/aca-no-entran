@@ -106,6 +106,7 @@ var _focus_warned := false
 var _branch_a := 0
 var _branch_b := 0
 var _battery_low_threshold: float = 20.0
+var _low_cycle := 0.
 var _dark_adaptation_seconds: float = 6.5
 var _dark_adaptation_reset_rate: float = 4.5
 var _dark_fill_max_energy: float = 0.52
@@ -184,6 +185,8 @@ const Watch := preload("res://scripts/characters/twin_watch.gd")
 var _watch: Watch
 var _lit_work := 0.
 var _rescue_target: BaseCharacter
+var _cell_pouch: Node3D
+var _cell_dog: TiimoDog
 const CaptureSeat := preload("res://scripts/characters/capture_seat.gd")
 const ObjectContacts := preload("res://scripts/characters/object_contacts.gd")
 var _seat: CaptureSeat
@@ -1137,8 +1140,32 @@ func _busy_clip_for(target: InteractableBase) -> String:
 	return "Fixing_Kneeling"
 
 
-## Empieza una acción con duración: el personaje frena, hace la animación y al terminar se llama
-## on_done. Si lo interrumpen (lo agarran, se asusta...) se cancela sin gastar nada.
+func can_receive_cell(dog: TiimoDog, pouch: Node3D = null) -> bool:
+	if not is_instance_valid(dog) or is_queued_for_deletion() or battery_level > _battery_low_threshold:
+		return false
+	if is_busy and not is_receiving_cell(pouch):
+		return false
+	if is_carrying_chair or is_hyperfocused or is_captured or is_being_carried or is_in_escape_qte or is_paralyzed or is_hidden or hide_motion or jump.flight or jump.windup > 0.:
+		return false
+	return global_position.distance_to(dog.global_position) <= 1.55 and dog.play._open_ray(dog.global_position, global_position)
+
+
+func receive_cell(dog: TiimoDog, pouch: Node3D, seconds: float) -> bool:
+	if not is_instance_valid(pouch) or not can_receive_cell(dog, pouch):
+		return false
+	if not begin_timed_action(seconds, "Idle", "DOG_CELL_RECEIVE", Callable()):
+		return false
+	_cell_pouch = pouch
+	_cell_dog = dog
+	return true
+
+
+func is_receiving_cell(pouch: Node3D) -> bool:
+	return is_busy and is_instance_valid(pouch) and pouch == _cell_pouch
+
+
+## El personaje frena, hace la animación y al terminar se llama a on_done.
+## Si lo interrumpen se cancela sin gastar nada.
 func begin_timed_action(seconds: float, clip: String, label_key: String, on_done: Callable) -> bool:
 	if is_busy or seconds <= 0.0:
 		return false
@@ -1179,6 +1206,8 @@ func _release_busy_target() -> void:
 		_busy_item.cancel_use(self)
 	_busy_item = null
 	_rescue_target = null
+	_cell_pouch = null
+	_cell_dog = null
 
 
 func get_busy_progress() -> float:
@@ -1207,6 +1236,8 @@ func _process_timed_action(delta: float) -> void:
 	_busy_timer -= work
 	var progress := get_busy_progress()
 	var focus: Node3D = _rescue_target if _rescue_target != null else _busy_item
+	if is_instance_valid(_cell_dog):
+		focus = _cell_dog
 	if _assembly:
 		_assembly.advance(_laying,self,progress)
 	if _rescue_target != null and _find_captured_sibling_in_range() != _rescue_target:
@@ -1975,6 +2006,9 @@ func _update_expression(delta: float) -> void:
 		_face.update(delta, 3 if character_id == InputRouter.CHAR_MAXIMO else 5, .68)
 	elif _taunt_time > 0.:
 		_face.update(delta, 1)
+	elif is_instance_valid(_cell_dog):
+		var p := get_busy_progress()
+		_face.update(delta, 5, .76 * smoothstep(.35, .8, p))
 	elif _busy_item and _busy_item.is_in_group("twin_handoffs"):
 		var p := get_busy_progress()
 		if p<.65:
@@ -2041,6 +2075,13 @@ func _direct_attention(delta: float, cfg: Dictionary, speed: float) -> void:
 			cfg.head_pitch_add -= .23
 		else:
 			focus = visual_root.to_global(Vector3(-.1,.67,-.36))
+	elif is_instance_valid(_cell_dog):
+		var p := get_busy_progress()
+		h -= .28 * sin(PI * p)
+		cfg.look_ahead = .52 * sin(PI * p)
+		focus = _attention.hands_target(cfg)
+		if not focus.is_finite():
+			focus = _cell_dog.global_position + Vector3.UP * .46
 	elif _rescue_target:
 		var progress := get_busy_progress()
 		var reach := smoothstep(.095, .31, progress) * (1. - smoothstep(.79, .98, progress))
@@ -2139,6 +2180,9 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 		elif is_busy:
 			if _busy_item != null and _busy_item.is_in_group("stairs"):
 				_retarget_animator.set_locomotion(1.72,.07,.08)
+			elif is_instance_valid(_cell_dog):
+				var bend := smoothstep(.01, .241, progress) * (1. - smoothstep(.45, .926, progress))
+				_retarget_animator.set_locomotion(0., .96 * bend, .075)
 			elif _rescue_target:
 				var bend := smoothstep(.075, .295, progress) * (1. - smoothstep(.81, .99, progress))
 				_retarget_animator.set_locomotion(h_speed, .712 * bend, .09)
@@ -2770,6 +2814,7 @@ func restore_battery(amount: float) -> void:
 	if amount <= 0.0:
 		return
 	battery_level = minf(_max_battery, battery_level + amount)
+	_low_cycle = 0.
 	if flashlight_spot != null:
 		flashlight_spot.light_energy = _base_flashlight_energy
 	if _beam_mat != null:
@@ -2882,6 +2927,7 @@ func _load_survival_config(char_cfg: Dictionary) -> void:
 
 func _reset_survival_and_inventory() -> void:
 	battery_level = _max_battery
+	_low_cycle = 0.
 	dark_adaptation = 0.0
 	together = false
 	fear_level = 0.0
@@ -2923,14 +2969,23 @@ func _process_survival(delta: float) -> void:
 		if GameState.phase==GameState.PHASE_PREP:
 			rate = 0. if GameState.preparation_locked() else _prep_drain_rate
 		var drain := rate*delta*(.8 if _efficient_light else 1.)
+		var before := battery_level
 		battery_level = maxf(0.0, battery_level - drain)
+		if before > _battery_low_threshold and battery_level <= _battery_low_threshold and battery_level > 0.:
+			if is_controlled and GameState.phase == GameState.PHASE_SIEGE and GameState.act > 1:
+				EventBus.onomatopoeia_requested.emit("ONOM_CELLS_LOW", global_position + Vector3.UP * 1.52, Color("#ffc85f"))
 		if flashlight_spot != null:
 			if battery_level <= 0.0:
 				flashlight_spot.light_energy = _base_flashlight_energy
 				if _beam_mat != null:
 					_beam_mat.set_shader_parameter("intensity_mult", 1.0)
 			elif battery_level <= _battery_low_threshold:
-				var flicker: float = 0.68 + 0.32 * sin(Time.get_ticks_msec() * 0.032)
+				# Dos bajones suaves y un intervalo estable. Sólo corre al usar la linterna.
+				var fraction := battery_level / maxf(_battery_low_threshold, .01)
+				_low_cycle = fmod(_low_cycle + delta / lerpf(2.1, 3.8, fraction), 1.)
+				var dip := sin(PI * clampf(_low_cycle / .095, 0., 1.))
+				dip += .68 * sin(PI * clampf((_low_cycle - .136) / .108, 0., 1.))
+				var flicker := lerpf(.56, .95, fraction) * (1. - .59 * dip * dip)
 				if _efficient_light:
 					flicker = lerpf(flicker,1.,.7)
 				flashlight_spot.light_energy = _base_flashlight_energy * flicker

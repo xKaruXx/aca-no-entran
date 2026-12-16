@@ -265,7 +265,7 @@ func _low_cells() -> bool:
 	# Sólo una linterna en uso y ya gastada. Si no quedan repuestos en el
 	# control remoto, el evento se reemplaza sin quitarle luz a nadie.
 	var remote := _art.get_node("Furniture/RemoteBatteries/BatteryInteractable") as InteractiveBattery
-	if remote._uses_remaining <= 0:
+	if not remote.has_charge():
 		return false
 	var target: BaseCharacter
 	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):

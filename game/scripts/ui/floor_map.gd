@@ -27,6 +27,7 @@ const ALERT := Color("#ff916d")
 var _route := PackedVector3Array()
 var _from := Vector3.INF
 var _goal := Vector3.INF
+var _cells := {}
 
 
 func _ready() -> void:
@@ -39,13 +40,172 @@ func _ready() -> void:
 	EventBus.phase_changed.connect(_clear_route.unbind(1))
 	EventBus.twin_captured.connect(_clear_route.unbind(2))
 	EventBus.twin_rescued.connect(_clear_route.unbind(2))
+	InputRouter.tiimo_control_changed.connect(_clear_cells.unbind(1))
+	EventBus.active_character_changed.connect(_clear_cells.unbind(1))
+	EventBus.coop_mode_changed.connect(_clear_cells.unbind(1))
 
 
 func _clear_route() -> void:
 	_route.clear()
 	_from = Vector3.INF
 	_goal = Vector3.INF
+	_clear_cells()
+
+
+func _clear_cells() -> void:
+	_cells.clear()
 	_cooldown = 0.
+
+
+# El HUD y el plano usan la misma recomendación. No buscar muebles ni calcular
+# caminos desde la actualización de los textos.
+func battery_room(character_id: String) -> String:
+	var who := InputRouter.tiimo_owner if character_id=="tiimo" else character_id
+	return _cells.get(who,{}).get("room","")
+
+
+func remote_available(character_id: String) -> bool:
+	var who := InputRouter.tiimo_owner if character_id=="tiimo" else character_id
+	for source in _cells.get(who,{}).get("stock",[]):
+		if is_instance_valid(source) and source is InteractiveBattery and not source.is_queued_for_deletion():
+			return source.has_charge()
+	return false
+
+
+func _stock() -> Array:
+	var sources := []
+	for item in get_tree().get_nodes_in_group("interactables"):
+		if item.is_queued_for_deletion():
+			continue
+		if item is InteractiveBattery and item.has_charge():
+			sources.append(item)
+		elif item is InteractiveContainer and item.reward_trap_id==InteractiveContainer.BATTERY:
+			if not item.is_searched and item.reward_amount>0 and not is_instance_valid(item._searcher):
+				sources.append(item)
+	return sources
+
+
+func _update_cells() -> void:
+	if GameState.phase!=GameState.PHASE_SIEGE or GameState.act<=1 or GameState.is_notebook_open:
+		_cells.clear()
+		return
+	var director = get_tree().get_first_node_in_group("wave_director")
+	if not director or not is_instance_valid(director.house):
+		_cells.clear()
+		return
+	var twins := [get_parent()._find_twin("maximo"),get_parent()._find_twin("constantino")]
+	if not twins[0] or not twins[1] or twins[0].is_captured or twins[1].is_captured:
+		_cells.clear()
+		return
+	var stock: Array
+	for twin: BaseCharacter in twins:
+		var id := twin.character_id
+		var sources := []
+		if id==InputRouter.tiimo_owner:
+			var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
+			if dog and dog.play.courier.carrying():
+				_cells[id] = _delivery(director.house, twins, dog)
+				continue
+			var remote: InteractiveBattery = dog.play.cell_source() if dog else null
+			if remote:
+				sources.append(remote)
+		elif twin.is_controlled and not twin.is_being_carried and twin.battery_level<=twin._battery_low_threshold:
+			if stock.is_empty():
+				stock = _stock()
+			sources = stock
+		if sources.is_empty():
+			_cells.erase(id)
+			continue
+		# Una reserva, cambio de piso o desplazamiento real invalida la elección.
+		var start := _focus(twin)
+		var old: Dictionary = _cells.get(id,{})
+		if old.has("stock") and old.stock==sources and start.distance_squared_to(old.start)<1.:
+			continue
+		_cells[id] = _choose_cells(director.house,start,sources)
+
+
+# En el viaje de vuelta el destino es móvil. Sólo marcar el descanso de
+# esta planta y, al llegar, el hermano al que se puede entregar el estuche.
+func _delivery(house, twins: Array, dog: TiimoDog) -> Dictionary:
+	var f: int = house.floor_number(dog.global_position)
+	var best := INF
+	var hint := {}
+	for twin: BaseCharacter in twins:
+		var goal := twin.global_position
+		if twin.battery_level > twin._battery_low_threshold or not dog.may_enter(goal):
+			continue
+		if twin.is_hidden or twin.is_being_carried or twin.is_captured:
+			continue
+		var floors: int = house.floor_number(goal) - f
+		var pin := goal
+		if floors:
+			var link = house.stairways.get(f)
+			if not link or not link.exits.has(f+signi(floors)):
+				continue
+			pin = link.global_position
+		var distance := dog.global_position.distance_to(goal)
+		if distance <= 1.55 and twin.can_receive_cell(dog,dog.play.courier.pouch):
+			distance -= 2.
+		if distance >= best:
+			continue
+		best = distance
+		hint = {"recipient": twin.character_id, "pin": pin, "direction": signi(floors),
+			"destination": house.room_at(goal).get("id","")}
+	return hint
+
+
+func delivery_caption() -> String:
+	var hint: Dictionary = _cells.get(InputRouter.tiimo_owner,{})
+	if not hint.has("recipient"):
+		return tr("DOG_CELL_BRING")
+	var arrow := "↑" if hint.direction>0 else ("↓" if hint.direction<0 else "→")
+	var room := "" if hint.destination.is_empty() else " · "+tr("ROOM_"+hint.destination.to_upper())
+	return arrow+" "+tr("CHAR_"+hint.recipient.to_upper())+room
+
+
+func _choose_cells(house, start: Vector3, sources: Array) -> Dictionary:
+	var f: int = house.floor_number(start)
+	var hint := {"start":start,"stock":sources}
+	var best_floor := 99
+	var best_walk := INF
+	for item: InteractableBase in sources:
+		var goal := item.global_position
+		var floor_id: int = house.floor_number(goal)
+		var levels := absi(floor_id-f)
+		if levels>best_floor:
+			continue
+		var direction := signi(floor_id-f)
+		var origin := start
+		var pin := goal
+		if direction:
+			var link = house.stairways.get(f)
+			if not link or not link.exits.has(f+direction) or not house.stairways.has(floor_id):
+				continue
+			pin = link.global_position
+			origin = house.stairways[floor_id].global_position+Vector3.FORWARD*.55
+		# Llegar al lado del tirador, no al dorso de la mesa de luz a través
+		# de una pared. La distancia se usa para elegir, nunca se dibuja.
+		var drawer: bool = item is InteractiveContainer and item.drawer
+		var reach := item.to_global(Vector3.BACK*.75) if drawer else goal
+		var path: PackedVector3Array = house.path(origin,reach)
+		if path.is_empty() or path[-1].distance_to(goal)>item.interact_radius:
+			continue
+		if drawer and item.to_local(path[-1]).z<.08:
+			continue
+		var walk := origin.distance_to(path[0])
+		for i in range(1,path.size()):
+			walk += path[i-1].distance_to(path[i])
+		if levels==best_floor and walk>=best_walk:
+			continue
+		var room: Dictionary = house.room_at(goal)
+		if room.is_empty():
+			continue
+		best_floor = levels
+		best_walk = walk
+		hint.room = room.id
+		hint.pin = pin
+		hint.direction = direction
+	return hint
 
 
 # Sólo importa la ubicación de los gemelos. La ruta termina en el descanso
@@ -165,6 +325,7 @@ func _process(delta: float) -> void:
 		return
 	_cooldown = 0.075
 	visible = (GameState.act > 1 or expanded != 0) and GameState.phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE,GameState.PHASE_CLEANUP]
+	_update_cells()
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -191,7 +352,7 @@ func _draw() -> void:
 			corner.y = 140 + i * (frame.y+4)
 		elif large:
 			corner.y = (size.y-frame.y)*.5
-		_floor(house,twins,player,Rect2(corner,frame),large)
+		_floor(house,twins,player,Rect2(corner,frame),large,coop and not split and not different)
 
 
 func _focus(actor: BaseCharacter) -> Vector3:
@@ -202,7 +363,7 @@ func _focus(actor: BaseCharacter) -> Vector3:
 	return actor.global_position
 
 
-func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void:
+func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared := false) -> void:
 	var actor := _focus(twins[player])
 	var f: int = house.floor_number(actor)
 	var here: Dictionary = house.room_at(actor)
@@ -288,6 +449,8 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void
 		var pos := target.global_position
 		focus = _projection*Vector2(pos.x-house.STRIDE*f,pos.z)
 		_draw_warning(focus,_warning_floor-f,large)
+	if not _cells.is_empty() and not twins[0].is_captured and not twins[1].is_captured:
+		_draw_cells(_cell_pins(player,shared),twins,house.STRIDE*f,focus,large)
 	var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
 	if dog and GameState.tiimo_bond_level>=2 and house.floor_number(dog.global_position)==f:
 		var pos := _projection*Vector2(dog.global_position.x-house.STRIDE*f,dog.global_position.z)
@@ -315,6 +478,51 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void
 		draw_circle(point,6.5,INK,true,-1,true)
 		draw_circle(point,5.5,COLORS[i],true,-1,true)
 		draw_string(_font,point+Vector2(-6,4),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,12,11,INK)
+
+
+func _cell_pins(player: int, shared: bool) -> Array:
+	var pins := []
+	for i in 2:
+		if not shared and i!=player:
+			continue
+		var hint: Dictionary = _cells.get(InputRouter.PLAYABLE_IDS[i],{})
+		if not hint.has("pin"):
+			continue
+		if not pins.is_empty() and pins[0].pin==hint.pin and pins[0].direction==hint.direction:
+			continue
+		var recipient := InputRouter.PLAYABLE_IDS.find(hint.get("recipient",""))
+		pins.append({"pin":hint.pin,"direction":hint.direction,"player":i,"recipient":recipient})
+	return pins
+
+
+func _draw_cells(pins: Array, twins: Array, origin: float, alert: Vector2, large: bool) -> void:
+	for hint in pins:
+		var p: Vector3 = hint.pin
+		var at := _projection*Vector2(p.x-origin,p.z)
+		var nearest := Vector2.INF
+		for twin: BaseCharacter in twins:
+			var t := _focus(twin)
+			var pos := _projection*Vector2(t.x-origin,t.z)
+			if pos.distance_squared_to(at)<nearest.distance_squared_to(at):
+				nearest = pos
+		if hint.recipient>=0 and not hint.direction:
+			nearest = at
+		if hint.direction:
+			at = _beside_stairs(at,nearest,large,at.distance_to(alert)<10.)
+		at = _clear_position(at,nearest,alert,large).round()
+		var tint: Color = COLORS[hint.player] if pins.size()>1 else Color("#96efc9")
+		if hint.recipient>=0:
+			tint = COLORS[hint.recipient]
+		var k := 1.25 if large else 1.
+		var body := Rect2(at-Vector2(7,4)*k,Vector2(13,8)*k)
+		draw_rect(body.grow(2.),INK)
+		draw_rect(Rect2(at+Vector2(6,-2)*k,Vector2(3,4)*k).grow(1.5),INK)
+		draw_rect(body,tint)
+		draw_rect(Rect2(at+Vector2(6,-2)*k,Vector2(2,4)*k),tint)
+		draw_rect(body.grow(-1.5*k),INK)
+		draw_rect(Rect2(at-Vector2(5,2)*k,Vector2(6,4)*k),tint)
+		if hint.direction:
+			_draw_direction(at,hint.direction,tint)
 
 
 func _beside_stairs(at: Vector2, helper: Vector2, large: bool, ringing: bool) -> Vector2:
@@ -358,11 +566,15 @@ func _draw_lock(point: Vector2, index: int, direction := 0) -> void:
 	draw_rect(Rect2(point-Vector2(6,4),Vector2(12,10)),tint)
 	draw_string(_font,point+Vector2(-6,5),str(index+1),HORIZONTAL_ALIGNMENT_CENTER,12,11,INK)
 	if direction:
-		var tip := point+Vector2.UP*direction*17.
-		var base := tip+Vector2.DOWN*direction*5.
-		var arrow := PackedVector2Array([base+Vector2.LEFT*5,tip,base+Vector2.RIGHT*5])
-		draw_polyline(arrow,INK,5.,true)
-		draw_polyline(arrow,tint,2.5,true)
+		_draw_direction(point,direction,tint)
+
+
+func _draw_direction(point: Vector2, direction: int, tint: Color) -> void:
+	var tip := point+Vector2.UP*direction*17.
+	var base := tip+Vector2.DOWN*direction*5.
+	var arrow := PackedVector2Array([base+Vector2.LEFT*5,tip,base+Vector2.RIGHT*5])
+	draw_polyline(arrow,INK,5.,true)
+	draw_polyline(arrow,tint,2.5,true)
 
 
 func _draw_route(path: PackedVector3Array, origin: float, tint: Color, large: bool) -> void:

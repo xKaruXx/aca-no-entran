@@ -74,8 +74,10 @@ Elegí **Coop Local 2P** en el menú. Con dos mandos, el primero controla a Máx
 | Morder el tobillo y hacer soltar la bolsa | RB | R | O |
 | Levantar la pata y dejar un charco | X | Z | K |
 | Sentarse quieto o caminar despacio | B | Shift | M |
-| Escalera, conducto o walkie | A | E | L |
+| Escalera, conducto, walkie o estuche de pilas | A | E | L |
 | Bajar si el descanso tiene dos salidas | B + A | Shift + E | M + L |
+
+**Pilas bajas.** Al llegar al 20 %, mirá el mapa para ubicar los repuestos. Con vínculo 2 podés manejar a Tiimo y tocar **A** junto al control de la tele en el living. Seguí la flecha hacia el gemelo que necesita luz y tocá **A** otra vez junto a él. En teclado usá **E** o **L**, según tu puesto. La entrega recupera 65 puntos y respeta la decisión de dejar la linterna apagada.
 
 Durante el asedio, marcá junto a un ladrón y dejá que el siguiente pise el charco. Si Tiimo se sienta fuera de la luz dentro de los tres segundos de la broma, gana el premio **Carita de Santo**. Desde el vínculo 3, al desbloquear el acto 5, acepta bajar al sótano y resiste el fiambre.
 
