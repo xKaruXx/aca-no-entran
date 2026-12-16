@@ -526,6 +526,34 @@ ROOM_ALTILLO,Álbum,Album,Álbum,앨범,相册,アルバム
 ROOM_AA,Escalera,Stairs,Escada,계단,楼梯,階段
 ROOM_BAULES,Baúles,Chests,Baús,상자,箱子,箱
 HUD_MAP_HELP,Mantené [%s] para ver mapa y controles,Hold [%s] for map and controls,Segure [%s] para ver mapa e controles,[%s] 길게 눌러 지도와 조작 보기,按住[%s]查看地图与操作,［%s］長押しでマップと操作を表示
+ALBUM_TITLE,Álbum de la noche,Night scrapbook,Álbum da noite,오늘 밤의 앨범,今夜的相册,今夜のアルバム
+ALBUM_BTN,Figuritas,Stickers,Figurinhas,스티커,贴纸,シール
+ALBUM_REWARDS,Figuritas de este acto,Stickers this act,Figurinhas deste ato,이번 막의 스티커,本幕贴纸,この幕のシール
+ALBUM_NEW,¡Figurita nueva!,New sticker!,Figurinha nova!,새 스티커!,新贴纸！,新しいシール！
+ALBUM_MISSING,Falta %s,Missing %s,Falta %s,남은 그림 %s,还缺%s,あと%s
+ALBUM_COMPLETE,¡La pegaste!,Collected!,Conseguiu!,획득 완료!,已收集！,獲得！
+ALBUM_ZOOM,Ampliar,Zoom in,Ampliar,확대,放大,拡大
+ALBUM_SMALL,Reducir,Zoom out,Reduzir,축소,缩小,縮小
+ALBUM_PRISTINE,¡Ni un rayón!,Not a scratch!,Nem um arranhão!,흠집 하나 없이!,毫发无损！,傷ひとつなし！
+ALBUM_PRISTINE_HINT,Ganá los seis actos sin perder botín. Podés repetir los que te falten.,Win all six acts without losing any loot. Replay the ones you missed.,Vença os seis atos sem perder nada. Repita os que faltarem.,여섯 막을 모두 도난 없이 이기세요. 빠진 막은 다시 도전할 수 있어요.,在六幕中都不丢失战利品。可重玩未完成的幕。,全6幕で何も盗まれずに勝とう。足りない幕は再挑戦できるよ。
+ALBUM_PORTRAITS,Álbum completo,The whole crew,Álbum completo,완성된 앨범,全员到齐,アルバム完成
+ALBUM_PORTRAITS_HINT,Dibujá con Máximo a los seis tipos de ladrón. Los dos novatos cuentan como uno.,Sketch all six burglar types as Maximo. Both rookies count as one type.,Desenhe os seis tipos de ladrão com Máximo. Os dois novatos contam como um.,막시모로 도둑 여섯 종류를 그리세요. 초보 둘은 한 종류예요.,用马克西莫画出六类小偷。两个新手算作一类。,マキシモで6種類の泥棒を描こう。新人2人は1種類だよ。
+ALBUM_LOYAL,Tiimo el Intocable,Can't buy Tiimo,Tiimo incorruptível,흔들리지 않는 티이모,不受诱惑的蒂莫,負けないティーモ
+ALBUM_LOYAL_HINT,Ganá los actos 2 a 4 sin que Tiimo acepte el salame. Podés repetir cada acto.,Win acts 2 to 4 without Tiimo taking the salami. You can retry each act.,Vença os atos 2 a 4 sem Tiimo aceitar o salame. Cada ato pode ser repetido.,티이모가 살라미를 받지 않고 2~4막을 이기세요. 각 막은 다시 도전할 수 있어요.,让蒂莫不吃香肠并赢下第2至4幕。可单独重玩各幕。,ティーモがサラミを受け取らずに第2〜4幕をクリアしよう。再挑戦もできるよ。
+ALBUM_WIND,Corriente letal ×3,Triple gust,Corrente letal ×3,강풍 3연타,致命气流 ×3,強風3連発
+ALBUM_WIND_HINT,Usá el ventilador de Máximo para que una sola nube de Constantino haga huir a tres ladrones.,Use Maximo's fan to drive three burglars away with a single cloud from Constantino.,Use o ventilador do Máximo para expulsar três ladrões com uma única nuvem do Constantino.,막시모의 선풍기로 콘스탄티노의 구름 한 번에 도둑 셋을 쫓아내세요.,用马克西莫的风扇吹散康斯坦丁诺的一团气体并吓跑三名小偷。,マキシモの扇風機でコンスタンティノの雲を広げて泥棒3人を一度に追い払おう。
+ALBUM_DELIVERY,¡Era el del delivery!,Just the delivery guy!,Era o entregador!,배달원이었어!,原来是外卖员！,配達の人だった！
+ALBUM_DELIVERY_HINT,Cuando suene el timbre mirá por la ventana y reconocé al repartidor antes de que se vaya.,When the doorbell rings spot the delivery driver through the window before he leaves.,Quando a campainha tocar olhe pela janela e reconheça o entregador antes que ele saia.,초인종이 울리면 배달원이 떠나기 전에 창문으로 확인하세요.,门铃响起后在外卖员离开前透过窗户认出他。,ベルが鳴ったら配達員が帰る前に窓から確認しよう。
+ALBUM_PIZZA,Sin tocar la pizza,Hands off the pizza,Sem tocar na pizza,피자는 그대로,不碰披萨,ピザはそのまま
+ALBUM_PIZZA_HINT,Ganá el acto 2 sin que ninguno de los dos coma pizza. La gaseosa vale.,Win act 2 without either twin eating pizza. Soda is fine.,Vença o ato 2 sem que os gêmeos comam pizza. Refrigerante vale.,쌍둥이 모두 피자를 먹지 않고 2막을 이기세요. 탄산음료는 괜찮아요.,双胞胎都不吃披萨并赢下第2幕。汽水没问题。,2人ともピザを食べずに第2幕をクリアしよう。ソーダは飲んでいいよ。
+ALBUM_SKATING,Patinaje artístico,Figure skating,Patinação artística,피겨 스케이팅,花样滑冰,フィギュアスケート
+ALBUM_SKATING_HINT,Hacé resbalar a tres ladrones distintos en un mismo charco en 11 s. Vale el de Tiimo o el detergente.,Make three different burglars slip in 11 s in the same puddle of soap or one left by Tiimo.,Faça três ladrões diferentes escorregarem em 11 s na mesma poça de detergente ou do Tiimo.,11초 안에 세제나 티이모가 남긴 웅덩이 하나에 서로 다른 도둑 셋을 미끄러뜨리세요.,11秒内让三个不同的小偷在同一滩洗涤剂或蒂莫留下的水洼里滑倒。,11秒以内に洗剤かティーモの同じ水たまりで別々の泥棒3人を滑らせよう。
+ALBUM_TWINS,Hermanos telepáticos,Twin telepathy,Irmãos telepáticos,쌍둥이 텔레파시,心灵感应,双子のテレパシー
+ALBUM_TWINS_HINT,Acertá tres pedidos distintos de Máximo al primer intento. También vale el segundo dibujo de cada acto.,Get three different requests right on the first try. The second sketch in each act counts too.,Acerte três pedidos diferentes de Máximo de primeira. O segundo desenho de cada ato também vale.,서로 다른 부탁 세 가지를 한 번에 맞히세요. 각 막의 두 번째 그림도 포함돼요.,首次尝试就猜对三个不同的请求。每幕的第二幅画也算。,違うお願いを3回一発で当てよう。各幕の2枚目も数えるよ。
+ALBUM_TAUNT,Burla mortal,The last laugh,Zombaria fatal,마지막 도발,致命嘲讽,決めの挑発
+ALBUM_TAUNT_HINT,Hacé una Burla de Remate al Jefe con Constantino y escapá sin que te atrapen.,Use Constantino's finishing taunt on the Boss and get away without being grabbed.,Use a provocação final de Constantino contra o Chefe e fuja sem ser pego.,콘스탄티노로 두목에게 마무리 도발을 하고 붙잡히지 않고 탈출하세요.,用康斯坦丁诺对头目使出终结嘲讽并逃脱抓捕。,コンスタンティノでボスにとどめの挑発をして捕まらずに逃げよう。
+ALBUM_CLEANUP,Cero evidencia,No evidence,Sem evidências,흔적도 없이,不留痕迹,証拠ゼロ
+ALBUM_CLEANUP_HINT,En Limpieza Exprés dejá la casa impecable antes de que se terminen los 15 segundos.,Finish every chore in Express Cleanup before the 15 seconds run out.,Complete todas as tarefas da Limpeza Expressa antes que acabem os 15 segundos.,15초가 지나기 전에 초고속 청소를 모두 끝내세요.,在15秒内完成极速清洁中的所有任务。,15秒以内に特急おそうじを全部終わらせよう。
 NB_SKILLS,Habilidades,Skills,Habilidades,기술,技能,スキル
 NB_EXIT,Cerrar,Close,Fechar,닫기,关闭,閉じる
 NB_EXCLUSIVE,Bloqueada,Locked,Bloqueada,잠김,锁定,ロック

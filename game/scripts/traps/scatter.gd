@@ -1,5 +1,6 @@
 extends Node3D
 ## La misma distribución sirve para el montaje y la trampa terminada.
+const Skating := preload("res://scripts/traps/skating.gd")
 var batch: MultiMesh
 var destinations: Array[Vector3] = []
 var pool: MeshInstance3D
@@ -9,6 +10,8 @@ var drops := PackedVector3Array()
 var speeds := PackedVector3Array()
 var careful := false
 var toy: Node3D
+var trail: Skating
+var _dry_scale := 1.
 
 
 func build(kind: String, radius: float, precise: bool) -> void:
@@ -98,8 +101,36 @@ func splash(world: Vector3, motion: Vector3) -> void:
 		speeds.append(impulse+motion.limit_length(3.)*.35)
 
 
+func can_slip(thief: ThiefNovato) -> bool:
+	return (not trail or not trail.has(thief)) and Skating.clear_path(self,thief)
+
+
+func register_slip(thief: ThiefNovato) -> void:
+	if not trail:
+		trail = Skating.new()
+	trail.record(thief)
+
+
 func _physics_process(delta: float) -> void:
-	if age>1.25 or GameState.is_notebook_open:
+	if drying and GameState.phase!=GameState.PHASE_SIEGE:
+		queue_free()
+		return
+	if GameState.is_notebook_open:
+		return
+	var lingering := drying and trail!=null and trail.count()==2 and trail.can_linger()
+	if trail and not trail.tick(delta):
+		trail = null
+		if lingering:
+			queue_free()
+			return
+	if lingering:
+		_dry_scale = trail.spread()
+		scale = Vector3.ONE*_dry_scale
+		var next := trail.slide_next(self,.96)
+		if next:
+			splash(next.global_position,next.velocity)
+			lingering = false
+	if age>1.25:
 		return
 	age += delta
 	pool.material_override.set_shader_parameter("age",age)
@@ -115,7 +146,7 @@ func _physics_process(delta: float) -> void:
 		var scale := Vector3.ONE*rest.y
 		scale.y *= 1.+absf(speeds[i].y)*.49
 		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),pos))
-	if drying:
-		scale = Vector3.ONE*maxf(.001,1.-smoothstep(.33,1.22,age))
+	if drying and not lingering:
+		scale = Vector3.ONE*_dry_scale*maxf(.001,1.-smoothstep(.33,1.22,age))
 		if age>=1.22:
 			queue_free()

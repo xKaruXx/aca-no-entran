@@ -79,11 +79,13 @@ Elegí **Coop Local 2P** en el menú. Con dos mandos, el primero controla a Máx
 
 **Pilas bajas.** Al llegar al 20 %, mirá el mapa para ubicar los repuestos. Con vínculo 2 podés manejar a Tiimo y tocar **A** junto al control de la tele en el living. Seguí la flecha hacia el gemelo que necesita luz y tocá **A** otra vez junto a él. En teclado usá **E** o **L**, según tu puesto. La entrega recupera 65 puntos y respeta la decisión de dejar la linterna apagada.
 
-Durante el asedio, marcá junto a un ladrón y dejá que el siguiente pise el charco. Si Tiimo se sienta fuera de la luz dentro de los tres segundos de la broma, gana el premio **Carita de Santo**. Desde el vínculo 3, al desbloquear el acto 5, acepta bajar al sótano y resiste el fiambre.
+Durante el asedio, marcá junto a un ladrón y dejá que el siguiente pise el charco. Si un tercero pisa lo que queda antes de que se seque, ganás la figurita **Patinaje artístico**. Si Tiimo se sienta fuera de la luz dentro de los tres segundos de la broma, gana el premio **Carita de Santo**. Desde el vínculo 3, al desbloquear el acto 5, acepta bajar al sótano y resiste el fiambre.
 
 Con la rama de chamuyo de Constantino en nivel 3, acercá a Tiimo y usá **A** para llevar la radio. Podés soltarla con **A** lejos de las escaleras. Cuando Constantino use **Y**, su voz va a salir desde la radio incluso si está en otra planta. En solitario volvé a Constantino con **2** o cambiá de hermano con **LB**.
 
 **Cuatro partidas.** Abrí *Mis partidas* con **Y** o **F2** en la portada. Elegí un espacio libre con **A** o **Enter** para empezar, o uno ocupado para volver a esa campaña. El juego recuerda la última partida que elegiste. Para reiniciar sólo la seleccionada, usá **X** o **R** y confirmá. Tu partida anterior sigue en el espacio 1.
+
+**Álbum de la noche.** Abrí el cuaderno y tocá **Y** o **F3** para ver las diez figuritas. Usá la cruceta o las flechas para elegir una. **A** o **Enter** amplía el dibujo. **B** o **Esc** vuelve una página. Los dibujos a lápiz se llenan de color cuando completás el desafío. Cada partida conserva su [colección y avances](design/09-acto-1-y-defensa.md#álbum-de-la-noche).
 
 En cooperativo, el cuaderno pausa la partida y abre la ficha de quien lo pidió. Usá ese mismo mando para invertir los puntos de tu personaje o de Tiimo. **A** confirma y **B** vuelve al juego. Con teclado, **N** abre la ficha de Máximo y **P** la de Constantino. Usá las flechas y **Enter** para elegir, y **Esc** para volver. Cerrá el cuaderno antes de pasarle el turno al otro jugador.
 

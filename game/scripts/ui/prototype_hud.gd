@@ -100,6 +100,7 @@ var _menu_tab_buttons: Array[Button] = []
 
 var _notebook_overlay: PanelContainer = null
 var _book
+var _album := preload("res://scripts/ui/sticker_book.gd").new()
 var _nb_char_buttons: Dictionary = {}
 var _menu_controls: Label
 var _menu_pad := false
@@ -112,6 +113,7 @@ var _res_title_label: Label = null
 var _res_rank_label: Label = null
 var _res_comment_label: Label = null
 var _res_summary_label: Label = null
+var _awards := preload("res://scripts/ui/sticker_awards.gd").new()
 var _res_thefts: PanelContainer
 var _res_theft_grid: GridContainer
 var _interlude := preload("res://scripts/ui/act_interlude.gd").new()
@@ -628,6 +630,10 @@ func _build_notebook_overlay() -> void:
 	_book.build(self)
 	_book.character_selected.connect(_on_notebook_select_char)
 	_nb_char_buttons = _book.tabs
+	paper.add_child(_album)
+	_album.build(self)
+	_album.back.connect(_close_album)
+	_album.zoom_changed.connect(_update_menu_controls)
 
 	var footer := PanelContainer.new()
 	footer.name = "MenuControls"
@@ -670,7 +676,12 @@ func _update_menu_controls() -> void:
 		var label_key := "HOUSE_NEXT" if GameState.can_advance() else ("HOUSE_REPLAY" if GameState.phase == GameState.PHASE_VICTORY else "HOUSE_RETRY")
 		_shortcut(_res_retry_btn,tr(label_key) + (" [Y]" if _menu_pad else " [F4]"))
 		_shortcut(_res_menu_btn,tr("MENU_BACK").replace("[Esc]", "[B]") if _menu_pad else tr("MENU_BACK"))
-	_menu_controls.text = "   [%s] %s     [%s] %s   " % ["A" if _menu_pad else "Enter",tr("CTRL_ACCEPT"),"B" if _menu_pad else "Esc",tr("CTRL_BACK")]
+	var accept := "CTRL_ACCEPT"
+	if _notebook_overlay.visible:
+		_book.album_caption(_menu_pad)
+		if _album.visible:
+			accept = _album.accept_caption()
+	_menu_controls.text = "   [%s] %s     [%s] %s   " % ["A" if _menu_pad else "Enter",tr(accept),"B" if _menu_pad else "Esc",tr("CTRL_BACK")]
 
 
 func _input(event: InputEvent) -> void:
@@ -698,6 +709,13 @@ func _input(event: InputEvent) -> void:
 	if _menu_pad != pad:
 		_menu_pad = pad
 		_update_menu_controls()
+	if GameState.is_notebook_open and ((event is InputEventKey and event.keycode==KEY_F3) or (event is InputEventJoypadButton and event.button_index==JOY_BUTTON_Y)):
+		if _album.visible:
+			_close_album()
+		else:
+			_open_album()
+		get_viewport().set_input_as_handled()
+		return
 	if _main_menu_overlay.visible and not _new_prompt.visible and not GameState.is_notebook_open:
 		if _slots.visible:
 			if _slots.shortcut(event,pad):
@@ -717,7 +735,7 @@ func _input(event: InputEvent) -> void:
 		elif _slots.visible:
 			_slots.focus_slot(_slots.cursor)
 		elif GameState.is_notebook_open:
-			_nb_char_buttons[_nb_selected_char].grab_focus()
+			_focus_notebook()
 		elif _main_menu_overlay.visible:
 			_menu_play_btn.grab_focus()
 		elif _results_overlay.visible:
@@ -780,6 +798,8 @@ func _build_results_overlay() -> void:
 	_res_summary_label.add_theme_color_override("font_color", NotebookTheme.COLOR_INK_MUTED)
 	_res_summary_label.add_theme_font_size_override("font_size", 14)
 	vbox.add_child(_res_summary_label)
+	add_child(_awards)
+	_awards.build(self,vbox)
 
 	_res_thefts = PanelContainer.new()
 	_res_thefts.name = "TheftReport"
@@ -1163,6 +1183,28 @@ func _on_network_state_changed(_state: String, _detail: String, _peers: int) -> 
 	_refresh_main_menu()
 
 
+func _open_album() -> void:
+	if not GameState.is_notebook_open:
+		return
+	_book.hide()
+	_album.open()
+	_update_menu_controls()
+
+
+func _close_album() -> void:
+	_album.hide()
+	_book.show()
+	_book.album_button.grab_focus()
+	_update_menu_controls()
+
+
+func _focus_notebook() -> void:
+	if _album.visible:
+		_album.focus_selected()
+	else:
+		_nb_char_buttons[_nb_selected_char].grab_focus()
+
+
 func _on_notebook_toggle_requested() -> void:
 	if GameState == null or not GameState.is_ready or _new_prompt.visible or _slots.visible:
 		return
@@ -1191,7 +1233,11 @@ func _on_menu_toggle_requested() -> void:
 		_cancel_new_campaign()
 		return
 	if GameState.is_notebook_open:
-		_on_notebook_toggle_requested()
+		if _album.visible:
+			if not _album.shrink():
+				_close_album()
+		else:
+			_on_notebook_toggle_requested()
 		return
 	if GameState.phase == GameState.PHASE_MENU:
 		_menu_play_btn.grab_focus()
@@ -1345,7 +1391,7 @@ func _refresh_hud() -> void:
 	_update_menu_controls()
 	if get_viewport().gui_get_focus_owner() == null:
 		if nb_open and _nb_char_buttons.has(_nb_selected_char):
-			_nb_char_buttons[_nb_selected_char].grab_focus()
+			_focus_notebook()
 		elif not _menu_pad:
 			return
 		elif in_menu and not GameState.in_prologue:
@@ -1633,7 +1679,12 @@ func _refresh_main_menu() -> void:
 
 func _refresh_notebook_overlay() -> void:
 	_notebook_overlay.visible = GameState.is_notebook_open
-	if _notebook_overlay.visible:
+	if not _notebook_overlay.visible:
+		_album.hide()
+		_book.show()
+	elif _album.visible:
+		_album.refresh()
+	else:
 		_book.refresh(_nb_selected_char)
 
 
@@ -1672,6 +1723,7 @@ func _refresh_results_overlay() -> void:
 		if GameState.act > 1:
 			_res_summary_label.text += "   ·   " + tr("HOUSE_LOOT") % [GameState.stolen, GameState.theft_limit()]
 	_refresh_theft_report()
+	_awards.refresh_results()
 
 
 func _refresh_theft_report() -> void:

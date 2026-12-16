@@ -19,6 +19,7 @@ var tino: BaseCharacter
 var together := false
 var nearby: InteractiveContainer
 var delivered := 0
+var _missed := false
 var lift: Lift
 var lift_actor: BaseCharacter
 var lift_ready := false
@@ -49,6 +50,7 @@ func _reset(new_round := true) -> void:
 	step = Step.IDLE
 	if new_round:
 		delivered = 0
+		_missed = false
 		material = ORDERS.get(GameState.act, "")
 	seconds = 0.
 	sample = ""
@@ -223,6 +225,7 @@ func _physics_process(delta: float) -> void:
 	elif step == Step.SEARCH or step == Step.RETURN:
 		seconds = maxf(0.,seconds-delta)
 		if seconds <= 0.:
+			_missed = true
 			_spend_bonus(false)
 			_reset(false)
 			_say("TWINS_LATE")
@@ -285,6 +288,9 @@ func _finish_handoff(completed: bool) -> void:
 	if delivered==0:
 		_spend_bonus(correct)
 	if correct:
+		if not _missed:
+			GameState.album.connection(delivered)
+		_missed = false
 		step = Step.DONE
 		maxi._smile_time = .76
 		tino._smile_time = 1.05
@@ -293,6 +299,7 @@ func _finish_handoff(completed: bool) -> void:
 		EventBus.inventory_changed.emit(maxi.character_id)
 		_say("TWINS_EXTRA" if delivered>1 else ("TWINS_WIN" if earned > 0 else "TWINS_PARTS"))
 	else:
+		_missed = true
 		step = Step.SEARCH
 		maxi._face.say(tr("TWINS_MISS").get_slice(" / ",0),1.03)
 		_say("TWINS_MISS")

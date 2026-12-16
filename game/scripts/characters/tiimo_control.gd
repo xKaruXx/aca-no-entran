@@ -2,6 +2,7 @@ extends Node
 ## El jugador presta su puesto a Tiimo. El perro sigue siendo el mismo cuerpo,
 ## con la misma colisión, esqueleto y vínculos que durante la guardia.
 const Link := preload("res://scripts/world/floor_link.gd")
+const Skating := preload("res://scripts/traps/skating.gd")
 const State := ThiefNovato.State
 const SNIFF_RANGE := 8.5
 var dog: TiimoDog
@@ -18,8 +19,8 @@ var _chase := 0.
 var _scent: Array[MeshInstance3D] = []
 var _trace: Node3D
 var _slick: Node3D
-var _wet_left := 0.
-var _splashed := 0
+var _trail: Skating
+var _film := false
 var _radio: Node3D
 var _carrying := false
 var _blink := 0.
@@ -88,7 +89,7 @@ func reset() -> void:
 	_slick = null
 	_radio = null
 	_carrying = false
-	_wet_left = 0.
+	_trail = null
 	_sniff_time = 0.
 	_lift_time = 0.
 	_innocent = 0.
@@ -327,8 +328,8 @@ func _leave_mark() -> void:
 		var edge := Vector3(cos(angle)*.44,.003,sin(angle)*.32)
 		var dot := _oval(_slick,Vector3(.092,.007,.058),Color("#d4cc7e93"))
 		dot.position = edge*(1.43 if i%3==0 else .94)
-	_wet_left = 11.
-	_splashed = 0
+	_trail = Skating.new()
+	_film = false
 	if t:
 		_slip(t,true)
 
@@ -337,8 +338,8 @@ func _slip(t: ThiefNovato,direct: bool) -> void:
 	if t._has_loot:
 		t.drop_loot()
 	t.apply_trap_hit("detergente",{"moral_damage":18 if direct else 9,"slip_seconds":1.45,"slide_speed":3.4},_slick.global_position)
+	_trail.record(t)
 	if direct:
-		_splashed = t.get_instance_id()
 		_innocent = 3.
 		_say("DOG_SPLASH")
 	# Orientar el resbalón si hay una trampa alineada con la carrera.
@@ -354,18 +355,30 @@ func _slip(t: ThiefNovato,direct: bool) -> void:
 
 
 func _tick_slick(dt: float) -> void:
-	_wet_left = maxf(0.,_wet_left-dt)
-	_slick.scale = Vector3.ONE*maxf(.001,smoothstep(0.,.6,_wet_left)*smoothstep(0.,.3,11.-_wet_left))
+	if not _trail.tick(dt):
+		_clear_slick()
+		return
+	if _film:
+		_slick.scale = Vector3.ONE*_trail.spread()
+		if _trail.slide_next(_slick,.53) and _trail.count()>=3:
+			_clear_slick()
+		return
+	_slick.scale = Vector3.ONE*maxf(.001,smoothstep(0.,.6,_trail.left)*smoothstep(0.,.3,Skating.WINDOW-_trail.left))
 	for t: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
-		if t.get_instance_id()==_splashed or not _eligible(t) or t.global_position.distance_to(_slick.global_position)>.59:
+		if _trail.has(t) or not _eligible(t) or t.global_position.distance_to(_slick.global_position)>.59:
 			continue
-		if _open_ray(_slick.global_position,t.global_position):
+		if Skating.clear_path(_slick,t):
 			_slip(t,false)
-			_wet_left = 0.
+			_film = _trail.can_linger()
+			if not _film:
+				_clear_slick()
 			break
-	if _wet_left<=0.:
-		_slick.queue_free()
-		_slick = null
+
+
+func _clear_slick() -> void:
+	_slick.queue_free()
+	_slick = null
+	_trail = null
 
 
 func nearby_link() -> Link:

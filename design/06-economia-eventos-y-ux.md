@@ -66,6 +66,8 @@ La nota final combina **Botín salvado + Objetos limpiados en los 15s + Vínculo
 | **C** | *"No volvemos a salir solos hasta que cumplan 18..."* | Casa hecha un desastre o sobrevivieron con lo justo. |
 
 ### 10 Logros Cómicos Coleccionables
+
+La lista conserva la propuesta original. La [guía del álbum jugable](09-acto-1-y-defensa.md#álbum-de-la-noche) detalla las condiciones actuales. En particular, se reconoce al repartidor desde el ventanal y se permite recuperar los objetivos por acto al repetirlos.
 1. **¡Ni un rayón!:** Terminar la noche con todo el botín intacto.
 2. **Álbum Completo:** Dibujar a los 6 arquetipos con *Retrato del Chorro*.
 3. **Tiimo el Intocable:** Alcanzar Vínculo 3 sin que *El del Fiambre* lo soborne ni una vez.

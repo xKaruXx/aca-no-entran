@@ -18,6 +18,7 @@ var _attributes: Array[Dictionary] = []
 var _headers: Array[Label] = []
 var _tiers: Array[Dictionary] = []
 var _close: Button
+var album_button: Button
 signal character_selected(id: String)
 
 
@@ -66,6 +67,10 @@ func build(hud) -> void:
 	_close = hud._menu_button(self,"CloseNotebookButton",Rect2(933,65,178,31),0,17)
 	_close.text = "NB_EXIT"
 	_close.pressed.connect(hud._on_notebook_toggle_requested)
+	album_button = hud._menu_button(self,"OpenStickers",Rect2(874,154,229,36),1.,16)
+	_wash(album_button,Color("#ffdd81"))
+	hud._add_shortcut(album_button,23)
+	album_button.pressed.connect(hud._open_album)
 	for i in IDS.size():
 		var cid := IDS[i]
 		var tab: Button = hud._menu_button(self,"Tab_"+cid,Rect2(172+318*i,109,297,34),-.3,19)
@@ -112,6 +117,12 @@ func build(hud) -> void:
 			_tiers.append({"title":title,"detail":detail,"button":buy,"icon":icon})
 	var rule := _body(self,Rect2(669,310,400,32),12)
 	rule.text = "NB_RULE"
+
+
+func album_caption(pad: bool) -> void:
+	var text := "[%s]  %s   %d / %d" % ["Y" if pad else "F3",tr("ALBUM_BTN"),GameState.album.count(),GameState.album.IDS.size()]
+	album_button.accessibility_name = text
+	album_button.get_node("Shortcut").text = text
 
 
 func refresh(cid: String) -> void:
@@ -214,6 +225,11 @@ func _update_navigation() -> void:
 		tab.focus_neighbor_left = tab.get_path_to(enabled[maxi(0,i-1)])
 		tab.focus_neighbor_right = tab.get_path_to(enabled[i+1] if i+1 < enabled.size() else _close)
 		tab.focus_neighbor_bottom = tab.get_path_to(attrs[mini(i,attrs.size()-1)] if attrs else below)
+		tab.focus_neighbor_top = tab.get_path_to(album_button)
+	album_button.focus_neighbor_top = album_button.get_path_to(tabs[IDS.back()])
+	album_button.focus_neighbor_left = album_button.get_path_to(tabs[selected])
+	album_button.focus_neighbor_right = album_button.get_path_to(_close)
+	album_button.focus_neighbor_bottom = album_button.get_path_to(attrs.back() if attrs else below)
 	_close.focus_neighbor_left = _close.get_path_to(tabs[selected])
 	_close.focus_neighbor_bottom = _close.get_path_to(tabs[IDS.back()])
 	for i in attrs.size():

@@ -94,6 +94,25 @@ En Fácil, los límites de robos para los actos 2 a 6 son 2, 2, 3, 3 y 4. En Nor
 
 Los diez usos en conjunto están detallados en la [guía de personajes](02-personajes-y-enemigos.md). Las combinaciones futuras se plantean como acciones de cada participante sobre el mismo objetivo o en secuencia. En 1P la orden de quedarse permite posicionar al compañero.
 
+## Álbum de la noche
+
+Desde el inicio, la pausa o los resultados, abrí el cuaderno y elegí **Figuritas** con **Y** o **F3**. También se puede entrar haciendo clic o pulsando arriba desde las pestañas. La cruceta o las flechas seleccionan un dibujo. **A** o **Enter** amplía la figurita y **B** o **Esc** vuelve al tamaño anterior, a las habilidades y después a la partida. En cooperativo, conserva el control quien abrió la pausa.
+
+Las figuritas pendientes están dibujadas a lápiz. Al conseguirlas se ven en color y aparece un aviso breve. El informe de la defensa junta las que conseguiste en ese acto. La colección es compartida por los hermanos dentro de cada una de las cuatro partidas. No da EXP ni consume puntos. Las partidas anteriores mantienen las habilidades y empiezan sin figuritas porque no registraban esas acciones.
+
+| Figurita | Cómo conseguirla |
+| --- | --- |
+| ¡Ni un rayón! | Ganá una vez cada acto sin robos. Podés repetir sólo los que faltan. |
+| Álbum completo | Terminá un retrato con Máximo de cada uno de los seis tipos de ladrón. Los novatos comparten tipo. La ficha indica cuál te falta. |
+| Tiimo el Intocable | Ganá los actos 2, 3 y 4 sin que Tiimo acepte el salame. Si lo sobornan, podés repetir ese acto. Rechazar el salame cuenta como resistir. |
+| Corriente letal ×3 | Hacé huir a tres ladrones con la misma nube de Constantino potenciada por el ventilador de Máximo. |
+| ¡Era el del delivery! | Cuando suene el timbre, mirá por la ventana y reconocé al repartidor mientras espera. |
+| Sin tocar la pizza | Ganá el acto 2 sin que ninguno coma pizza durante la preparación ni el asedio. Pueden tomar gaseosa. |
+| Patinaje artístico | Tres ladrones distintos tienen que resbalar en el mismo charco en 11 segundos. El tiempo cuenta desde el primer resbalón en detergente o desde la marca de Tiimo. El residuo se achica y provoca una caída de 0,85 s sin daño moral ni EXP extra. |
+| Hermanos telepáticos | Resolvé tres pedidos distintos de Máximo al primer intento. Cuenta el segundo dibujo de cada acto. Una respuesta incorrecta o agotar el tiempo invalida ese dibujo hasta reiniciar el acto. Una entrega interrumpida se puede retomar. |
+| Burla mortal | Usá Burla de Remate contra el Jefe con Constantino. Hacé que se retire o perdelo de vista hasta que deje de perseguirte y se calme. Si cualquier ladrón te agarra durante la huida, tenés que volver a intentarlo. |
+| Cero evidencia | Completá todas las tareas de una Limpieza Exprés en los 15 s. Tiene que haber algo para limpiar. |
+
 ## Jugadas en equipo
 
 **Conexión de Gemelos.** Desde el acto 2, acercá los hermanos a menos de 2,25 m sin una pared en el medio. Pulsá la cruceta izquierda con Máximo y quedate quieto 1,65 s. Alejarse o interrumpir el dibujo antes de mostrarlo permite empezar de nuevo. En 2P, P1 ve el nombre del material durante el trazo. P2 recibe el dibujo sin la respuesta. En 1P, la pista es visual y pasás a Constantino automáticamente.
@@ -233,6 +252,10 @@ Estas escenas se ejecutan con `godot --headless --max-fps 60 --path game res://s
 | `interlude_check.tscn` | Cinco transiciones entre actos y sus dos turnos de diálogo. |
 | `partner_travel_check.tscn` | Reunión por escaleras tras el conducto, cargas, seguir, esperar y selección de un cautivo. |
 | `pair_synergy_check.tscn` | Luz sobre el armado y ventilador de harina con nube, paredes y límites de ambiente. |
+| `album_check.tscn` | Partidas, migración y recuperación de marcas, pizza, sobornos, retratos, encargos y limpieza. |
+| `album_menu_check.tscn` | Ambos mandos, teclado, foco, ampliación, resultados y textos en los seis idiomas. |
+| `comic_feats_check.tscn` | Repartidor, ventilador y huida del Jefe. |
+| `skating_check.tscn` | Pisadas únicas, separación entre charcos, paredes y secado. |
 | `trio_check.tscn` | Rastro, llamada, red y contacto de Tiimo con el ladrón. |
 | `rescue_cover_check.tscn` | Llamada, paso libre hasta el guardia y recompensa única. |
 | `rescue_motion_check.tscn` | Rescate de ambos hermanos por los cuatro lados, dedos, cuerdas, interrupciones, luz y salida de la silla. |

@@ -132,6 +132,10 @@ func identify() -> void:
 	if identified or elapsed < WAIT or elapsed >= LEAVE:
 		return
 	identified = true
+	# Los gemelos reconocen la entrega por el ventanal durante la espera.
+	# Ni el timbre ni una visita que se retira sola cuentan como acierto.
+	if kind=="delivery" and GameState.phase==GameState.PHASE_SIEGE:
+		GameState.album.unlock("delivery")
 	# Reconocer una falsa alarma tranquiliza a los dos sin frenar la oleada.
 	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
 		twin.relieve_fear(13.)

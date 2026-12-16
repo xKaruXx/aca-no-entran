@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tests/album_menu_check.gd" id="1_album"]
+
+[node name="AlbumMenuCheck" type="Node"]
+script = ExtResource("1_album")

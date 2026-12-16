@@ -65,6 +65,7 @@ var _listen_in := 0.
 var _ambient_cd := 0.
 var _following_noise := false
 var _taunter: BaseCharacter
+var _taunt_escape: BaseCharacter
 var _last_seen := Vector3.ZERO
 var house: Node3D
 var loot: Node3D
@@ -254,6 +255,9 @@ func _ready() -> void:
 	if EventBus != null:
 		EventBus.decoy_noise_emitted.connect(_on_decoy_noise_emitted)
 		EventBus.trap_triggered.connect(_witness_accident)
+		if enemy_id=="chorro_jefe":
+			EventBus.twin_carry_started.connect(_cancel_taunt_escape)
+			EventBus.phase_changed.connect(func(_phase: String): _taunt_escape = null)
 	_last_check_pos = global_position
 	_apply_outside_stealth_mode(state == State.BREACHING)
 	call_deferred("_register_enemy_collision_exceptions")
@@ -425,11 +429,31 @@ func can_be_taunted() -> bool:
 	return not _crossing and state != State.FLEEING and taunt_window_remaining > 0.0 and not taunted_this_hit
 
 
+func _cancel_taunt_escape(id: String, _carrier: String) -> void:
+	# También pierde el intento si lo agarra otro ladrón y se zafa enseguida.
+	if id==InputRouter.CHAR_CONSTANTINO:
+		_taunt_escape = null
+
+
+func _check_taunt_escape() -> void:
+	if not is_instance_valid(_taunt_escape) or _taunt_escape.is_captured or _taunt_escape.is_being_carried:
+		_taunt_escape = null
+		return
+	# Perder la furia no basta si el Jefe todavía lo está persiguiendo.
+	if state!=State.FLEEING and (_enrage_timer>0. or (state==State.CHASE and _target_twin==_taunt_escape)):
+		return
+	_taunt_escape = null
+	GameState.album.unlock("taunt")
+
+
 func apply_taunt_hit(moral_damage: float, enrage_mult: float, enrage_seconds: float, taunter: BaseCharacter) -> bool:
 	if not can_be_taunted():
 		return false
 	taunted_this_hit = true
 	taunt_window_remaining = 0.0
+	if enemy_id=="chorro_jefe" and GameState.phase==GameState.PHASE_SIEGE and is_instance_valid(taunter):
+		if taunter.character_id==InputRouter.CHAR_CONSTANTINO and not (taunter.is_hidden or taunter.is_captured or taunter.is_being_carried):
+			_taunt_escape = taunter
 	# Con las manos ocupadas sólo hay un instante para recuperar la bolsa.
 	# La nube por sí sola lo demora. Constantino tiene que rematar a tiempo.
 	if _has_loot and is_instance_valid(taunter) and not taunter.is_hidden and not taunter.is_captured:
@@ -572,6 +596,8 @@ func _physics_process(delta: float) -> void:
 		State.FLEEING:
 			_process_fleeing(delta)
 
+	if _taunt_escape:
+		_check_taunt_escape()
 	move_and_slide()
 	if not _seating and state in [State.GRABBING_TWIN, State.CARRYING_TWIN] and is_instance_valid(_carried_twin):
 		# Seguir el giro y el desplazamiento de este paso de física, sin un cuadro de retraso.
@@ -1153,6 +1179,8 @@ func _enter_fleeing() -> void:
 	drop_loot()
 	_drop_carried_twin(true, "fleeing")
 	state = State.FLEEING
+	if _taunt_escape:
+		_check_taunt_escape()
 	_target_twin = null
 	_state_timer = 0.0
 	_state_stuck_timer = 0.0

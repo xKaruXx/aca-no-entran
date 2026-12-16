@@ -232,7 +232,11 @@ func skills() -> void:
 	await shot("TiimoMarca")
 	var second := thief(intruder.global_position+Vector3.RIGHT*.29)
 	await frames(4)
-	check(second.state==State.TRAPPED_SLIP and dog.play._slick==null,"el que viene detrás consume el charco")
+	check(second.state==State.TRAPPED_SLIP and dog.play._slick!=null,"el segundo deja una película resbaladiza")
+	var third := thief(intruder.global_position+Vector3.RIGHT*.17)
+	var moral := third.current_moral
+	await frames(4)
+	check(third.state==State.TRAPPED_SLIP and dog.play._slick==null and third.current_moral==moral,"el tercero consume la huella sin daño adicional")
 	var xp := GameState.session_exp
 	press(1,JOY_BUTTON_B,true)
 	await frames(38)

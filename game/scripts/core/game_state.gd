@@ -22,6 +22,7 @@ var act := 1
 var unlocked_act := 1
 # Un bit por acto. Los reintentos permiten armar la trampa, sin duplicar EXP.
 var used_drawing_bonuses := 0
+var album := preload("res://scripts/core/comic_album.gd").new()
 var in_prologue := false
 const SLOT_COUNT := 4
 var active_slot := 1
@@ -181,6 +182,7 @@ func _restore_campaign(data: ConfigFile) -> void:
 	selected_difficulty = difficulty if difficulty is String and difficulty in ConfigLoader.get_difficulty_keys() else _default_difficulty
 	# El formato original sólo guardaba el acto. Cada acto abierto acredita
 	# exactamente los hitos anteriores, también al migrar ese formato.
+	album.restore(data.get_value("campaign","album",{}))
 	var notebook = data.get_value("campaign","notebook",{})
 	ProgressionManager.restore_notebook(notebook if notebook is Dictionary else {},session_exp,unlocked_act)
 	EventBus.exp_changed.emit(session_exp,0,"")
@@ -220,6 +222,7 @@ func save_campaign() -> bool:
 	data.set_value("campaign","tutorial_enabled",ConfigLoader.game_config.tutorial.enabled)
 	data.set_value("campaign","difficulty",selected_difficulty)
 	data.set_value("campaign","notebook",ProgressionManager.notebook_data())
+	data.set_value("campaign","album",album.data())
 	if not _write_campaign(data):
 		return false
 	has_campaign = true
@@ -301,6 +304,8 @@ func record_theft(entry_index := -1) -> void:
 func _ready() -> void:
 	EventBus.power_restored_changed.connect(func(on: bool): power_on = on)
 	EventBus.tutorial_completed.connect(save_campaign)
+	EventBus.interactable_used.connect(album.used)
+	album.changed.connect(save_campaign)
 	if not ConfigLoader.is_valid:
 		push_error("[GameState] FAIL FAST: ConfigLoader no es valido.")
 		return
@@ -318,6 +323,7 @@ func reset_for_act1(start_in_menu: bool = false) -> void:
 	if wave_cfg.is_empty():
 		return
 
+	album.begin_act()
 	trap_stock.clear()
 	for trap_id: String in ALL_STOCK_TRAPS:
 		var trap_cfg: Dictionary = ConfigLoader.get_trap_config(trap_id)
@@ -460,6 +466,7 @@ func finish_express_cleanup() -> void:
 	if not had_any_capture and cleared:
 		add_exp("perfect_act_no_capture")
 	_compute_final_rank()
+	album.finish_cleanup()
 	finish_act(true,"HUD_REASON_ALL_ROUTED" if cleared else "HUD_REASON_SURVIVED")
 
 

@@ -212,6 +212,8 @@ func _chain_neighbor() -> void:
 func _trigger_on_thief(thief: ThiefNovato, linked := false) -> void:
 	if _charges_left<=0 or (not thief and trap_id not in ["alarma","harina"]):
 		return
+	if trap_id=="detergente" and not _scatter.can_slip(thief):
+		return
 	_chain_cooldown = _retrigger_cooldown
 	var bonus_mult: float = 1.0
 	var prog: Node = get_tree().root.get_node_or_null("ProgressionManager")
@@ -265,6 +267,8 @@ func _trigger_on_thief(thief: ThiefNovato, linked := false) -> void:
 		if victim.consume_ambush(placer_id):
 			ambush = true
 		victim.apply_trap_hit(trap_id, _trap_cfg, global_position, bonus_mult)
+		if trap_id=="detergente":
+			_scatter.register_slip(victim)
 		_noticed.erase(victim.get_instance_id())
 	# Un solo premio por activación, aunque la nube de harina alcance a varios.
 	if trio:

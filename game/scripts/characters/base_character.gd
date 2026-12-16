@@ -2729,6 +2729,7 @@ func _process_hyperfocus(delta: float) -> void:
 		var mult: float = float(_abilities_cfg.get("maximo_sketch_damage_bonus_mult", 1.25))
 		if target.apply_sketch_mark(mult):
 			if GameState != null:
+				GameState.album.portrait(target.enemy_id)
 				GameState.reward_twin(character_id,"retrato_del_chorro")
 			if EventBus != null:
 				EventBus.route_reveal_requested.emit(reveal_sec)

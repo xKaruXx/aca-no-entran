@@ -16,6 +16,7 @@ const FAN_RADIUS := 6.5
 const FAN_SPREAD_SECONDS := 1.6
 var _fan_room := Rect2()
 var _fan_awarded := false
+var _wind_retreats := 0
 var _drift: Array[Vector3] = []
 const PUFF_SHADER := preload("res://shaders/comic_puff.gdshader")
 const PUFF_COUNT := 11
@@ -148,6 +149,12 @@ func _physics_process(delta: float) -> void:
 		var strength := .65 if carried else 1.
 		if not thief.apply_gas_hit(moral_damage*strength,stun_seconds*strength) or GameState.phase != GameState.PHASE_SIEGE:
 			continue
+		# Sólo esta nube y sólo retiradas provocadas por el impacto. El radio
+		# ampliado existe si la habilidad de Constantino activó el ventilador.
+		if _fan_room.has_area() and thief.is_fleeing():
+			_wind_retreats += 1
+			if _wind_retreats == 3:
+				GameState.album.unlock("wind")
 		if not _awarded:
 			_awarded = true
 			GameState.reward_twin(_author,"comedic_skill")

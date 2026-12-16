@@ -613,6 +613,7 @@ func _on_tiimo_command_requested(caller_id: String) -> void:
 func _on_tiimo_bribed_by_fiambre(world_pos: Vector3, distract_seconds: float) -> void:
 	if GameState.tiimo_bond_level >= 3 or (_guardian>=3 and GameState.tiimo_bond_level>=2):
 		return
+	GameState.album.bribed()
 	InputRouter.release_tiimo()
 	_forget_scent()
 	var duration := distract_seconds*(.55 if GameState.tiimo_bond_level==2 else 1.)
