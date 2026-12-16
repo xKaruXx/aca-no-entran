@@ -104,7 +104,11 @@ Con Constantino, interpretá el garabato y buscá el mueble correcto. Tocá **cr
 - El primer acierto sin errores otorga 200 EXP base en total y divide el aporte entre los hermanos. Se aplican los multiplicadores habituales. El bono se gasta al acertar, entregar algo incorrecto o agotar el tiempo. Se guarda por acto en la partida seleccionada.
 - Si Constantino usa el conducto en modo Seguir, Máximo puede alcanzarlo por la escalera. El compañero deja la silla en la planta de origen. En Esperar se queda donde está.
 
-**Caballito.** Cuando no haya un encargo en curso, acercate al frente de la alacena de la cocina o del banco del garaje y tocá **cruceta izquierda**. El que pide ayuda trepa. En 2P, el otro jugador tiene 6 s para acercarse y confirmar con la misma dirección. En 1P el compañero se acerca en modo Seguir. Si los interrumpen, el objeto vuelve a su lugar y pueden reintentar.
+**Caballito.** Cuando no haya un encargo en curso, acercate al frente de la alacena de la cocina o del banco del garaje y tocá **cruceta izquierda**. El que acepta se pone de costado, apoya las manos y las rodillas en el piso y espera. El que pidió ayuda sube por su espalda, retira el objeto de la repisa y baja antes de que su hermano se levante. En 2P, el otro jugador tiene 8 s para acercarse y confirmar con la misma dirección. Con teclado, P1 usa **T** y P2 usa **9**. El aviso aparece del lado de quien tiene que responder e indica la habitación, cuánto tiempo queda y el botón para aceptar al llegar. Abrir el cuaderno congela el contador. En 1P el compañero se acerca en modo Seguir.
+
+Quien pidió ayuda puede retirar el pedido con el mismo botón o alejarse de la repisa. Una vez que empieza la trepada, cualquiera puede volver a pulsar el botón mientras aparezca **Bajar sin agarrar**. El que está arriba apoya los pies en el piso antes de que su hermano se incorpore. Si los interrumpen, el objeto vuelve a su lugar y pueden reintentar.
+
+Durante la preparación, la cámara se acerca para mostrar los apoyos y vuelve al plano de la habitación cuando termina el movimiento. Al empezar la defensa se mantiene la vista amplia. Cuando los dos guardan las linternas, un reflejo tenue permite distinguir a los hermanos y la repisa sin iluminar a los ladrones.
 
 La alacena del acto 2 tiene un despertador. Lo guarda quien trepa o, si le falta lugar, su hermano. Con ambos bolsillos llenos, el despertador queda en la repisa. El banco del garaje, disponible desde el acto 3, aporta dos piezas para Máximo. Cada repisa se vacía una vez por defensa.
 
@@ -207,7 +211,8 @@ Estas escenas se ejecutan con `godot --headless --max-fps 60 --path game res://s
 | --- | --- |
 | `difficulty_check.tscn` | Preparación, composición de oleadas, límite de robos, rescate y margen de escape para las cuatro dificultades y los dos modos. |
 | `twin_request_check.tscn` | Pedidos en los cinco actos, acierto, error, vencimiento, dos mandos, teclado y guardados separados. |
-| `twin_synergy_check.tscn` | Caballito en ambas repisas, contacto con el objeto y las suelas, segundo encargo, vigilancia y aviso ante un ladrón. |
+| `twin_synergy_check.tscn` | Invitación de ambos jugadores, pausa, vencimiento, bajada voluntaria, reintento, apoyos, agarre, cámara, reflejo nocturno, segundo encargo y aviso ante un ladrón. |
+| `lift_approach_check.tscn` | Ambos órdenes en las dos repisas y seis posiciones de partida. Comprueba separación, velocidad y llegada antes de trepar. |
 | `tiimo_play_check.tscn` | Puestos, cámaras, vínculo, cuaderno, olfato, mordida, radio, charco y reacción a la captura. |
 | `acting_check.tscn` | Mirada, respiración, equilibrio y comunicación entre ladrones. |
 | `weather_check.tscn` | Visitas, tormenta y rastros húmedos. |

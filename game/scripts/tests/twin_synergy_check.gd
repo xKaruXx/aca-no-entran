@@ -11,6 +11,46 @@ var order: Request
 var note
 var checks := 0
 var errors := 0
+var max_foot_error := 0.
+var max_knee_error := 0.
+var max_palm_y := -1.
+var max_slope := 0.
+var braces := {}
+var steps := {}
+
+
+# Medir después de los modificadores. El que ayuda permanece arrodillado
+# durante el ascenso y hasta que la última zapatilla deja la espalda.
+func record(twin: BaseCharacter) -> void:
+	if not twin._busy_item is Lift:
+		return
+	var shelf: Lift = twin._busy_item
+	if not shelf.climber:
+		return
+	var p := shelf.climber.get_busy_progress()
+	var rig = twin._retarget_animator.overlay
+	var sk := twin._skeleton
+	if twin==shelf.supporter and p>.28 and p<.84:
+		braces[twin.character_id] = true
+		var hip := sk.to_global(sk.get_bone_global_pose(rig._bones.Hips).origin)
+		var head := sk.to_global(sk.get_bone_global_pose(rig._bones.Head).origin)
+		max_slope = maxf(max_slope,absf(hip.direction_to(head).y))
+		for side in ["Left","Right"]:
+			var knee := sk.to_global(sk.get_bone_global_pose(rig._bones[side+"LowerLeg"]).origin)
+			max_knee_error = maxf(max_knee_error,absf(knee.y-shelf.global_position.y-.042))
+			var hand = rig.hands[side]
+			var inward: Vector3 = -hand.sign_x*(sk.global_basis*hand.frame(sk).z).normalized()
+			max_palm_y = maxf(max_palm_y,inward.y)
+	elif twin==shelf.climber and p>.27 and p<.857 and not rig.treads.is_empty():
+		var heights: Array[float] = []
+		for side in ["Left","Right"]:
+			var id: int = rig._bones[side+"Foot"]
+			var sole := sk.to_global(sk.get_bone_global_pose(id).origin)
+			sole.y -= absf(sk.get_bone_global_rest(id).origin.dot(rig.axis_up))*sk.global_basis.y.length()
+			max_foot_error = maxf(max_foot_error,sole.distance_to(rig.treads[side]))
+			heights.append(sole.y-shelf.global_position.y)
+		if heights.min()<.012 and heights.max()>.37:
+			steps[twin.character_id+("sube" if p<.5 else "baja")] = true
 
 
 func check(ok: bool,desc: String) -> void:
@@ -46,6 +86,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	driver.setup(main,[m,c],true)
+	m._skeleton.skeleton_updated.connect(record.bind(m))
+	c._skeleton.skeleton_updated.connect(record.bind(c))
 	check(GameState.select_slot(1,true),"partida aislada")
 	GameState.set_difficulty("banda_del_barrio")
 	await start(2,true)
@@ -61,12 +103,21 @@ func _ready() -> void:
 	if lifts.size()==2:
 		await invitations(lifts[0],lifts[1])
 		for shelf: Lift in lifts:
+			await back_out(shelf)
 			await swap_roles(shelf)
 	for shelf: Lift in lifts:
 		if not shelf.clock:
 			await duo(shelf)
+	print("Caballito, error máximo de las suelas (mm) ",max_foot_error*1000.)
+	check(max_foot_error<.009,"las plantas alcanzan los apoyos después del ajuste de piernas")
+	check(braces.size()==2 and max_slope<.22,"ambos hermanos ponen la espalda horizontal")
+	check(max_knee_error<.007,"las dos rodillas permanecen en el suelo")
+	check(max_palm_y<-.76,"las palmas miran al suelo")
+	check(steps.size()==4,"ambos hermanos suben y bajan un pie por vez")
 	await extra_order()
 	await watch()
+	if not lifts.is_empty():
+		await siege_exit(lifts[0])
 	print("DUPLA ",checks," comprobaciones, ",errors," errores")
 	get_tree().quit(errors)
 
@@ -91,8 +142,17 @@ func stage(first: Vector3,second: Vector3) -> void:
 	await frames(6)
 
 
+func reach_shelf(shelf: Lift) -> void:
+	for i in ceili(Lift.DURATION*Engine.physics_ticks_per_second):
+		if not shelf.climber or shelf.climber.get_busy_progress()>=.54:
+			break
+		await frames(1)
+
+
 func solo(shelf: Lift) -> void:
 	var at := shelf.global_position
+	c.equip_backpack()
+	var bag_rest := c._backpack_prop.transform
 	await stage(at+Vector3(-.33,0,.68),at+Vector3(-.24,0,2.99))
 	check(order.lift==shelf and order.lift_actor==m and note.visible,"se ofrece caballito al llegar")
 	check(m._find_nearest_interactable() is InteractiveContainer,"A sigue abriendo la alacena")
@@ -102,12 +162,14 @@ func solo(shelf: Lift) -> void:
 		if m.is_busy: break
 		await frames(1)
 	check(m.is_busy and c.is_busy and shelf.climber==m,"Tino se acerca para ayudar en solitario")
-	await frames(92)
-	check(m.visual_root.position.y>.57 and shelf.prize.visible,"Máximo trepa hasta el despertador")
+	await reach_shelf(shelf)
+	check(m.visual_root.position.y>.38 and shelf.prize.visible,"Máximo trepa hasta el despertador")
 	check_pose(m,c)
+	check(c.has_backpack and c._backpack_prop.visible and absf(c._backpack_prop.position.x)>.16,"el apoyo queda libre sin perder la mochila")
 	c.cancel_timed_action()
 	await frames()
 	check(not m.is_busy and not c.is_busy and m.visual_root.position.y==0.,"una interrupción baja y libera a ambos")
+	check(c._backpack_prop.transform.is_equal_approx(bag_rest) and c._retarget_animator.overlay.kneel==0.,"interrumpir restaura mochila y postura")
 	check(not shelf.collected and shelf.prize.visible and m.pocket_items.is_empty(),"se puede reintentar")
 	for actor: BaseCharacter in [m,c]:
 		actor.add_pocket_item("bolitas",actor.get_free_pocket_slots())
@@ -115,10 +177,11 @@ func solo(shelf: Lift) -> void:
 	check(not m.is_busy and not c.is_busy and not shelf.collected,"no se pierde el reloj con ambos bolsillos llenos")
 	m.pocket_items.clear()
 	await tap(0)
-	await frames(86)
+	await reach_shelf(shelf)
 	await check_grip(m,c)
 	await frames(62)
 	check(shelf.collected and m.get_pocket_count("alarma")==1 and not shelf.prize.visible,"un despertador por alacena")
+	check(c.has_backpack and c._backpack_prop.visible and c._backpack_prop.transform.is_equal_approx(bag_rest),"vuelve a llevar la mochila después de ayudar")
 	check(not shelf.in_reach(m),"no se duplica la alarma")
 
 
@@ -127,8 +190,45 @@ func invitations(first: Lift,second: Lift) -> void:
 	await tap(0)
 	await tap(1)
 	check(first.caller==m and not second.caller and not order.lift_ready,"una sola invitación aunque estén en ambientes distintos")
+	check(note.countdown.visible and note.title.text.begins_with("P2 ") and note.position.x>640,"P2 recibe su invitación a la derecha")
+	check(note.prompt.text==tr("LIFT_KITCHEN" if first.clock else "LIFT_GARAGE"),"destino al estar separados")
+	check(note.countdown.text=="%d s"%int(Lift.INVITE_TIME),"reloj inicial")
+	await tap(0,JOY_BUTTON_BACK)
+	var remaining := first.wait_time
+	await frames(14)
+	check(GameState.is_notebook_open and remaining==first.wait_time,"la pausa no consume el pedido")
+	await tap(0,JOY_BUTTON_B)
+	await tap(0)
+	check(not first.caller and not note.countdown.visible and not c.is_busy,"el solicitante retira el pedido")
+	await tap(1)
+	check(second.caller==c and note.title.text.begins_with("P1 ") and note.position.x<640,"P1 recibe su invitación a la izquierda")
+	await frames(ceili((Lift.INVITE_TIME-2.)*Engine.physics_ticks_per_second))
+	check(note.countdown.text=="2 s" and note.time_left<=2./Lift.INVITE_TIME,"el aviso muestra el tiempo real restante")
+	await frames(2*Engine.physics_ticks_per_second)
+	check(not second.caller and not note.countdown.visible and not m.is_busy,"el pedido vence sin forzar la ayuda")
+	await tap(0)
 	await stage(Vector3.ZERO,second.helper_target())
 	check(not first.caller and order.lift==second,"alejarse libera la invitación")
+
+
+func back_out(shelf: Lift) -> void:
+	await stage(shelf.helper_target()+Vector3.LEFT*.37,shelf.helper_target()+Vector3.RIGHT*.37)
+	await tap(0)
+	await tap(1)
+	await frames(98)
+	var hud := note.get_parent() as HudDesignLayer
+	var p := m.get_busy_progress()
+	check(shelf.can_back_out() and p>.39 and p<.48,"pueden bajar antes de tomar el premio")
+	check(not note.visible and not note.countdown.visible,"sin pedido residual al trepar")
+	for id: String in InputRouter.PLAYABLE_IDS:
+		check("Left" in hud._belts[id].info.get_node("ControlGlyphs").icons,"cada mando muestra cómo cancelar")
+	await tap(0 if shelf.clock else 1)
+	check(shelf.returning and m.is_busy and c.is_busy and m.get_busy_progress()<p,"ambos pueden iniciar la bajada sin salto")
+	await frames(24)
+	check(m.get_busy_progress()==c.get_busy_progress() and c._retarget_animator.overlay.kneel>.9,"el apoyo espera hasta que bajen los pies")
+	await frames(60)
+	check(not m.is_busy and not c.is_busy and not shelf._rim.visible,"los dos recuperan el control")
+	check(not shelf.collected and shelf.prize.visible and shelf.sparkle.visible and m.spare_parts==0 and m.get_pocket_count("alarma")==0,"volver a bajar no gasta el premio")
 
 
 func swap_roles(shelf: Lift) -> void:
@@ -139,7 +239,7 @@ func swap_roles(shelf: Lift) -> void:
 		c.add_pocket_item("bolitas",c.get_free_pocket_slots())
 	await tap(1 if shelf.clock else 0)
 	await tap(0 if shelf.clock else 1)
-	await frames(86)
+	await reach_shelf(shelf)
 	check(shelf.climber==top and shelf.supporter==base,"invertir los papeles en la repisa")
 	await check_grip(top,base)
 	if shelf.clock:
@@ -157,11 +257,14 @@ func duo(shelf: Lift) -> void:
 	var at := shelf.global_position
 	await stage(at+Vector3(-.37,0,.83),at+Vector3(.36,0,.735))
 	await tap(1)
-	check(shelf.caller==c and not m.is_busy and not c.is_busy,"P2 pide pie sin desplazar a P1")
+	check(shelf.caller==c and not m.is_busy and not c.is_busy,"P2 pide caballito sin desplazar a P1")
 	check(order.lift_actor==m and "Left" in note.prompt.get_node("ControlGlyphs").icons,"señal y cruceta del otro jugador")
 	await tap(0)
-	await frames(87)
-	check(c.visual_root.position.y>.59 and shelf.supporter==m,"P1 sostiene a P2")
+	await reach_shelf(shelf)
+	check(c.visual_root.position.y>.38 and shelf.supporter==m,"P2 trepa sobre P1")
+	check(not shelf.can_back_out() and c.get_busy_progress()==m.get_busy_progress(),"una vez levantada la caja los dos siguen juntos")
+	check(get_viewport().get_camera_3d().size<5.6,"la cámara se acerca durante la preparación")
+	check(shelf._rim.visible and shelf._rim.light_energy>0.,"el reflejo permite ver la trepada a oscuras")
 	check_pose(c,m)
 	await tap(0,JOY_BUTTON_BACK)
 	var progress := c.get_busy_progress()
@@ -169,8 +272,27 @@ func duo(shelf: Lift) -> void:
 	check(GameState.is_notebook_open and progress==c.get_busy_progress(),"abrir el cuaderno congela ambos apoyos")
 	await tap(0,JOY_BUTTON_B)
 	await check_grip(c,m)
-	await frames(55)
+	EventBus.power_restored_changed.emit(true)
+	await frames(4)
+	check(not shelf._rim.visible,"al volver la luz se apaga el reflejo")
+	EventBus.power_restored_changed.emit(false)
+	await frames(63)
 	check(shelf.collected and m.spare_parts==2 and not m.is_busy and not c.is_busy,"las herramientas llegan a Maxi aunque trepe Tino")
+
+
+func siege_exit(shelf: Lift) -> void:
+	shelf.reset_interactable()
+	m.pocket_items.clear()
+	c.pocket_items.clear()
+	await stage(shelf.helper_target()+Vector3.LEFT*.4,shelf.helper_target()+Vector3.RIGHT*.4)
+	await tap(0)
+	await tap(1)
+	await reach_shelf(shelf)
+	check(shelf.climber==m and GameState.phase==GameState.PHASE_SIEGE,"se puede colaborar durante la defensa")
+	check(get_viewport().get_camera_3d().size>8.,"mantener la visión de la casa en plena defensa")
+	EventBus.return_to_menu_requested.emit()
+	await frames(8)
+	check(not c.is_busy and not m.is_busy and m.visual_root.position.y==0.,"volver al menú a mitad de maniobra libera a la dupla")
 
 
 func check_pose(top: BaseCharacter,base: BaseCharacter) -> void:
@@ -184,7 +306,11 @@ func check_pose(top: BaseCharacter,base: BaseCharacter) -> void:
 				var ph = rig.hands[side].physics
 				check(ph.touching>0 and ph.depth<.003 and absf(ph.gap)<.003,twin.character_id+" "+side+" sostiene sin atravesar")
 				if twin==base and feet.has(side):
-					check(rig.contacts[side].target.distance_to(feet[side])<.018,"las palmas coinciden con las suelas")
+					var shelf: Lift = top._busy_item
+					var shoe := shelf.to_local(feet[side])
+					var hand := shelf.to_local(rig.contacts[side].target)
+					check(hand.y<.04 and rig.contacts[side].grip=="support","ambas manos apoyadas en el piso")
+					check(absf(shoe.x)<.115 and absf(shoe.z-Lift.BACK_Z)<.07 and shoe.y>.38 and shoe.y<.46,"el pie descansa sobre la espalda")
 
 
 func check_grip(top: BaseCharacter,base: BaseCharacter) -> void:
@@ -196,7 +322,9 @@ func check_grip(top: BaseCharacter,base: BaseCharacter) -> void:
 		return
 	var tray := AABB(Lift.TRAY_CENTER-Lift.TRAY_SIZE*.5,Lift.TRAY_SIZE)
 	var clear := true
-	for i in 40:
+	for i in ceili(Lift.DURATION*Engine.physics_ticks_per_second):
+		if not shelf.climber or top.get_busy_progress()>=.78:
+			break
 		await frames(1)
 		var box := shelf.prize.transform*shelf.prize.get_aabb()
 		clear = clear and not box.intersects(tray)
@@ -207,8 +335,9 @@ func check_grip(top: BaseCharacter,base: BaseCharacter) -> void:
 				gap = maxf(gap,ph.gap)
 				depth = maxf(depth,ph.depth)
 	print("Caballito ",top.character_id," separación y penetración máximas (mm) ",gap*1000.," / ",depth*1000.)
+	check(shelf.climber==top and top.get_busy_progress()>=.78,"ambos siguen en la bajada")
 	check(clear,"sacan el objeto sin atravesar la repisa")
-	check(gap<.009 and depth<.005,"mantener el objeto y las suelas al bajar de la repisa")
+	check(gap<.009 and depth<.005,"mantener las manos en el objeto y en el piso durante la bajada")
 
 
 func extra_order() -> void:

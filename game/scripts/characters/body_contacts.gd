@@ -58,6 +58,31 @@ func _separate(a: Vector3, b: Vector3, c: Vector3, d: Vector3, radius: float, ou
 	return (away.normalized()+out*.55).normalized()*(radius-away.length())
 
 
+func kneel(sk: Skeleton3D,rig,weight: float) -> void:
+	# Nivelar la pelvis para apoyar las dos rodillas aunque el clip de
+	# reposo cargue el peso sobre una sola pierna.
+	var bones: Dictionary = rig._bones
+	var front: Vector3 = rig.axis_front
+	var left: Vector3 = rig.axis_left
+	var up: Vector3 = rig.axis_up
+	var a := sk.get_bone_global_pose(bones.LeftLowerLeg).origin
+	var b := sk.get_bone_global_pose(bones.RightLowerLeg).origin
+	var tilt := (a-b).slide(front).signed_angle_to(left,front)*weight
+	rig._rotate_global(sk,bones.Hips,Quaternion(front,tilt))
+	var hip := sk.get_bone_global_pose(bones.Hips)
+	var scale_m := sk.global_basis.y.length()
+	var knee := sk.get_bone_global_pose(bones.LeftLowerLeg).origin
+	hip.origin += up*(.042/scale_m-knee.dot(up))*smoothstep(.63,1.,weight)
+	sk.set_bone_global_pose(bones.Hips,hip)
+	for side in ["Left","Right"]:
+		# Empeine hacia el suelo, puntera detrás del tobillo.
+		var id: int = bones[side+"Foot"]
+		var foot := sk.get_bone_global_pose(id)
+		var flat := Basis(left,2.621)*sk.get_bone_global_rest(id).basis.orthonormalized()
+		foot.basis = foot.basis.orthonormalized().slerp(flat,weight)
+		sk.set_bone_global_pose(id,foot)
+
+
 func feet(sk: Skeleton3D, rig, plane: Dictionary, stair: Dictionary) -> void:
 	if plane.is_empty() and stair.is_empty():
 		_support.clear()
@@ -76,7 +101,9 @@ func feet(sk: Skeleton3D, rig, plane: Dictionary, stair: Dictionary) -> void:
 		var center: Vector3 = (stair.Left+stair.Right)*.5
 		var center_shift := (center-model.origin)*Vector3(1,0,1)
 		var shift := center_shift.limit_length(.13)*.74
-		var down := .066+.017*absf(sin(stair.step*PI))
+		shift += Vector3(stair.get("balance",Vector3.ZERO))
+		var step: float = stair.get("step",0.)
+		var down: float = stair.get("compression",.066+.017*absf(sin(step*PI)))
 		for side in ["Left","Right"]:
 			var upper := model*sk.get_bone_global_pose(bones[side+"UpperLeg"]).origin
 			var knee := model*sk.get_bone_global_pose(bones[side+"LowerLeg"]).origin
@@ -114,7 +141,12 @@ func feet(sk: Skeleton3D, rig, plane: Dictionary, stair: Dictionary) -> void:
 			if not _support.has(side) or target.distance_to(_support[side])>.086:
 				_support[side] = target
 			target = target.lerp(_support[side],weight*.72)
-		var base: Vector3 = rig.axis_front+rig.axis_left*(.11 if side=="Left" else -.11)
+		var outside: Vector3 = rig.axis_left*(1. if side=="Left" else -1.)
+		var base: Vector3 = rig.axis_front+outside*.11
+		if stair.get("high_step","")==side:
+			# Si el tobillo supera la cadera, el polo frontal solo invierte
+			# la rodilla. Mantenerla levantada y abierta durante el paso.
+			base += (rig.axis_up*1.45+outside*.47)*float(stair.knee_lift)
 		rig._solve_limb(sk,side+"UpperLeg",side+"LowerLeg",side+"Foot",sk.to_local(target),base,weight)
 		var foot := sk.get_bone_global_pose(id)
 		var local_normal := (model.basis.inverse()*normal).normalized()

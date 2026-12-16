@@ -3,6 +3,9 @@ extends CharacterBody3D
 const HOME_ART := preload("res://scripts/world/home_furniture.gd")
 ## Controlador de gemelos: movimiento directo, compañero IA en 1P, escondites, silla física, trampas y rescate.
 
+# Luz de lectura del caballito. Esta capa se asigna una sola vez para
+# no cambiar las listas de geometría del render durante una interacción.
+const DUO_LAYER := 19
 const HandFlashlight := preload("res://scripts/characters/hand_flashlight.gd")
 const GAS_CLOUD_SCRIPT := preload("res://scripts/world/gas_cloud.gd")
 const FLASHLIGHT_BEAM_SHADER: Shader = preload("res://shaders/flashlight_beam.gdshader")
@@ -249,6 +252,8 @@ func _ready() -> void:
 	_attention.reset(character_id)
 	_setup_flashlight(cfg)
 	_setup_trap_preview()
+	for mesh: MeshInstance3D in visual_root.find_children("*","MeshInstance3D",true,false):
+		mesh.set_layer_mask_value(DUO_LAYER,true)
 
 	if GameState != null and not GameState.TRAP_ORDER.is_empty():
 		selected_trap_id = GameState.TRAP_ORDER[0]
@@ -1178,6 +1183,8 @@ func _release_busy_target() -> void:
 
 
 func get_busy_progress() -> float:
+	if is_busy and _busy_item and _busy_item.is_in_group("team_lifts") and self==_busy_item.supporter:
+		return _busy_item.climber.get_busy_progress()
 	return 0.0 if not is_busy or _busy_total <= 0.0 else clampf(1.0 - _busy_timer / _busy_total, 0.0, 1.0)
 
 
@@ -1194,6 +1201,8 @@ func _process_timed_action(delta: float) -> void:
 			if _lit_work == 0.:
 				EventBus.onomatopoeia_requested.emit("ONOM_LIGHT_BUILD",_laying.global_position+Vector3.UP*.86,Color("#ffe193"))
 			_lit_work += work
+	if _busy_item and _busy_item.is_in_group("team_lifts") and self==_busy_item.climber:
+		work = _busy_item.advance(delta)
 	_busy_timer -= work
 	var progress := get_busy_progress()
 	var focus: Node3D = _rescue_target if _rescue_target != null else _busy_item
@@ -1220,9 +1229,17 @@ func _process_timed_action(delta: float) -> void:
 			velocity.z = move.z / maxf(delta,.001)
 			to_target = focus.focus_position() - global_position - move
 		if focus.is_in_group("team_chests") or focus.is_in_group("team_lifts"):
-			to_target = Vector3.BACK if focus.is_in_group("team_chests") else Vector3.FORWARD
 			var to_grip: Vector3 = focus.stance(self)-global_position
-			velocity = (to_grip*18.).limit_length(_walk_speed)
+			to_target = Vector3.BACK
+			var rate := 18.
+			if focus.is_in_group("team_lifts"):
+				var approach: float = focus.approach_weight()
+				to_target = focus.facing(self)
+				rate = lerpf(rate,1./maxf(delta,.001),approach)
+				if approach>0. and to_grip.length()>.005:
+					var yaw := to_target.signed_angle_to(to_grip.normalized(),Vector3.UP)
+					to_target = to_target.rotated(Vector3.UP,yaw*approach)
+			velocity = (to_grip*rate).limit_length(_walk_speed)
 		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
 		if focus is InteractiveSnack:
 			to_target = -focus.global_basis.z*(1. if focus.snack_kind=="pizza" else -1.)
@@ -1896,6 +1913,12 @@ func _update_expression(delta: float) -> void:
 		_face.update(delta, 3 if character_id == InputRouter.CHAR_MAXIMO else 5, .68)
 	elif _taunt_time > 0.:
 		_face.update(delta, 1)
+	elif _busy_item and _busy_item.is_in_group("team_lifts"):
+		var p := get_busy_progress()
+		if p>.872:
+			_face.update(delta,5,.68*smoothstep(.872,.946,p))
+		else:
+			_face.update(delta,2,smoothstep(.13,.28,p)*(.24 if self==_busy_item.climber else .52))
 	elif _smile_time > 0.:
 		_face.update(delta, 5, .86 * smoothstep(0., .35, _smile_time))
 	elif is_hyperfocused or is_carrying_chair or _rescue_target != null or _assembly:
@@ -2022,7 +2045,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			elif _busy_item and _busy_item.is_in_group("team_chests"):
 				_retarget_animator.set_locomotion(minf(h_speed,1.25),.135,.1)
 			elif _busy_item and _busy_item.is_in_group("team_lifts"):
-				_retarget_animator.set_locomotion(minf(h_speed,1.85),_busy_item.bend(self,progress),.085)
+				_retarget_animator.set_locomotion(minf(h_speed,1.85)*(1.-smoothstep(.112,.207,progress)),_busy_item.bend(self,progress),.085)
 			elif _busy_item is InteractiveEntry and not is_carrying_chair:
 				_retarget_animator.set_locomotion(minf(h_speed,1.45),0.,.1)
 			elif _busy_item is InteractiveTiimoItem:

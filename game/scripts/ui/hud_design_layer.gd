@@ -46,6 +46,7 @@ var _tips: Dictionary = {}
 var _belts: Dictionary = {}
 var _guide_keys := {}
 var _map := preload("res://scripts/ui/floor_map.gd").new()
+var _note := preload("res://scripts/ui/twin_note.gd").new()
 var _compact_coop := false
 var _map_open := false
 var _help_time := 9.
@@ -120,7 +121,7 @@ func _ready() -> void:
 	Glyph.attach(_dog_bar,20)
 	_build_pause_tab()
 	_build_skills_panel()
-	add_child(preload("res://scripts/ui/twin_note.gd").new())
+	add_child(_note)
 	_layout(false)
 	EventBus.phase_changed.connect(_reset_guide)
 	EventBus.coop_mode_changed.connect(_reset_guide)
@@ -586,12 +587,31 @@ func _build_belts() -> void:
 		_belts[cid] = {"root":belt,"info":info,"icons":icons}
 
 
+func _lift_hint(actor: BaseCharacter) -> String:
+	if not actor or not actor.is_controlled:
+		return ""
+	var action := ""
+	if actor._busy_item and actor._busy_item.is_in_group("team_lifts"):
+		if actor._busy_item.can_back_out():
+			action = "LIFT_STOP"
+	elif is_instance_valid(_note.request):
+		var shelf := _note.request.lift
+		if is_instance_valid(shelf) and shelf.caller==actor:
+			action = "LIFT_CANCEL"
+	if not action:
+		return ""
+	return "[%s]  %s" % [InputRouter.key_hint(actor.character_id,"T","9",tr("DPAD_LEFT")),tr(action)]
+
+
 func _refresh_belts() -> void:
 	for cid: String in _belts:
 		var actor := _find_twin(cid)
 		if not actor:
 			continue
 		var belt: Dictionary = _belts[cid]
+		var hint := _lift_hint(actor)
+		var lifting: bool = actor._busy_item and actor._busy_item.is_in_group("team_lifts")
+		belt.info.visible = not lifting or not hint.is_empty()
 		var selected := "silla" if actor.is_carrying_chair else actor.selected_trap_id
 		var caption := tr("HUD_TRAP_LABEL")
 		var index := 0 if cid == InputRouter.CHAR_MAXIMO else 1
@@ -603,7 +623,7 @@ func _refresh_belts() -> void:
 			elif id == "silla":
 				count = int(actor.is_carrying_chair)
 			var recipe := count == 0 and id in GameState.TRAP_ORDER and actor.can_craft(id)
-			tile.visible = count > 0 or recipe
+			tile.visible = not lifting and (count > 0 or recipe)
 			if not tile.visible:
 				continue
 			var chosen := id == selected
@@ -618,6 +638,8 @@ func _refresh_belts() -> void:
 				caption = _slots[id].name.text
 		var key := InputRouter.key_hint(cid,"Z","K","X")
 		belt.info.text = caption if actor.is_carrying_chair else "[%s]  %s" % [key,caption]
+		if hint:
+			belt.info.text = hint
 
 
 func _layout(coop: bool) -> void:
@@ -670,6 +692,10 @@ func _update_tips(delta: float) -> void:
 		tip.left = maxf(0.,tip.left-delta)
 		label.visible = cid != InputRouter.tiimo_owner and tip.left > 0 and GameState.act > 1 and not GameState.is_notebook_open and not _map_open
 		if not label.visible:
+			continue
+		var actor := _find_twin(cid)
+		if actor and actor._busy_item and actor._busy_item.is_in_group("team_lifts"):
+			label.hide()
 			continue
 		var owner_name := "P%d" % (int(tip.index)+1) if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL else tr("CHAR_"+str(cid).to_upper())
 		var hint := InputRouter.key_hint(cid,"Z","K","X")
@@ -816,6 +842,13 @@ func _refresh_dynamic() -> void:
 			if scraps and scraps.is_in_group("remnants"):
 				_cycle_hint.text = tr("WORKBENCH_HINT") % [InputRouter.key_hint("maximo","Z","K","X"), InputRouter.key_hint("maximo","E","L","A"), scraps.get_prompt_text(maximo).trim_prefix("[E] "), maximo.spare_parts]
 	_cycle_hint.visible = not coop or _cycle_hint.text != normal_hint
+	if maximo and maximo._busy_item and maximo._busy_item.is_in_group("team_lifts"):
+		_cycle_hint.hide()
+	if not coop:
+		var hint := _lift_hint(_find_twin(active_id))
+		if hint:
+			_cycle_hint.text = hint
+			_cycle_hint.show()
 	_cycle_hint.position.y = size.y - (107. if coop else (138. if GameState.act > 1 else 112.))
 	_refresh_cards(active_id)
 	_refresh_banner()
@@ -849,6 +882,8 @@ func _twin_status(twin: BaseCharacter, char_id: String) -> String:
 	if twin.is_paralyzed:
 		return tr("HUD_PARALYZED")
 	if twin.is_busy:
+		if twin._busy_item and twin._busy_item.is_in_group("team_lifts") and twin._busy_item.returning:
+			return tr("LIFT_DOWN")
 		return tr(twin._busy_label_key) % int(twin.get_busy_progress() * 100.0)
 	if twin.is_hyperfocused:
 		return tr("HUD_HYPERFOCUS")

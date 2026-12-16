@@ -9,6 +9,7 @@ const SHAPES := {
 	"open":[.11,.03,.045,.058,.084,.17],
 	"wave":[.09,.03,.05,.064,.10,.21],
 	"push":[.23,.055,.091,.11,.15,.15],
+	"carry":[.51,.21,.29,.34,.4,.096],
 	"support":[.27,.11,.16,.19,.21,.12],
 	"ledge":[.57,.54,.67,.72,.66,.045],
 	"handle":[.81,.63,.77,.8,.82,.008],
@@ -209,7 +210,8 @@ func reach(sk: Skeleton3D, solver, target: Vector3, bar: Vector3, normal: Vector
 	var forward := shoulder.direction_to(target)
 	if forward.is_zero_approx():
 		return
-	var flat := key in ["push","open","support","box"]
+	var carrying := key=="carry"
+	var flat := carrying or key in ["push","open","support","box"]
 	var palm_normal := normal.normalized()
 	if palm_normal.is_zero_approx():
 		palm_normal = forward if flat else (-lateral-forward*.08).normalized()
@@ -225,7 +227,9 @@ func reach(sk: Skeleton3D, solver, target: Vector3, bar: Vector3, normal: Vector
 	if bar.dot(reference)<0.:
 		bar = -bar
 	var fore := forward
-	if floor_support:
+	if carrying:
+		fore = solver.axis_front
+	elif floor_support:
 		fore = (solver.axis_front-up*.16).normalized()
 	elif flat:
 		fore = (forward+bar.cross(palm_normal)*sign_x*.85).normalized()
@@ -234,6 +238,8 @@ func reach(sk: Skeleton3D, solver, target: Vector3, bar: Vector3, normal: Vector
 	if fore.is_zero_approx():
 		fore = forward
 	var depth := .12 if flat else .27
+	if carrying:
+		depth = -.12
 	var span := 1.16 if key in ["point","pinch","pen"] else .81
 	var center := target-fore*length*span-palm_normal*length*depth
 	var pole := lateral*.63-up
@@ -257,7 +263,11 @@ func reach(sk: Skeleton3D, solver, target: Vector3, bar: Vector3, normal: Vector
 		across = -across
 	var strength := smoothstep(.05,.49,across.length())
 	across = hint.normalized().lerp(across.normalized(),strength)
-	if rim and not palm_normal.is_zero_approx():
+	if carrying:
+		# Al cruzar la altura del hombro los dedos siguen hacia delante,
+		# con la palma contra el costado de la caja.
+		across = sign_x*aim.cross(palm_normal)
+	elif rim and not palm_normal.is_zero_approx():
 		# El pulgar queda arriba y las otras falanges rodean la madera desde abajo.
 		across = -sign_x*aim.cross(palm_normal)
 	if across.length_squared()<.001:

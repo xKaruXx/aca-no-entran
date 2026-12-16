@@ -541,14 +541,17 @@ LOOT_ALBUM,Álbum de fotos,Photo album,Álbum de fotos,사진첩,相册,写真�
 RESULTS_TITLE_THEFT,¡Se llevaron el botín!,They got away with the loot!,Levaram o saque!,도둑이 훔친 물건을 들고 달아났어요!,小偷带着赃物逃走了！,盗んだ物を持って逃げられた！
 ONOM_LIGHT_BUILD,¡Con luz!,Light assist!,Com luz!,빛의 도움!,照明加速！,照らして応援！
 ONOM_FAN_GAS,¡Corriente letal!,Stink storm!,Corrente letal!,악취 돌풍!,臭气旋风！,強烈なにおい風！
-LIFT_TRY,Hacer caballito,Ask for a boost,Pedir pezinho,발판 부탁하기,请求搭把手,肩車を頼む
-LIFT_CALL,¿Me hacés pie?,Give me a boost?,Me dá um pezinho?,발 좀 받쳐 줄래?,托我一下？,持ち上げて！
-LIFT_JOIN,Darle pie a tu hermano,Boost your brother,Dar pezinho pro irmão,동생 발 받치기,托起兄弟,足を支える
+LIFT_TRY,Hacer caballito,Ask for a boost,Pedir ajuda para subir,올라가게 도와달라고 하기,请求搭把手,登るのを手伝ってもらう
+LIFT_CALL,¿Me ayudás a subir?,Help me climb up?,Me ajuda a subir?,올라가게 도와줄래?,帮我爬上去好吗？,登るのを手伝って！
+LIFT_JOIN,Ponerte en cuatro patas,Get on all fours,Ficar de quatro,엎드려 받쳐 주기,趴下让他踩背,四つんばいになる
+LIFT_CANCEL,Cancelar pedido,Cancel request,Cancelar pedido,요청 취소,取消请求,お願いを取り消す
+LIFT_STOP,Bajar sin agarrar,Climb down empty-handed,Descer sem pegar,그냥 내려오기,空手下来,取らずに降りる
+LIFT_DOWN,Bajando,Climbing down,Descendo,내려가는 중,正在下来,降りている
 LIFT_WAIT,Esperá a tu hermano,Wait for your brother,Espere seu irmão,형제를 기다려,等兄弟过来,兄弟を待とう
 LIFT_FOLLOW,Pedile que te siga,Ask him to follow,Peça para ele seguir,따라오라고 해,让他跟着你,ついてきてもらおう
 LIFT_KITCHEN,Vení a la alacena,Meet at the pantry,Vem pro armário da cozinha,부엌 찬장으로 와,快来厨房橱柜,台所の棚に来て
 LIFT_GARAGE,Vení al banco del garaje,Meet at the garage bench,Vem à bancada da garagem,차고 작업대로 와,快来车库工作台,車庫の作業台に来て
-LIFT_BUSY,Caballito %d%%,Boosting %d%%,Pezinho %d%%,받치는 중 %d%%,托举 %d%%,持ち上げ中 %d%%
+LIFT_BUSY,Caballito %d%%,Boosting %d%%,Subindo %d%%,받치는 중 %d%%,攀爬中 %d%%,登り中 %d%%
 TWINS_EXTRA,¡Otra pieza para Maxi!,One more part for Maxi!,Mais uma peça pro Maxi!,마시모에게 부품 하나 더!,马西莫又得到一个零件！,マキシにもう１つ部品！
 TWINS_AGAIN,Mostrar otro dibujo,Share another sketch,Mostrar outro desenho,다른 그림 보여 주기,再展示一张图,もう一枚見せる
 TWINS_CELLS,Pilas,Batteries,Pilhas,건전지,电池,電池

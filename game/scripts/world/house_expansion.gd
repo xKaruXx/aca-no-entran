@@ -18,7 +18,11 @@ var outlines := {}
 var solids: Array[Rect2] = []
 var plan: Dictionary
 var _labels: Array[Label3D] = []
-var _show_names: Variant = null
+var _fixed_labels: Array[Label3D] = []
+var _label_sizes := PackedVector2Array()
+var _last_layout: Array = []
+@onready var _rig = get_node_or_null("../../CameraRig")
+@onready var _hud = get_node_or_null("../../PrototypeHUD/DesignLayer")
 var response := preload("res://scripts/world/home_response.gd").new()
 
 
@@ -133,19 +137,82 @@ func _label(root: Node3D, at: Vector3, caption: String, fixed := false) -> void:
 	sign.modulate = Color("#ffdc94")
 	sign.outline_size = 9
 	sign.no_depth_test = true
+	sign.visible = fixed
 	root.add_child(sign)
-	if not fixed:
-		_labels.append(sign)
+	_labels.append(sign)
+	if fixed:
+		_fixed_labels.append(sign)
+	var extent := ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,sign.font_size)
+	_label_sizes.append((extent + Vector2.ONE * (2 * sign.outline_size)) * sign.pixel_size)
 
 
 func _process(delta: float) -> void:
 	details.animate(delta)
-	var show_names := GameState.phase == GameState.PHASE_PREP
-	if _show_names == show_names:
+	if _labels.is_empty():
 		return
-	_show_names = show_names
-	for sign in _labels:
-		sign.visible = show_names
+	if GameState.phase != GameState.PHASE_PREP:
+		if not _last_layout.is_empty():
+			_last_layout.clear()
+			for sign in _labels:
+				sign.visible = sign in _fixed_labels
+		return
+	_layout_labels()
+
+
+func _layout_labels() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if not cam:
+		return
+	var other: Camera3D = _rig._other_camera if _rig and _rig._split else null
+	var screen := get_viewport().get_visible_rect().size
+	var coop := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
+	var note := Rect2()
+	if _hud and _hud._note.visible:
+		note = _hud._note.get_global_rect()
+	var expanded: bool = _hud and _hud._map_open
+	var layout := [cam.global_transform,cam.size,other.global_transform if other else null,screen,coop,note,expanded]
+	if layout == _last_layout:
+		return
+	_last_layout = layout
+	# La vista izquierda sigue siendo de ancho completo detrás del segundo visor.
+	var pane := Rect2(Vector2.ZERO,Vector2(screen.x*.5 if other else screen.x,screen.y))
+	var right := Rect2(Vector2(pane.size.x,0),pane.size)
+	var blocked: Array[Rect2] = [Rect2(0,0,screen.x,86 if coop else 145),
+		Rect2(0,screen.y-(112 if coop else 145),screen.x,145),note]
+	if coop:
+		blocked.append(Rect2(0,86,178,144))
+		if other:
+			blocked.append(Rect2(screen.x-178,86,178,144))
+	else:
+		blocked.append(Rect2(0,0,272,232))
+		blocked.append(Rect2(screen.x-178,140,178,288))
+		blocked.append(Rect2(screen.x-220,screen.y-202,220,202))
+	# Los objetos y accesos tienen prioridad sobre el nombre de la habitación.
+	# Ambos visores comparten el mundo: evitar recortes en cualquiera de ellos.
+	for i in range(_labels.size()-1,-1,-1):
+		var sign := _labels[i]
+		var extent := _label_sizes[i] * (screen.y / cam.size)
+		var a := Rect2(cam.unproject_position(sign.global_position)-extent*.5,extent)
+		var b := Rect2()
+		if other:
+			b = Rect2(right.position+other.unproject_position(sign.global_position)-extent*.5,extent)
+		sign.visible = not expanded and _fits_label(a,pane,blocked) and (not other or _fits_label(b,right,blocked))
+		if sign.visible:
+			if pane.intersects(a):
+				blocked.append(a)
+			if other and right.intersects(b):
+				blocked.append(b)
+
+
+func _fits_label(bounds: Rect2, pane: Rect2, blocked: Array[Rect2]) -> bool:
+	if not pane.intersects(bounds):
+		return true
+	if not pane.grow(-8).encloses(bounds):
+		return false
+	for rect in blocked:
+		if bounds.intersects(rect):
+			return false
+	return true
 
 
 func _floor_strip(room: Node3D, mat: Material, x: float, z: float, w: float, d: float) -> void:

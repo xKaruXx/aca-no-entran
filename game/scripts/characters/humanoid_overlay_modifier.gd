@@ -39,6 +39,7 @@ var point := 0.
 var regain := 0.
 var footing_side := 1.
 var crawl := 0.0
+var kneel := 0.0
 var hop := 0.0
 var chair_weight := 0.
 var pickup := 0.
@@ -145,6 +146,7 @@ func apply_config(delta: float, cfg: Dictionary) -> void:
 	taunt = lerpf(taunt,float(cfg.get("taunt",0.)),a)
 	hop = lerpf(hop, float(cfg.get("hop",0)), a)
 	crawl = lerpf(crawl, float(cfg.get("crawl", 0.0)), a)
+	kneel = cfg.get("kneel",0.)
 	stride = lerpf(stride, float(cfg.get("stride", 0.0)), a)
 	head_yaw = lerpf(head_yaw, float(cfg.get("head_yaw_add", 0.0)), a)
 	head_pitch = lerpf(head_pitch, float(cfg.get("head_pitch_add", 0.0)), a)
@@ -208,24 +210,28 @@ func _process_modification_with_delta(delta: float) -> void:
 		var sore_foot := maxf(hop,.65*reaction_strength)
 		_rotate_global(skel,_bones.LeftUpperLeg,Quaternion(L,-.85*sore_foot))
 		_rotate_global(skel,_bones.LeftLowerLeg,Quaternion(L,1.4*sore_foot))
-	if crawl > 0.01 and _bones.has("Hips"):
+	var low := maxf(kneel,crawl)
+	if low > 0.01 and _bones.has("Hips"):
 		# Rodillas al piso, manos alternadas y mirada hacia la salida.
 		var hips: int = _bones.Hips
 		var hip := skel.get_bone_global_pose(hips)
 		var height := skel.get_bone_global_rest(hips).origin.dot(U)
-		hip.origin += U * (height * 0.53 - hip.origin.dot(U)) * crawl
+		hip.origin += U * (height * 0.53 - hip.origin.dot(U)) * low
 		skel.set_bone_global_pose(hips, hip)
 		var back := skel.get_bone_global_pose(_bones.Head).origin - hip.origin
 		var angle := atan2(back.dot(F), back.dot(U))
-		_rotate_global(skel, hips, Quaternion(L, (1.49 - angle) * crawl))
-		_rotate_global(skel, _bones.Head, Quaternion(L, -0.72 * crawl))
+		_rotate_global(skel, hips, Quaternion(L, (1.49 - angle) * low))
+		_rotate_global(skel, _bones.Head, Quaternion(L, -0.72 * low))
 		for side in ["Left", "Right"]:
 			var s := 1.0 if side == "Left" else -1.0
 			var step := s * stride * 0.38
-			_aim(skel, side + "UpperLeg", -U + F * (0.2 - step) + L * s * 0.24, crawl)
-			_aim(skel, side + "LowerLeg", -F + U * 0.06, crawl)
-			_aim(skel, side + "UpperArm", -U + F * (step - 0.24), crawl)
-			_aim(skel, side + "LowerArm", -U + F * (step + 0.45), crawl)
+			_aim(skel, side + "UpperLeg", -U + F * (0.2 - step) + L * s * 0.24, low)
+			_aim(skel, side + "LowerLeg", -F + U * 0.06, low)
+			_aim(skel, side + "UpperArm", -U + F * (step - 0.24), low)
+			_aim(skel, side + "LowerArm", -U + F * (step + 0.45), low)
+
+		if kneel>.01:
+			body_contacts.kneel(skel,self,kneel)
 
 	if gait and guarding > .01:
 		gait.pose_arms(skel,self,guarding)
