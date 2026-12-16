@@ -34,7 +34,7 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 		cfg.contacts = contacts
 	elif actor._seat and actor._sitting_down:
 		var seat := actor._seat
-		var tied := smoothstep(.0,.4,seat._loops[0].position.y)
+		var tied := smoothstep(.28,.4,seat._loops[0].position.y) if seat._loops[0].visible else 0.
 		cfg.contacts = {
 			"Left":_rope(seat,seat.to_global(Vector3(-.061,.363,.014)),"hold",tied),
 			"Right":_rope(seat,seat.to_global(Vector3(.062,.343,-.008)),"hold",tied)
@@ -47,11 +47,9 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 	elif actor._rescue_target and actor._rescue_target._seat:
 		var seat := actor._rescue_target._seat
 		# Una mano sujeta la vuelta todavía tensa, la otra afloja y tira.
-		var left := smoothstep(.04,.22,p)*(1.-smoothstep(.76,.94,p))
-		# La derecha entra al acabar de arrodillarse y suelta la última
-		# vuelta en cuanto pierde tensión, antes de que caiga al piso.
-		var right := smoothstep(.11,.309,p)*smoothstep(.024,.153,seat._loops[0].position.y)
-		var t := smoothstep(.22,.96,p)*3.
+		var left := smoothstep(.13,.31,p)*(1.-smoothstep(.74,.87,p))
+		var right := smoothstep(.18,.355,p)*(1.-smoothstep(.77,.90,p))
+		var t := seat.turns_loose()
 		var center := seat.to_global(Vector3(0,.406+.043*maxf(2.-t,0.),.2))
 		var near := center.direction_to(Vector3(actor.global_position.x,center.y,actor.global_position.z))
 		var pull := sin(PI*t)*sin(PI*t)
@@ -59,6 +57,7 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 			"Left":_rope(seat,center+near*.18-facing.x*.062,"rope",left),
 			"Right":_rope(seat,center+near*.21+facing.x*(.046+.047*pull)+Vector3.UP*.027*pull,"pinch",right)
 		}
+		seat.follow_hand(cfg.contacts.Right)
 	elif item is InteractiveBackpack and item._visual:
 		var bag := item._visual.get_node_or_null("StyledVisual/Mochila") as Node3D
 		cfg.contacts = _bag((bag if bag else item._visual).global_transform,p)
@@ -70,7 +69,12 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 		cfg.contacts.Right.precision = true
 	elif item is InteractiveContainer and item.lid:
 		cfg.contacts = {"Left":_lid(item,cfg.lid_reach,p)}
-		if item.stash.visible and cfg.take_reach>.001:
+		if item._sample_owner and item._case.visible and cfg.take_reach>.001:
+			var tin := Solid.box(item._case.global_transform,item.SampleCase.SIZE)
+			var right := tin.pose.basis.x*signf(facing.x.dot(tin.pose.basis.x))
+			var at := tin.pose.origin+right*tin.half.x+facing.z*tin.half.z*.33
+			cfg.contacts.Right = _touch(at,"carry",cfg.take_reach,Vector3.UP,tin,right)
+		elif item.stash.visible and cfg.take_reach>.001:
 			cfg.contacts.Right = _stash(item,cfg.take_reach,facing)
 	elif item is InteractiveSnack and item._held:
 		cfg.contacts = {"Right":_snack(item,cfg.take_reach)}

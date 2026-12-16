@@ -184,16 +184,6 @@ def wardrobe():
     oval('6dbcc7',(-69,90,380),(12,8,13))
     pipe('e9bd58',[(-66,89,384),(-53,87,403)],6)
     part('constantino','Hips')
-    # Tiimo. Pañuelo doblado y placa esmaltada con huella.
-    profile('ae2336',[(0,280,311,7,20),(0,252,359,69,71),(0,174,418,156,165),
-                    (0,154,450,168,186),(0,154,469,152,175)],.89)
-    for s in (-1,1):
-        pipe('ffc260',[(0,303,316),(s*66,301,368),(s*117,283,415),(s*154,222,431)],5)
-    patch(0,343,414,43,'177d95',gold)
-    paw(0,351,414,2.3)
-    oval(cherry,(120,0,443),(48,47,43))
-    pipe(cherry,[(117,3,441),(142,-39,438),(163,-110,414)],[41,36,3])
-    part('tiimo','Spine_4')
     # Los novatos ya tienen gorros propios. Sólo queda la riñonera del segundo.
     oval('5a342c',(-8,65,481),(74,30,42),exp=.64)
     oval('9f573b',(-8,84,484),(65,16,31),exp=.58)

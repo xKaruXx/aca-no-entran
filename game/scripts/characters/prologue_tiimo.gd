@@ -22,7 +22,6 @@ func setup(at: Vector3, heading: float, height: float) -> void:
 	_model = global_transform.affine_inverse()*sk.global_transform
 	for i in sk.get_bone_count():
 		bones[String(sk.get_bone_name(i)).trim_prefix("tripo__")] = i
-	preload("res://scripts/characters/wardrobe.gd").bind(sk,dog,"tiimo")
 	face.bind(sk)
 
 

@@ -1,21 +1,21 @@
 # Qué podés jugar y qué falta
 
-Revisión del 14 de diciembre de 2026. La [guía de la defensa](09-acto-1-y-defensa.md) explica los controles actuales. Los documentos 01 a 07 describen también objetivos de producción. Para resolver diferencias entre ellos, esta revisión contrasta el plano, la configuración que carga Godot, el código y las escenas de prueba.
+Revisión del 15 de diciembre de 2026. La [guía de la defensa](09-acto-1-y-defensa.md) explica los controles actuales. Los documentos 01 a 07 describen también objetivos de producción. Para resolver diferencias entre ellos, esta revisión contrasta el plano, la configuración que carga Godot, el código y las escenas de prueba.
 
 ## Las diez jugadas del equipo
 
 | Jugada de [02](02-personajes-y-enemigos.md) | Estado en solitario y cooperativo local | Comprobación o pendiente |
 | --- | --- | --- |
-| Caballito | Parcial. Ya hay una invitación y trabajo de a dos para los baúles. | Falta hacer pie y trepar a las alacenas. Ver `team_check`. |
-| Campana anti-hiperfoco | Parcial. Tiimo ladra y Máximo puede interrumpir un dibujo en peligro. | Falta asignar al otro hermano como vigía al armar. |
+| Caballito | Jugable en cocina y garaje. Un gemelo se sube a los hombros del otro para alcanzar el estante. | `twin_synergy_check` y `lift_approach_check`. |
+| Campana anti-hiperfoco | Jugable. Constantino hace de vigía durante el armado de Máximo. Tiimo también puede alertarlo. | `lookout_check`. |
 | Chamuyo y emboscada | Jugable. El señuelo de Constantino conduce a una trampa de Máximo. Se admite un remate durante la recarga con línea de visión. | `campaign_check`, `traps_check`. Falta una polea de disparo manual. |
 | Linterna y armado | Jugable. El haz de Máximo sobre las manos de Constantino reduce el tiempo mientras lo alumbra. | `pair_synergy_check` comprueba iluminación parcial y obstrucción. |
-| Walkie en tándem | Parcial. Constantino puede proyectar el señuelo y existe el conducto exclusivo. | Falta transportar el walkie con Tiimo y hacerlo sonar en otra planta. |
-| Rescate | Jugable. Desde vínculo 2, llamá a Tiimo junto al cautivo y desatá las cuerdas. Puede interceptar al ladrón si llega a tiempo. | `rescue_cover_check` comprueba paredes, interrupción, llamada y recompensa única. |
-| Equipo Completo | Jugable con red, rastro, Chamuyo y contacto de Tiimo. El perro decide cuándo marcar. | `trio_check` comprueba que un ruido cualquiera no sustituya a Chamuyo. El control directo de Tiimo queda pendiente. |
+| Walkie en tándem | Jugable. Tiimo transporta el walkie y puede dejarlo en el lugar de la emboscada. | `tiimo_play_check`. |
+| Rescate | Jugable. El mapa marca la ruta hacia el cautivo. Ambos pueden desatar al otro. Desde vínculo 2, Tiimo puede cubrirlos. | `rescue_map_check`, `rescue_motion_check` y `rescue_cover_check`. |
+| Equipo Completo | Jugable con red, rastro, Chamuyo y contacto de Tiimo. El perro decide cuándo marcar. | `trio_check` y `tiimo_signals_check` distinguen el señuelo del reloj y comprueban los avisos de cada puesto. |
 | Corriente Letal | Jugable con el ventilador de harina de Máximo y la nube de Constantino. | `pair_synergy_check` cubre la distancia y el límite de la habitación. |
-| Ducha canina | Pendiente. | Faltan la marca, el charco y el encadenamiento con bolitas o red. |
-| Conexión de Gemelos | Jugable desde el acto 2. Dibujo en la mano y en la interfaz, búsqueda física, decisión y regreso. | `twin_request_check` y `partner_travel_check`. Hay un pedido por acto. El acierto inicial da 200 EXP base por partida y acto. |
+| Ducha canina | Jugable con Tiimo. La marca hace resbalar al primero y deja un charco para el siguiente. | `tiimo_play_check` comprueba el segundo resbalón. |
+| Conexión de Gemelos | Jugable desde el acto 2. Dibujo en la mano y en la interfaz, búsqueda física, decisión y regreso. | `twin_request_check`, `twin_handoff_check` y `partner_travel_check`. Hay hasta dos pedidos por acto. El acierto inicial da 200 EXP base por partida y acto. |
 
 En 1P, el control pasa a Constantino al terminar el dibujo. En 2P, el nombre del material se muestra sólo del lado de Máximo mientras dibuja. Ambos jugadores comparten monitor y pueden ver la otra mitad. Las muestras salen de los muebles ya instalados. Son independientes del espacio en la mochila. El pedido es opcional y no desbloquea ni adelanta oleadas.
 
@@ -23,17 +23,19 @@ En 1P, el control pasa a Constantino al terminar el dibujo. En 2P, el nombre del
 
 | Referencia | Implementado | Falta o difiere de la propuesta |
 | --- | --- | --- |
-| [01 · Historia](01-historia-y-mundo.md) | Seis viñetas 3D, salida de los padres, apagón, llegada de la banda y seis actos. | Transiciones entre actos, epílogo familiar y lluvia del último acto. |
-| [02 · Personajes](02-personajes-y-enemigos.md) | Dos gemelos intercambiables, perro aliado, dos novatos distintos y cinco incorporaciones. | Completar las acciones parciales de la tabla. Ampliar la autonomía del perro y su repertorio. |
+| [01 · Historia](01-historia-y-mundo.md) | Seis viñetas 3D, salida de los padres, apagón, seis actos, cinco intermedios, tormenta y reunión familiar. | Revisar la continuidad de los diálogos y la puesta en escena al cerrar la campaña. |
+| [02 · Personajes](02-personajes-y-enemigos.md) | Dos gemelos intercambiables, Tiimo jugable desde vínculo 2, dos novatos distintos y cinco incorporaciones. | Medir con jugadores cuándo conviene tomar el control de Tiimo o dejarlo vigilar. |
 | [03 · Modalidades](03-modalidades-y-mecanicas.md) | Solitario con compañero, cooperativo local, pantalla dividida, cuaderno y pausa por jugador. | Tercer jugador, cola de órdenes y sesión de red completa. La LAN actual interpola posiciones de gemelos. Faltan enemigos, inventario, eventos, trampas y resultados sincronizados. |
 | [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. | Unificar el orden narrativo. Faltan balde con polea, manguera, silueta de papá, auto manejable y susto propio del sótano. El auto a control remoto actual es botín. |
 | [05 · Progresión](05-progresion-y-habilidades.md) | Compras por personaje, cuatro archivos de campaña, vínculo, piezas y recetas habilitadas por acto. | Manuales, recuerdos, aprendizaje por fallos, álbum y recompensas específicas. Revisar el tope de puntos antes de agregar más EXP. El vínculo mínimo depende del acto desbloqueado. |
-| [06 · Economía y eventos](06-economia-eventos-y-ux.md) | Falsa alarma de auto, regreso breve de luz, limpieza, nota y controles por dispositivo. | Los dos eventos están programados en cada asedio. Faltan variantes como vecino y repartidor, evento de pilas y logros. La nota S usa limpieza, robos, capturas y expulsiones. |
+| [06 · Economía y eventos](06-economia-eventos-y-ux.md) | Falsa alarma de auto, regreso breve de luz, visitas, limpieza, nota y controles por dispositivo. | Faltan el evento de pilas y los logros. La nota S usa limpieza, robos, capturas y expulsiones. |
 | [07 · Arquitectura](07-arquitectura-tecnica.md) | Godot 4.7, configuración en JSON, escenas separadas, navegación con AStarGrid2D por planta. | Validar red y publicación. Quedan pendientes salas, plataformas y pruebas con otras máquinas. |
 | [08 · Plano](08-plano-casa.html) y [09 · Defensa](09-acto-1-y-defensa.md) | [Plano cargado por el juego](../game/config/house_plan.json), accesos, escalera compartida y conducto. El compañero de 1P puede reencontrarse por la escalera. | Seguir midiendo los recorridos entre pisos y la legibilidad de avisos con jugadores humanos. |
 | [10 · Arte](10-arte-y-animacion.md), [11 · Herramientas](11-herramientas-para-el-juego.md) y [Effekseer](effekseer/README.md) | Biblioteca de 170 mallas, personajes articulados, contactos de manos, vehículos, fuentes y atlas de efectos. | La detección de dedos usa volúmenes aproximados. Se reproducen atlas y shaders. El plugin de Effekseer y PartPacker no son dependencias de ejecución. Revisar rutas locales en las herramientas de autoría. |
 
 ## Pruebas de Normal con reloj a 1×
+
+Para la pasada del 15 de diciembre y sus limitaciones, consultá [Los tres defienden la casa](13-trio-y-prueba-de-juego.md). Esta tabla conserva la tanda anterior.
 
 Resultados del 14 de diciembre con Godot 4.7.1, `ANE_DIFF=banda_del_barrio`, piloto `player` y semilla 1703. Cada celda indica la calificación y los robos sobre el límite de derrota. Se dejó correr el prólogo, los 19 pasos de práctica, la preparación, el asedio y la limpieza cuando correspondía. La tabla muestra la última ejecución de cada acto iniciado por separado tras corregir el garaje y el aparador. Cada defensa conservó sus tiempos y la semilla no fija todas las decisiones de la física.
 

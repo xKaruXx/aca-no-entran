@@ -364,6 +364,10 @@ func extra_order() -> void:
 		check(order.sample==id,"muestra recogida")
 		await stage(here,here+Vector3.RIGHT*1.2)
 		await tap(1)
+		for i in 3*Engine.physics_ticks_per_second:
+			if order.step!=Request.Step.HANDOFF:
+				break
+			await frames(1)
 		check(order.step==Request.Step.DONE,"entrega de "+id)
 		if id=="bloques":
 			reward = GameState.session_exp-initial

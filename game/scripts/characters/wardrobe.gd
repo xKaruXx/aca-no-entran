@@ -20,11 +20,6 @@ static func bind(sk: Skeleton3D, model: Node3D, id: String) -> void:
 	var to_skeleton := sk.global_transform.affine_inverse() * model.global_transform
 	for target in pieces[id]:
 		var idx := sk.find_bone(target)
-		if idx < 0 and id == "tiimo":
-			for i in sk.get_bone_count():
-				if sk.get_bone_name(i).ends_with(target):
-					idx = i
-					break
 		if idx < 0:
 			push_warning("Vestuario sin anclaje %s %s" % [id, target])
 			continue

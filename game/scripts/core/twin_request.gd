@@ -1,7 +1,7 @@
 extends Node
 ## Conexión de Gemelos. Una pista y un segundo encargo opcional por defensa.
 ## La pista y la muestra viajan por separado del inventario y del cuaderno de pausa.
-enum Step { IDLE, DRAWING, SEARCH, RETURN, DONE }
+enum Step { IDLE, DRAWING, SEARCH, RETURN, DONE, HANDOFF }
 const ORDERS := {2:"alarma", 3:"harina", 4:"bloques", 5:"red", 6:"detergente"}
 const EXTRA := {2:"bolitas", 3:"detergente", 4:"pilas", 5:"alarma", 6:"bloques"}
 const Lift := preload("res://scripts/world/team_lift.gd")
@@ -24,10 +24,13 @@ var lift_actor: BaseCharacter
 var lift_ready := false
 var _paper_view: SubViewport
 var _drawing: MeshInstance3D
+var handoff := preload("res://scripts/world/twin_handoff.gd").new()
 
 
 func _ready() -> void:
 	add_to_group("twin_request")
+	add_child(handoff)
+	handoff.finished.connect(_finish_handoff)
 	EventBus.phase_changed.connect(_phase)
 
 
@@ -37,6 +40,8 @@ func _phase(phase: String) -> void:
 
 
 func _reset(new_round := true) -> void:
+	if step==Step.HANDOFF:
+		handoff.cancel_use(tino)
 	if step == Step.DRAWING and is_instance_valid(maxi) and maxi._channel_type == "materials":
 		maxi._cancel_hyperfocus()
 	if is_instance_valid(tino) and tino._busy_item is InteractiveContainer and tino._busy_item._sample_owner == tino:
@@ -74,7 +79,15 @@ func _can_share() -> bool:
 		return false
 	var eye := Vector3.UP*1.12
 	var ray := PhysicsRayQueryParameters3D.create(maxi.global_position+eye,tino.global_position+eye,1,[maxi.get_rid(),tino.get_rid()])
-	return maxi.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	var space := maxi.get_world_3d().direct_space_state
+	if not space.intersect_ray(ray).is_empty():
+		return false
+	if step==Step.RETURN:
+		# Pueden verse por encima de una mesa sin poder pasar la lata.
+		ray.from = maxi.global_position+Vector3.UP*.68
+		ray.to = tino.global_position+Vector3.UP*.68
+		return space.intersect_ray(ray).is_empty()
+	return true
 
 
 func _other(actor: BaseCharacter) -> BaseCharacter:
@@ -172,6 +185,8 @@ func _prepare_page() -> void:
 		_drawing = MeshInstance3D.new()
 		_drawing.mesh = surface
 		_drawing.position.y = .019
+		# El lado superior de la hoja queda hacia Tino al levantarla.
+		_drawing.rotation.y = PI
 		_drawing.material_override = paper
 		maxi._notebook_prop.add_child(_drawing)
 	_drawing.visible = true
@@ -184,7 +199,11 @@ func _physics_process(delta: float) -> void:
 		_drawing.visible = step == Step.DRAWING and maxi._channel_timer < .85
 	if not enabled():
 		return
+	var previous := message_time
 	message_time = maxf(0.,message_time-delta)
+	if message=="TWINS_MISS" and previous>2.1 and message_time<=2.1 and step==Step.SEARCH and _free(tino):
+		tino._face.say(tr("TWINS_MISS").get_slice(" / ",1),1.14)
+		tino._smile_time = 1.12
 	if step in [Step.IDLE,Step.DONE]:
 		_update_lift()
 	together = _can_share() if step != Step.SEARCH else false
@@ -197,6 +216,10 @@ func _physics_process(delta: float) -> void:
 			_say("TWINS_STAY")
 		else:
 			_turn(maxi,tino,minf(1.,delta*9.))
+			# En solitario el compañero mira el cuaderno. Una persona con
+			# el mando de Tino conserva su dirección y su haz de luz.
+			if not tino.is_controlled and InputRouter.tiimo_owner.is_empty() and tino.velocity.length()<.2:
+				_turn(tino,maxi,minf(1.,delta*8.))
 	elif step == Step.SEARCH or step == Step.RETURN:
 		seconds = maxf(0.,seconds-delta)
 		if seconds <= 0.:
@@ -236,7 +259,7 @@ func handle(actor: BaseCharacter) -> bool:
 		var box := _container()
 		if box == null:
 			return false
-		if tino.begin_timed_action(box.get_use_seconds(tino),tino._busy_clip_for(box),box.get_busy_label(),func():
+		if tino.begin_timed_action(box.get_use_seconds(tino),tino._busy_clip_for(box),"TWINS_CHECK",func():
 			if step == Step.SEARCH and is_instance_valid(box) and box.can_sample(tino):
 				sample = box.reward_trap_id
 				step = Step.RETURN
@@ -245,25 +268,34 @@ func handle(actor: BaseCharacter) -> bool:
 			tino._busy_item = box
 			return true
 	elif step == Step.RETURN and _can_share():
-		_turn(tino,maxi,.82)
-		_turn(maxi,tino,.82)
-		tino._play_action_anim("interact",.48)
-		maxi._play_action_anim("interact",.48)
-		var correct := sample == material
-		sample = ""
-		if delivered==0:
-			_spend_bonus(correct)
-		if correct:
-			step = Step.DONE
-			delivered += 1
-			maxi.spare_parts += 2 if delivered==1 else 1
-			EventBus.inventory_changed.emit(maxi.character_id)
-			_say("TWINS_EXTRA" if delivered>1 else ("TWINS_WIN" if earned > 0 else "TWINS_PARTS"))
-		else:
-			step = Step.SEARCH
-			_say("TWINS_MISS")
-		return true
+		if handoff.start(tino,maxi,sample,sample==material):
+			step = Step.HANDOFF
+			return true
 	return false
+
+
+func _finish_handoff(completed: bool) -> void:
+	if step!=Step.HANDOFF:
+		return
+	if not completed:
+		step = Step.RETURN
+		return
+	var correct := sample == material
+	sample = ""
+	if delivered==0:
+		_spend_bonus(correct)
+	if correct:
+		step = Step.DONE
+		maxi._smile_time = .76
+		tino._smile_time = 1.05
+		delivered += 1
+		maxi.spare_parts += 2 if delivered==1 else 1
+		EventBus.inventory_changed.emit(maxi.character_id)
+		_say("TWINS_EXTRA" if delivered>1 else ("TWINS_WIN" if earned > 0 else "TWINS_PARTS"))
+	else:
+		step = Step.SEARCH
+		maxi._face.say(tr("TWINS_MISS").get_slice(" / ",0),1.03)
+		_say("TWINS_MISS")
 
 
 func finish_drawing() -> void:

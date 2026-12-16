@@ -186,17 +186,7 @@ func _frame_twins() -> void:
 	# el reflejo los gemelos y el premio, nunca el cuarto o los enemigos.
 	for mesh: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
 		mesh.set_layer_mask_value(BaseCharacter.DUO_LAYER,true)
-	_rim = OmniLight3D.new()
-	_rim.name = "ReflejoNocturno"
-	_rim.light_color = Color("#b2d6ff")
-	_rim.light_cull_mask = 1 << (BaseCharacter.DUO_LAYER-1)
-	_rim.light_indirect_energy = 0.
-	_rim.light_specular = .12
-	_rim.light_energy = 0.
-	_rim.omni_range = 3.1
-	_rim.omni_attenuation = 1.
-	_rim.position = Vector3(1.02,1.77,1.48)
-	_rim.hide()
+	_rim = BaseCharacter.duo_light(Vector3(1.02,1.77,1.48))
 	add_child(_rim)
 
 

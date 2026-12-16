@@ -10,6 +10,8 @@ var expanded := 0:
 	set(value):
 		if expanded != value:
 			expanded = value
+			if not expanded:
+				_clear_route()
 			_cooldown = 0.
 var _cooldown := 0.0
 var _projection := Transform2D.IDENTITY
@@ -22,6 +24,9 @@ var _warning_floor := 0
 var cover_player := ""
 var _warning_total := 0.
 const ALERT := Color("#ff916d")
+var _route := PackedVector3Array()
+var _from := Vector3.INF
+var _goal := Vector3.INF
 
 
 func _ready() -> void:
@@ -31,6 +36,43 @@ func _ready() -> void:
 	_font = get_parent()._font
 	EventBus.entry_warning.connect(_warn)
 	EventBus.phase_changed.connect(_forget_warning)
+	EventBus.phase_changed.connect(_clear_route.unbind(1))
+	EventBus.twin_captured.connect(_clear_route.unbind(2))
+	EventBus.twin_rescued.connect(_clear_route.unbind(2))
+
+
+func _clear_route() -> void:
+	_route.clear()
+	_from = Vector3.INF
+	_goal = Vector3.INF
+	_cooldown = 0.
+
+
+# Sólo importa la ubicación de los gemelos. La ruta termina en el descanso
+# accesible de esta planta y se vuelve a trazar al salir del otro lado.
+func _rescue_hint(house, twins: Array, f: int, large: bool) -> Dictionary:
+	if GameState.act<=1 or GameState.phase!=GameState.PHASE_SIEGE or twins[0].is_captured==twins[1].is_captured:
+		return {}
+	var index := int(twins[1].is_captured)
+	var helper: BaseCharacter = twins[1-index]
+	var start := helper.global_position
+	if helper.is_being_carried or helper.character_id==InputRouter.tiimo_owner or house.floor_number(start)!=f:
+		return {}
+	var goal: Vector3 = twins[index].global_position
+	var direction := signi(house.floor_number(goal)-f)
+	if direction:
+		var link = house.stairways.get(f)
+		if not is_instance_valid(link) or not link.exits.has(f+direction):
+			return {}
+		goal = link.global_position + Vector3.FORWARD*.55
+	# En 1P el plano siempre es chico. En 2P el camino aparece al ampliarlo.
+	# Reutilizarlo al girar la cámara o moverse menos de medio metro.
+	var trace := large or InputRouter.coop_mode==InputRouter.MODE_1P
+	if trace and (_goal!=goal or _from.distance_squared_to(start)>=.25):
+		_route = house.path(start,goal)
+		_from = start
+		_goal = goal
+	return {"index":index,"direction":direction,"path":_route if trace else PackedVector3Array()}
 
 
 func _forget_warning(_phase: String) -> void:
@@ -205,7 +247,14 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void
 		draw_colored_polygon(_projection*corners,fill)
 		for i in 4:
 			_wall(corners[i],corners[(i+1)%4],r.id,house)
-		if large and r.id not in ["hall","pa","ss","aa"]:
+	var rescue := _rescue_hint(house,twins,f,large)
+	if not rescue.is_empty() and not rescue.path.is_empty():
+		_draw_route(rescue.path,house.STRIDE*f,COLORS[rescue.index],large)
+	if large:
+		for r in rooms:
+			if r.id in ["hall","pa","ss","aa"]:
+				continue
+			var box := Rect2(r.x,r.z,r.width,r.depth)
 			var room_name := tr("ROOM_"+str(r.id).to_upper())
 			_text(_projection*box.get_center(),room_name,13 if room_name.length()>8 else 15,Color.WHITE)
 	for entry in house.gateways.values():
@@ -228,10 +277,16 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void
 		steps = Transform2D(0,Vector2(k,k),0,at)*steps
 		draw_polyline(steps,INK,4,true)
 		draw_polyline(steps,Color.WHITE,1.6,true)
+		if not rescue.is_empty() and rescue.direction:
+			var helper: Vector3 = twins[1-rescue.index].global_position
+			var helper_at := _projection*Vector2(helper.x-house.STRIDE*f,helper.z)
+			var ringing := warning_index>=0 and _warning_floor!=f
+			_draw_lock(_beside_stairs(at,helper_at,large,ringing),rescue.index,rescue.direction)
 	var target := warning_target(house,f)
+	var focus := Vector2.INF
 	if target:
 		var pos := target.global_position
-		var focus := _projection*Vector2(pos.x-house.STRIDE*f,pos.z)
+		focus = _projection*Vector2(pos.x-house.STRIDE*f,pos.z)
 		_draw_warning(focus,_warning_floor-f,large)
 	var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
 	if dog and GameState.tiimo_bond_level>=2 and house.floor_number(dog.global_position)==f:
@@ -248,6 +303,11 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void
 		if house.floor_number(p) != f:
 			continue
 		var point := _projection*Vector2(p.x-house.STRIDE*f,p.z)
+		if twin.is_captured:
+			var other: Vector3 = twins[1-i].global_position
+			var partner := _projection*Vector2(other.x-house.STRIDE*f,other.z)
+			_draw_lock(_clear_position(point,partner,focus,large),i)
+			continue
 		var front := -twin.visual_root.global_basis.z
 		var dir := _projection.basis_xform(Vector2(front.x,front.z)).normalized()
 		var arrow := PackedVector2Array([point+dir.orthogonal()*5,point+dir*12,point-dir.orthogonal()*5])
@@ -255,6 +315,74 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool) -> void
 		draw_circle(point,6.5,INK,true,-1,true)
 		draw_circle(point,5.5,COLORS[i],true,-1,true)
 		draw_string(_font,point+Vector2(-6,4),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,12,11,INK)
+
+
+func _beside_stairs(at: Vector2, helper: Vector2, large: bool, ringing: bool) -> Vector2:
+	# Reservar el centro para los escalones y el aviso. El candado va del
+	# lado opuesto al gemelo para no esconderlo cuando llega al descanso.
+	var gap := 26. if large else 20.
+	if ringing:
+		gap += 10.
+	return at+Vector2.RIGHT*(gap if helper.x<at.x else -gap)
+
+
+func _clear_position(point: Vector2, partner: Vector2, alert: Vector2, large: bool) -> Vector2:
+	var clearance := 28. if large else 23.
+	var near_alert := point.distance_to(alert)<clearance
+	if not near_alert and point.distance_to(partner)>=20.:
+		return point
+	# Mover lo mínimo el candado para conservar el número del hermano, el
+	# aro y la flecha. En el mapa chico pueden coincidir los tres.
+	var center := alert if near_alert else partner
+	var radius := clearance if near_alert else 20.
+	var best := point
+	var distance := INF
+	for i in 12:
+		var option := center+Vector2.from_angle(TAU*i/12.)*radius
+		if option.distance_to(partner)<19.9 or option.distance_to(alert)<clearance-.1:
+			continue
+		var offset := point.distance_squared_to(option)
+		if offset<distance:
+			distance = offset
+			best = option
+	return best
+
+
+func _draw_lock(point: Vector2, index: int, direction := 0) -> void:
+	var tint: Color = COLORS[index]
+	point = point.round()
+	var shackle := point+Vector2.UP*6
+	draw_arc(shackle,4,PI,TAU,12,INK,5.,true)
+	draw_arc(shackle,4,PI,TAU,12,tint,2.,true)
+	draw_rect(Rect2(point-Vector2(8,6),Vector2(16,14)),INK)
+	draw_rect(Rect2(point-Vector2(6,4),Vector2(12,10)),tint)
+	draw_string(_font,point+Vector2(-6,5),str(index+1),HORIZONTAL_ALIGNMENT_CENTER,12,11,INK)
+	if direction:
+		var tip := point+Vector2.UP*direction*17.
+		var base := tip+Vector2.DOWN*direction*5.
+		var arrow := PackedVector2Array([base+Vector2.LEFT*5,tip,base+Vector2.RIGHT*5])
+		draw_polyline(arrow,INK,5.,true)
+		draw_polyline(arrow,tint,2.5,true)
+
+
+func _draw_route(path: PackedVector3Array, origin: float, tint: Color, large: bool) -> void:
+	if path.size()<2:
+		return
+	# Separar los puntos en píxeles, incluso en diagonales y al rotar la cámara.
+	var previous := _projection*Vector2(path[0].x-origin,path[0].z)
+	var spacing := 7. if large else 5.
+	var radius := 1.7 if large else 1.25
+	var next := spacing
+	for i in range(1,path.size()):
+		var point := _projection*Vector2(path[i].x-origin,path[i].z)
+		var distance := previous.distance_to(point)
+		while next<distance:
+			var dot := previous.lerp(point,next/distance)
+			draw_circle(dot,radius+1.,INK,true,-1,true)
+			draw_circle(dot,radius,tint,true,-1,true)
+			next += spacing
+		next -= distance
+		previous = point
 
 
 func _wall(a: Vector2,b: Vector2,room: String,house) -> void:

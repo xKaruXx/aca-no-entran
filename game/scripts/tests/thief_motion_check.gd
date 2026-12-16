@@ -92,7 +92,8 @@ func _ready() -> void:
 	var door: InteractiveEntry = main.find_child("DoorInteractable",true,false)
 	var window: InteractiveEntry = main.find_child("WindowInteractable",true,false)
 	var models := {}
-	for actor in [m,c,dog]:
+	check(not dog._skeleton.has_node("Vestuario_Spine_4"), "Tiimo sin pañuelo")
+	for actor in [m,c]:
 		check(actor._skeleton.find_child("Vestuario_*",false,false)!=null, "accesorios "+str(actor.name))
 	for i in 7:
 		var t: ThiefNovato = THIEF.instantiate()

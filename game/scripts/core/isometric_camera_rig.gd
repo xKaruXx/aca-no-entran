@@ -92,6 +92,11 @@ func _physics_process(delta: float) -> void:
 			var amount := smoothstep(.015,.26,p)*(1.-smoothstep(.745,.99,p))
 			desired_focus = desired_focus.lerp(shelf.to_global(Vector3(0,.79,.52)),amount)
 			desired_size = lerpf(desired_size,minf(desired_size,5.35),amount)
+		elif shelf and shelf.is_in_group("twin_handoffs"):
+			var p := _targets[0].get_busy_progress()
+			var amount := smoothstep(.0,.32,p)*(1.-smoothstep(.68,1.,p))
+			desired_focus = desired_focus.lerp(shelf.global_position+Vector3.UP*.64,amount)
+			desired_size = lerpf(desired_size,minf(desired_size,5.65),amount)
 	if absf(desired_focus.x-global_position.x) > 32:
 		global_position = desired_focus
 	var pos_alpha: float = 1.0 - exp(-_follow_smoothing * delta)

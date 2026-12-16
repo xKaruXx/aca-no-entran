@@ -124,6 +124,7 @@ var _base_fear_gain_rate: float = 7.5
 var _base_walk_speed: float = 4.2
 var _base_sketch_duration: float = 2.2
 var _base_notebook_duration: float = 1.1
+var _last_chamuyo_origin := Vector3.ZERO
 var _base_chamuyo_radius: float = 10.5
 var _cooldown_mult: float = 1.0
 var _hud_sync_timer: float = 0.0
@@ -730,10 +731,7 @@ func _clear_seat(stand_up := false) -> void:
 	if _seat == null:
 		return
 	if stand_up:
-		_seat.set_loops(0.0)
-		var fade := _seat.create_tween()
-		fade.tween_property(_seat, "scale", Vector3.ONE * 0.01, 0.18).set_delay(0.13)
-		fade.tween_callback(_seat.queue_free)
+		_seat.stand_up()
 	else:
 		_seat.queue_free()
 	_seat = null
@@ -1034,6 +1032,7 @@ func _handle_interact_action(secondary := false) -> void:
 				captured_sibling.rescue(character_id)
 				_smile_time = .85):
 			_rescue_target = captured_sibling
+			captured_sibling._seat.begin_rescue(self)
 		return
 
 	var nearest_interactable: InteractableBase = _find_nearest_interactable()
@@ -1183,6 +1182,8 @@ func _release_busy_target() -> void:
 
 
 func get_busy_progress() -> float:
+	if is_busy and _busy_item and _busy_item.is_in_group("twin_handoffs") and self==_busy_item.receiver:
+		return _busy_item.giver.get_busy_progress()
 	if is_busy and _busy_item and _busy_item.is_in_group("team_lifts") and self==_busy_item.supporter:
 		return _busy_item.climber.get_busy_progress()
 	return 0.0 if not is_busy or _busy_total <= 0.0 else clampf(1.0 - _busy_timer / _busy_total, 0.0, 1.0)
@@ -1228,7 +1229,14 @@ func _process_timed_action(delta: float) -> void:
 			velocity.x = move.x / maxf(delta,.001)
 			velocity.z = move.z / maxf(delta,.001)
 			to_target = focus.focus_position() - global_position - move
-		if focus.is_in_group("team_chests") or focus.is_in_group("team_lifts"):
+		if _rescue_target:
+			var seat := _rescue_target._seat
+			velocity = seat.approach(global_position, _walk_speed, delta)
+			to_target = seat.to_global(CaptureSeat.CENTER) - global_position
+		elif focus.is_in_group("twin_handoffs"):
+			to_target = focus.face(self)
+			velocity = focus.motion(self,progress)
+		elif focus.is_in_group("team_chests") or focus.is_in_group("team_lifts"):
 			var to_grip: Vector3 = focus.stance(self)-global_position
 			to_target = Vector3.BACK
 			var rate := 18.
@@ -1263,11 +1271,9 @@ func _process_timed_action(delta: float) -> void:
 			var approach := focus.to_global(Vector3(follow,0.,.56 if focus.drawer else .468))-global_position
 			approach.y = 0.
 			velocity = (approach*15.).limit_length(_walk_speed) if progress < .64 else Vector3.ZERO
-		elif not using_leaf and progress < 0.38 and (_rescue_target != null or focus is InteractiveBackpack or focus is InteractiveEntry or focus is InteractiveChair or focus.is_in_group("remnants") or _small_pickup()):
+		elif not using_leaf and progress < 0.38 and (focus is InteractiveBackpack or focus is InteractiveEntry or focus is InteractiveChair or focus.is_in_group("remnants") or _small_pickup()):
 			var stop := .88 if is_carrying_chair else (.59 if focus is InteractiveEntry else .48)
-			if _rescue_target:
-				stop = .466
-			elif focus is InteractiveTiimoItem:
+			if focus is InteractiveTiimoItem:
 				stop = .306
 			elif focus is InteractiveBackpack or focus is InteractiveBattery:
 				stop = .383
@@ -1280,7 +1286,16 @@ func _process_timed_action(delta: float) -> void:
 		cancel_timed_action()
 		return
 	if _rescue_target != null:
-		_rescue_target._seat.set_loops(1.0 - smoothstep(0.22, 0.96, progress))
+		var seat := _rescue_target._seat
+		# No avanzar el nudo a distancia, incluso con el rescate rápido.
+		if not seat.in_place(global_position):
+			if seat._approach_time > .85 or progress > .24:
+				cancel_timed_action()
+				return
+			if progress > .18:
+				_busy_timer = _busy_total * .82
+				progress = get_busy_progress()
+		seat.release_loops(self, progress)
 	elif _busy_item != null and not using_leaf:
 		_busy_item.update_use(self, progress)
 	if _is_prompt_owner() and EventBus != null:
@@ -1304,8 +1319,16 @@ func _find_captured_sibling_in_range() -> BaseCharacter:
 		var sibling: BaseCharacter = node as BaseCharacter
 		if not sibling.is_captured:
 			continue
-		var dist_xz: float = Vector2(sibling.global_position.x - global_position.x, sibling.global_position.z - global_position.z).length()
-		if dist_xz <= _rescue_interact_range:
+		var offset := sibling.global_position - global_position
+		if absf(offset.y) > .36 or Vector2(offset.x, offset.z).length() > _rescue_interact_range or not sibling._seat:
+			continue
+		var knot := sibling._seat.to_global(CaptureSeat.CENTER + Vector3.UP * .45)
+		var exclude: Array[RID] = [get_rid(), sibling.get_rid()]
+		var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
+		if dog:
+			exclude.append(dog.get_rid())
+		var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * .56, knot, 1, exclude)
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			return sibling
 	return null
 
@@ -1573,6 +1596,23 @@ func _set_flashlight_enabled(enabled: bool) -> void:
 	_sync_hand_flashlight()
 
 
+# Capa permanente de las jugadas en pareja. En Vulkan cambiar la máscara
+# de una malla ya iluminada durante el desmontaje puede dejar luces huérfanas.
+static func duo_light(at: Vector3) -> OmniLight3D:
+	var rim := OmniLight3D.new()
+	rim.name = "ReflejoNocturno"
+	rim.light_color = Color("#b2d6ff")
+	rim.light_cull_mask = 1 << (DUO_LAYER-1)
+	rim.light_indirect_energy = 0.
+	rim.light_specular = .12
+	rim.light_energy = 0.
+	rim.omni_range = 3.1
+	rim.omni_attenuation = 1.
+	rim.position = at
+	rim.hide()
+	return rim
+
+
 func _sync_hand_flashlight() -> void:
 	var held := not (is_carrying_chair or is_hyperfocused or is_captured or is_being_carried or is_busy or is_hidden or hide_motion != null)
 	var lit := held and _flashlight_requested
@@ -1810,6 +1850,24 @@ func _setup_notebook_socket_prop() -> void:
 	pages.material_override = page_mat
 	pages.position = Vector3(0.0, 0.012, 0.0)
 	nb_root.add_child(pages)
+	# Espiral en el extremo opuesto al pulgar. Gira con el cuaderno entero.
+	var loop := TorusMesh.new()
+	loop.inner_radius = .013
+	loop.outer_radius = .016
+	loop.rings = 16
+	loop.ring_segments = 6
+	var wire := StandardMaterial3D.new()
+	wire.albedo_color = Color("#bd9156")
+	wire.metallic = .48
+	wire.roughness = .38
+	loop.material = wire
+	for i in 9:
+		var ring := MeshInstance3D.new()
+		ring.mesh = loop
+		ring.position = Vector3((i-4)*.018,.005,.064)
+		ring.rotation.z = PI*.5
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		nb_root.add_child(ring)
 
 	nb_root.visible = false
 	visual_root.add_child(nb_root)
@@ -1908,17 +1966,29 @@ func _update_expression(delta: float) -> void:
 	elif is_being_carried:
 		_face.update(delta, 0, .8)
 	elif is_captured:
-		_face.update(delta, 0, 1. - .56 * smoothstep(0., 6., rescue_time_remaining))
+		var relief := smoothstep(.74, .96, _seat.rescue_progress) if _seat else 0.
+		if relief > 0.:
+			_face.update(delta, 5, .72 * relief)
+		else:
+			_face.update(delta, 0, 1. - .19 * smoothstep(0., 6., rescue_time_remaining))
 	elif _action_anim_type == "fart" and _action_anim_timer > 0.:
 		_face.update(delta, 3 if character_id == InputRouter.CHAR_MAXIMO else 5, .68)
 	elif _taunt_time > 0.:
 		_face.update(delta, 1)
+	elif _busy_item and _busy_item.is_in_group("twin_handoffs"):
+		var p := get_busy_progress()
+		if p<.65:
+			_face.update(delta,2,.27)
+		else:
+			_face.update(delta,5 if _busy_item.correct else (0 if self==_busy_item.giver else 2),.69*smoothstep(.65,.8,p))
 	elif _busy_item and _busy_item.is_in_group("team_lifts"):
 		var p := get_busy_progress()
 		if p>.872:
 			_face.update(delta,5,.68*smoothstep(.872,.946,p))
 		else:
 			_face.update(delta,2,smoothstep(.13,.28,p)*(.24 if self==_busy_item.climber else .52))
+	elif Watch.startled(self):
+		_face.update(delta,0,.76 if character_id==InputRouter.CHAR_CONSTANTINO else .54)
 	elif _smile_time > 0.:
 		_face.update(delta, 5, .86 * smoothstep(0., .35, _smile_time))
 	elif is_hyperfocused or is_carrying_chair or _rescue_target != null or _assembly:
@@ -1972,7 +2042,21 @@ func _direct_attention(delta: float, cfg: Dictionary, speed: float) -> void:
 		else:
 			focus = visual_root.to_global(Vector3(-.1,.67,-.36))
 	elif _rescue_target:
-		focus = _rescue_target.global_position+Vector3.UP*.49
+		var progress := get_busy_progress()
+		var reach := smoothstep(.095, .31, progress) * (1. - smoothstep(.79, .98, progress))
+		h -= .32 * reach
+		cfg.look_ahead = .82 * reach
+		cfg.spine_lean_add = -.065 * reach
+		var hands := _attention.hands_target(cfg)
+		focus = _rescue_target.global_position + Vector3.UP * .70
+		if hands.is_finite():
+			focus = focus.lerp(hands, reach)
+	elif is_captured and _seat and _seat.rescue_progress > 0.:
+		var helper := _find_other_twin()
+		if helper:
+			var release := smoothstep(.76, .97, _seat.rescue_progress)
+			focus = helper.global_position + Vector3.UP * lerpf(.57, .94, release)
+			cfg.head_pitch_add += .14 * sin(PI * _seat.rescue_progress)
 	elif is_busy:
 		focus = _attention.hands_target(cfg)
 		if not focus.is_finite() and _laying:
@@ -1986,6 +2070,19 @@ func _direct_attention(delta: float, cfg: Dictionary, speed: float) -> void:
 	if is_captured or is_paralyzed:
 		h = .71
 	var fear := 1. if is_paralyzed or is_in_escape_qte else smoothstep(28.,96.,fear_level)
+	if character_id==InputRouter.CHAR_CONSTANTINO and not busy and not is_hidden and not is_captured and not is_paralyzed and speed<.35 and not jump.flight and _action_anim_timer<=0.:
+		var other := _find_other_twin()
+		if other and other._channel_type=="materials" and other._channel_timer<.84 and is_instance_valid(other._notebook_prop):
+			var page := other._notebook_prop.global_position
+			if (page-global_position).dot(visual_root.global_basis.z)<-.05:
+				# Tino se asoma a la página y asiente cuando reconoce la pista.
+				var remaining := other._channel_timer
+				var peek := (1.-smoothstep(.46,.84,remaining))*smoothstep(.015,.35,remaining)
+				focus = page
+				cfg.spine_lean_add = .117*peek
+				cfg.head_pitch_add += .184*sin(PI*smoothstep(.04,.386,remaining))
+				cfg.beckon = .79*smoothstep(.016,.17,remaining)*(1.-smoothstep(.26,.53,remaining))
+	focus = Watch.pose(self,cfg,focus,speed)
 	_attention.update(delta,visual_root,h,focus,fear,cfg,busy,speed/4.)
 	_face.gaze_target = _attention.eyes
 
@@ -2042,6 +2139,11 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 		elif is_busy:
 			if _busy_item != null and _busy_item.is_in_group("stairs"):
 				_retarget_animator.set_locomotion(1.72,.07,.08)
+			elif _rescue_target:
+				var bend := smoothstep(.075, .295, progress) * (1. - smoothstep(.81, .99, progress))
+				_retarget_animator.set_locomotion(h_speed, .712 * bend, .09)
+			elif _busy_item and _busy_item.is_in_group("twin_handoffs"):
+				_retarget_animator.set_locomotion(h_speed,.054*sin(progress*PI),.1)
 			elif _busy_item and _busy_item.is_in_group("team_chests"):
 				_retarget_animator.set_locomotion(minf(h_speed,1.25),.135,.1)
 			elif _busy_item and _busy_item.is_in_group("team_lifts"):
@@ -2089,7 +2191,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			"flashlight_blend": _flashlight_pose_blend,
 			"holding_torch": _hand_flashlight != null and _hand_flashlight.visible,
 			"held": is_being_carried and not _sitting_down,
-			"working": _rescue_target != null and h_speed <= 0.5,
+			"working": _rescue_target != null and h_speed <= 0.5 and progress < .87,
 			"work_wave": sin(progress * TAU * 3.0),
 			"reach_height": -.08,
 			"look_ahead": .61 if _laying or (_busy_item and _busy_item.is_in_group("remnants")) else 0.,
@@ -2127,7 +2229,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			overlay_cfg.look_ahead = .86 * straighten
 		if _busy_item is InteractiveEntry and not is_carrying_chair:
 			overlay_cfg.contacts = _busy_item.hand_contacts(self,progress,"player")
-		elif _busy_item and _busy_item.is_in_group("team_lifts"):
+		elif _busy_item and (_busy_item.is_in_group("team_lifts") or _busy_item.is_in_group("twin_handoffs")):
 			_busy_item.pose(self,progress,overlay_cfg)
 		elif _busy_item and _busy_item.is_in_group("team_chests"):
 			overlay_cfg.contacts = _busy_item.supports(self,progress)
@@ -2376,6 +2478,7 @@ func _trigger_ability_1() -> void:
 		_play_taunt("ONOM_CHAMUYO", 1.05)
 		if EventBus != null:
 			var source := _walkie_target() if _branch_a>=3 else global_position
+			_last_chamuyo_origin = Vector3(source.x, 0, source.z)
 			EventBus.decoy_noise_emitted.emit(source, _base_chamuyo_radius, character_id)
 			EventBus.onomatopoeia_requested.emit("ONOM_CHAMUYO", source + Vector3(0.0, 1.5, 0.0), Color("#f97316"))
 			EventBus.practiced.emit("lure")

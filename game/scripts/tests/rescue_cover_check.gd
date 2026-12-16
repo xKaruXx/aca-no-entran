@@ -57,14 +57,6 @@ func _ready() -> void:
 	await call_dog()
 	check(barks==1 and dog._cover_left==0.,"con vínculo 1 sólo ladra")
 	GameState.tiimo_bond_level = 2
-	await call_dog()
-	check(barks==1 and dog._cover_left>0. and c.is_captured,"vigila en silencio sin abrir las cuerdas")
-
-	var thief: ThiefNovato = preload("res://scenes/enemies/thief_novato.tscn").instantiate()
-	director._enemies_container.add_child(thief)
-	thief.setup_route(Vector3.ZERO,[],Vector3.ZERO,1.)
-	thief.global_position = AT+Vector3.LEFT*1.42
-	thief.visual_root.rotation.y = PI*.5
 	var wall := StaticBody3D.new()
 	var blocker := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -72,12 +64,38 @@ func _ready() -> void:
 	blocker.shape = shape
 	wall.add_child(blocker)
 	add_child(wall)
+	wall.global_position = AT+Vector3(-.35,.95,0)
+	dog.global_position = AT+Vector3.LEFT*.68
+	await call_dog()
+	check(dog._pending_bark_on_arrival and dog._cover_left==0. and barks==1,"una pared junto a la silla impide dar por terminada la llamada")
 	wall.global_position = AT+Vector3(-.96,.95,0)
+	await frames(5)
+	check(barks==1 and dog._cover_left>0. and c.is_captured,"al llegar vigila en silencio sin abrir las cuerdas")
+	var remaining := dog._cover_left
+	GameState.set_notebook_open(true)
+	EventBus.tiimo_command_requested.emit("constantino")
+	await frames(10)
+	check(dog._caller==m and dog._cover_left==remaining,"sin redirigir ni gastar la cobertura con el cuaderno abierto")
+	GameState.set_notebook_open(false)
+
+	var thief: ThiefNovato = preload("res://scenes/enemies/thief_novato.tscn").instantiate()
+	director._enemies_container.add_child(thief)
+	thief.setup_route(Vector3.ZERO,[],Vector3.ZERO,1.)
+	thief.global_position = AT+Vector3.LEFT*1.42
+	thief.visual_root.rotation.y = PI*.5
 	await frames(4)
 	check(not dog._marked and not covers,"sin intercepción antes de empezar a desatar")
 	m._handle_interact_action()
 	await frames(10)
 	check(m._rescue_target==c and not covers and dog._marked==thief,"detecta al guardia pero el muro impide el contacto")
+	var second: ThiefNovato = preload("res://scenes/enemies/thief_novato.tscn").instantiate()
+	director._enemies_container.add_child(second)
+	second.setup_route(Vector3.ZERO,[],Vector3.ZERO,1.)
+	second.global_position = AT+Vector3.BACK*1.74
+	second.set_physics_process(false)
+	await frames(3)
+	check(dog._marked==second and not covers,"prioriza al ladrón con paso libre sobre el más cercano detrás de una pared")
+	second.queue_free()
 	m.cancel_timed_action()
 	await frames(2)
 	check(not dog._marked and c.is_captured and rewards.is_empty(),"interrumpir el rescate no otorga premios")
@@ -116,8 +134,27 @@ func _ready() -> void:
 	EventBus.tiimo_command_requested.emit("maximo")
 	await frames(26)
 	check(dog._caller==m and dog._cover_left==0.,"las órdenes individuales mantienen su destinatario")
+	c.global_position = m.global_position+Vector3.LEFT*.75
+	dog.global_position = c.global_position+Vector3.LEFT*.62
+	dog.velocity = Vector3.ZERO
 	await call_dog()
-	check(dog._cover_left>0. and dog._caller==c and m.is_captured,"la misma tecla cubre a Constantino cuando Máximo está atado")
+	check(dog._cover_left>0. and dog._caller==c and m.is_captured,"la tecla compartida cubre a Constantino sin correr primero hasta Máximo atado")
+	check(dog.can_cover_for(c) and not dog.can_cover_for(m) and not dog.can_cover_for(null),"sólo el hermano libre puede pedir cobertura")
+	InputRouter.toggle_tiimo("constantino")
+	check(dog.play.active() and dog._cover_left==0. and not dog.can_cover_for(c),"el control manual detiene la cobertura automática")
+	InputRouter.toggle_tiimo("constantino")
+	check(c.is_controlled and dog.can_cover_for(c) and dog._cover_left==0.,"al volver a P2 no se reinicia una orden cancelada")
+	dog.global_position = c.global_position.lerp(m.global_position,.5)
+	dog.velocity = Vector3.ZERO
+	dog.set_physics_process(false)
+	await frames(2)
+	check(c._find_captured_sibling_in_range()==m and dog.can_cover_for(c),"Tiimo entre los dos no tapa las cuerdas")
+	c._handle_interact_action()
+	check(c._rescue_target==m,"comienza el rescate al alcance del nudo")
+	await frames(32)
+	check(c._rescue_target==m and c.is_busy and m._seat.in_place(c.global_position),"el hermano se acomoda para desatar aunque Tiimo se quede entre los dos")
+	await frames(100)
+	check(not m.is_captured and not c.is_busy,"rescata sin que Tiimo bloquee el acercamiento")
 	main.queue_free()
 	await frames(8)
 	print("CHECKS ",checks," ERRORS ",errors)

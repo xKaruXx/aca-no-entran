@@ -1513,7 +1513,7 @@ func _fear_amount(cid: String) -> float:
 func _refresh_fear_overlay() -> void:
 	var split := is_split_screen()
 	if _dog_label:
-		_dog_label.visible = not split and InputRouter.tiimo_owner.is_empty()
+		_dog_label.visible = GameState.tiimo_bond_level < 2 and not split and InputRouter.tiimo_owner.is_empty()
 	fear_overlay.anchor_right = .5 if split else 1.
 	_fear_p2.visible = split
 	if split:

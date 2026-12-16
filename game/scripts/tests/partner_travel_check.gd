@@ -232,6 +232,10 @@ func _chute(dog: TiimoDog) -> void:
 	check(m_stairs>=87 and house.floor_number(m.global_position)==0,"Máximo recorre el tramo a ritmo normal")
 	check(order._can_share(),"tras el atajo se encuentran sin obstáculos a distancia de compartir el dibujo")
 	await tap("twin_request")
+	for i in 3*Engine.physics_ticks_per_second:
+		if order.step!=Request.Step.HANDOFF:
+			break
+		await frames(1)
 	check(order.step==Request.Step.DONE and m.spare_parts==2,"entrega real tras reunirse en el lavadero")
 	await tap_lb()
 	check(InputRouter.active_character_id=="maximo","cambiar de gemelo tras el encuentro")

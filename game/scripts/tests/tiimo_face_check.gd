@@ -25,6 +25,10 @@ func _ready() -> void:
 	check(dog._skeleton != null and dog.face._mouth != null, "modelo de partida")
 	check(pet.sk != null and pet.face._mouth != null, "modelo del prólogo")
 	if errors == 0:
+		check(not pet.sk.has_node("Vestuario_Spine_4") and not dog._skeleton.has_node("Vestuario_Spine_4"), "Tiimo sin pañuelo en las dos escenas")
+		var clothes := preload("res://assets/models/characters/vestuario.glb").instantiate()
+		check(not clothes.find_child("tiimo__*", true, false), "la biblioteca de ropa ya no incluye el pañuelo")
+		clothes.free()
 		_rig(pet)
 		_panels(pet)
 		_live(dog)

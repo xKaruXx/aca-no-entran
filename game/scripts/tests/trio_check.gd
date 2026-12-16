@@ -37,6 +37,7 @@ func scenario(placer: String) -> void:
 	dog.global_position = CENTER+Vector3.BACK*1.6
 	dog.velocity = Vector3.ZERO
 	c.global_position = CENTER+Vector3.RIGHT*3.
+	c._ability1_cd = 0.
 	thief = preload("res://scenes/enemies/thief_novato.tscn").instantiate()
 	thief.enemy_id = "chorro_novato"
 	director._enemies_container.add_child(thief)
@@ -80,8 +81,20 @@ func _ready() -> void:
 	EventBus.exp_changed.connect(func(_total:int, _amount:int, key:String): rewards.append(key))
 	EventBus.onomatopoeia_requested.connect(func(key:String, _at:Vector3, _color:Color): notices.append(key))
 
+	var busy: ThiefNovato = preload("res://scenes/enemies/thief_novato.tscn").instantiate()
+	director._enemies_container.add_child(busy)
+	busy.setup_route(Vector3.ZERO, [], Vector3.ZERO, 1.)
+	busy.global_position = CENTER+Vector3.BACK*3.4
+	busy.state = ThiefNovato.State.BREACHING
+	busy.set_physics_process(false)
 	await scenario("maximo")
-	check(dog._marked==thief and notices.count("ONOM_TIIMO_SCENT")==1,"olfato sin tapar el Chamuyo con un ladrido")
+	check(dog._marked==thief and notices.count("ONOM_TIIMO_SCENT")==1,"olfato marca al que puede seguir Chamuyo aunque haya otro más cerca forzando la puerta")
+	busy.queue_free()
+	var remaining := dog._scent_left
+	GameState.set_notebook_open(true)
+	await wait_frames(12)
+	check(dog._marked==thief and dog._scent_left==remaining,"el cuaderno no consume la oportunidad de Chamuyo")
+	GameState.set_notebook_open(false)
 	var start := dog.global_position
 	var moral := thief.current_moral
 	Input.action_press("p2_ability_1")
@@ -102,8 +115,14 @@ func _ready() -> void:
 	check(not rewards.has("combo_trio") and rewards.count("twin_ambush")==2,"reloj o radio sólo premia al dúo")
 
 	await scenario("maximo")
-	EventBus.decoy_noise_emitted.emit(c.global_position,10.,"constantino")
-	EventBus.practiced.emit("lure")
+	EventBus.decoy_noise_emitted.emit(c.global_position+Vector3.RIGHT,10.,"constantino")
+	c._trigger_ability_1()
+	check(dog._chamuyo_frame<0 and thief.state==ThiefNovato.State.INVESTIGATE,"si el reloj suena primero en el mismo cuadro no cuenta como Chamuyo")
+	await wait_for_net()
+	check(not rewards.has("combo_trio"),"sin premio de trío al seguir el reloj")
+
+	await scenario("maximo")
+	c._trigger_ability_1()
 	check(dog._chamuyo_frame>=0 and not dog.try_grip_at_net(thief,net),"sin agarre a distancia")
 	var wall := StaticBody3D.new()
 	var blocker := CollisionShape3D.new()

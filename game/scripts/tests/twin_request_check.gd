@@ -228,5 +228,10 @@ func deliver(material: String) -> bool:
 		check(false,"regresar desde "+material)
 		return false
 	await tap(1)
+	check(order.step==Request.Step.HANDOFF and c.is_busy and m.is_busy,"los dos empiezan el pase")
+	for i in 3*Engine.physics_ticks_per_second:
+		if order.step!=Request.Step.HANDOFF:
+			break
+		await frames(1)
 	print("ENTREGA ",material," ",order.message," EXP=",order.earned)
 	return true

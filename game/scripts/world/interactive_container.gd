@@ -20,6 +20,9 @@ const BATTERY := "pilas"
 const CLOSED := .232
 const TRAVEL := .441
 var stash: Node3D
+const SampleCase := preload("res://scripts/world/sample_case.gd")
+var _case: SampleCase
+var _sample_light: OmniLight3D
 var _searcher: BaseCharacter
 var _sample_owner: BaseCharacter
 var _closing: Tween
@@ -58,6 +61,14 @@ func can_sample(actor: BaseCharacter) -> bool:
 func begin_sample(actor: BaseCharacter) -> void:
 	_sample_owner = actor
 	_searcher = actor
+	if lid and not _case:
+		_case = SampleCase.new()
+		add_child(_case)
+		_case.select_sample(reward_trap_id)
+		_case.hide()
+		_sample_light = BaseCharacter.duo_light(Vector3.ZERO)
+		_sample_light.omni_range = 2.15
+		add_child(_sample_light)
 	update_use(actor, 0.)
 
 
@@ -121,6 +132,9 @@ func reset_interactable() -> void:
 	is_searched = false
 	_sample_owner = null
 	_searcher = null
+	if _case:
+		_case.hide()
+		_sample_light.hide()
 	if lid:
 		if _closing: _closing.kill()
 		if drawer:
@@ -151,7 +165,8 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 		_slide(lift)
 	else:
 		lid.rotation.x = -1.59*lift-(.19 if quick else .075)*sin(PI*smoothstep(.53,.72,progress))
-	stash.visible = progress > .324 and progress < .96
+	var item: Node3D = _case if _sample_owner else stash
+	item.visible = progress > .324 and progress < .96
 	var take := smoothstep(.49 if quick else .54,.811 if drawer else .94,progress)
 	var pocket := actor.visual_root.to_global(Vector3(.245,.474,-.117))
 	var source := Vector3.UP*.416
@@ -162,9 +177,18 @@ func update_use(actor: BaseCharacter, progress: float) -> void:
 	var from := to_global(source)
 	if drawer:
 		from = lid.to_global(Vector3(.042,-.026,-.121))
-	stash.global_position = from.lerp(pocket,take)
-	stash.position.y += (.093 if quick else .074)*sin(PI*take)
-	stash.scale = Vector3.ONE*(.95 if reward_trap_id == BATTERY else .41)*(1.-smoothstep(.833,.965,progress))
+	var size := .95 if reward_trap_id == BATTERY else .41
+	if _sample_owner:
+		from.y += SampleCase.SIZE.y*.5
+		size = 1.
+		# La mano de la linterna queda en el cajón. El reflejo apenas
+		# alcanza el torso y la lata, sin delatar el contenido del mueble.
+		_sample_light.global_position = actor.visual_root.to_global(Vector3(.55,1.33,-.1))
+		_sample_light.visible = not GameState.power_on
+		_sample_light.light_energy = .86*smoothstep(.0,.169,progress)*(1.-smoothstep(.836,1.,progress))
+	item.global_position = from.lerp(pocket,take)
+	item.position.y += (.093 if quick else .074)*sin(PI*take)
+	item.scale = Vector3.ONE*size*maxf(.001,1.-smoothstep(.833,.965,progress))
 	if _glow_mesh: _glow_mesh.visible = progress < .17
 
 
@@ -173,6 +197,9 @@ func cancel_use(actor: BaseCharacter) -> void:
 		return
 	_sample_owner = null
 	_searcher = null
+	if _case:
+		_case.hide()
+		_sample_light.hide()
 	if not lid:
 		return
 	stash.visible = false

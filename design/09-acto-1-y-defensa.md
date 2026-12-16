@@ -100,6 +100,8 @@ Los diez usos en conjunto están detallados en la [guía de personajes](02-perso
 
 Con Constantino, interpretá el garabato y buscá el mueble correcto. Tocá **cruceta izquierda** frente al mueble para llevar una muestra y repetí el gesto al volver junto a Máximo. Con un teclado usá **T** en 1P, **T** para P1 y **9** para P2. **A** sigue recogiendo las provisiones habituales. La muestra funciona incluso con los bolsillos llenos o el mueble ya revisado. Hay 50 a 70 s según el acto. Abrir el cuaderno de habilidades detiene la cuenta. El asedio sigue su curso si llega la hora.
 
+En el mueble aparece una lata con el dibujo de lo que encontraste. Acercate a Máximo con el paso despejado, sin una mesa entre los dos. La entrega tarda 1,78 s. Tino le alcanza la lata y Maxi la revisa. El reloj del pedido se detiene durante el pase, pero la defensa sigue. Si los interrumpen, conservás la muestra y el tiempo restante. La entrega cuenta cuando Maxi termina de guardarla.
+
 - La primera entrega correcta deja dos piezas para fabricar una trampa aprendida. Cuando desaparezca el aviso, podés volver a juntar a los hermanos y pedir otro dibujo con Máximo. El segundo encargo pide un material distinto y suma una pieza más. Hay dos entregas por defensa. Si te equivocás, podés buscar otra muestra antes de que venza la cuenta.
 - El primer acierto sin errores otorga 200 EXP base en total y divide el aporte entre los hermanos. Se aplican los multiplicadores habituales. El bono se gasta al acertar, entregar algo incorrecto o agotar el tiempo. Se guarda por acto en la partida seleccionada.
 - Si Constantino usa el conducto en modo Seguir, Máximo puede alcanzarlo por la escalera. El compañero deja la silla en la planta de origen. En Esperar se queda donde está.
@@ -112,7 +114,7 @@ Durante la preparación, la cámara se acerca para mostrar los apoyos y vuelve a
 
 La alacena del acto 2 tiene un despertador. Lo guarda quien trepa o, si le falta lugar, su hermano. Con ambos bolsillos llenos, el despertador queda en la repisa. El banco del garaje, disponible desde el acto 3, aporta dos piezas para Máximo. Cada repisa se vacía una vez por defensa.
 
-**De campana.** Durante el asedio, si Máximo arma una trampa de nivel 2 o 3, Constantino puede vigilar desde un máximo de 3,65 m. Necesita tener las manos libres y ver tanto a Máximo como al ladrón que se le acerca. El aviso corta la visión de túnel y acelera un 40 % el trabajo que falta. Un ladrido cercano también sirve cuando hay peligro. Si interrumpen el armado, Máximo conserva los materiales.
+**De campana.** Durante el asedio, si Máximo arma una trampa de nivel 2 o 3, Constantino puede vigilar desde un máximo de 3,65 m. Necesita tener una mano libre y ver tanto a Máximo como al ladrón que se le acerca. Si está quieto, señala al ladrón con el índice o levanta la palma cuando el peligro viene de atrás. Máximo levanta la vista sin soltar la trampa. En cooperativo, P2 conserva el control de la linterna y del movimiento. El aviso corta la visión de túnel y acelera un 40 % el trabajo que falta. Un ladrido cercano también sirve cuando hay peligro. Si interrumpen el armado, Máximo conserva los materiales.
 
 **Linterna y armado.** Apuntá con Máximo al punto donde Constantino trabaja. Si lo iluminás durante toda la colocación, termina un 20 % antes. Una pared corta la ayuda. También puede aprovechar el breve regreso de la electricidad.
 
@@ -120,9 +122,13 @@ La alacena del acto 2 tiene un despertador. Lo guarda quien trepa o, si le falta
 
 **Corriente Letal.** Usá la nube de Constantino a menos de 1,85 m del ventilador de harina de Máximo. El impulso se extiende hasta 6,5 m dentro del ambiente, pierde fuerza a distancia y no atraviesa paredes. Hay un impulso por montaje. La harina queda disponible.
 
-**Equipo Completo.** En los actos 5 y 6, con vínculo 2 o más, colocá una red con Máximo. Cuando Tiimo avise que hay rastro, usá Chamuyo en los siguientes 4 s. Si el ladrón sigue ese señuelo y Tiimo llega físicamente a la red, suelta el botín y queda sujeto. El combo duplica el daño moral de la red y otorga 400 EXP base en lugar del premio de dúo.
+**Equipo Completo.** En los actos 5 y 6, con vínculo 2 o más, colocá una red con Máximo. Cuando Tiimo detecte un rastro, tenés 4 s para usar Chamuyo con Constantino. La hoja indica el botón de tu mando o teclado. En 1P también te recuerda cómo cambiar de hermano. Cuando el ladrón sigue esa voz, tenés hasta 6 s para llevarlo a la red. Si Tiimo llega a interceptarlo, el ladrón suelta el botín y queda sujeto. El combo duplica el daño moral de la red y otorga 400 EXP base en lugar del premio de dúo. La radio y el reloj sirven para distraer, pero el combo requiere que el ladrón esté siguiendo a Constantino o su walkie.
 
-**Cubrir el rescate.** Con vínculo 2 o superior, llamá a Tiimo junto a tu hermano atado y empezá a desatarlo con **A**. Si un ladrón se acerca mientras trabajás, Tiimo puede salir al cruce y demorarlo 3 s. Tiene que alcanzarlo sin una pared de por medio. El gemelo libre sigue siendo quien termina de desatar las cuerdas.
+**Encontrar al hermano.** Desde el acto 2, buscá el candado con su color y número. Si está en otra planta, la flecha junto a la escalera indica si tenés que subir o bajar. En solitario seguí los puntos del minimapa. En cooperativo mantené **LB** o **Tab** para ver la ruta. Al cambiar de planta se actualiza el recorrido. La ruta se borra al completar el rescate.
+
+**Desatar al hermano.** Acercate a la silla con las manos libres y tocá **A** en el mando o la tecla de interacción de tu puesto. Si llegás por detrás, el personaje rodea el respaldo. Necesita espacio para agacharse y alcanzar las cuerdas. El rescate tarda unos 2 s y Constantino puede reducirlo a la mitad con su habilidad. Si se interrumpe el rescate, se restablecen las tres vueltas.
+
+**Pedir cobertura.** Con vínculo 2 o superior, llamá a Tiimo al lado de la silla con **cruceta arriba** o **V**. Al llegar, Tiimo vigila en silencio durante 5 s. El indicador te muestra cuándo empezar a desatar. Mientras trabajás, Tiimo puede salir al cruce de un ladrón y demorarlo 3 s si lo alcanza sin una pared de por medio. El hermano libre tiene que terminar el rescate.
 
 ## Inventario y trampas de los actos 2 a 6
 
@@ -211,6 +217,8 @@ Estas escenas se ejecutan con `godot --headless --max-fps 60 --path game res://s
 | --- | --- |
 | `difficulty_check.tscn` | Preparación, composición de oleadas, límite de robos, rescate y margen de escape para las cuatro dificultades y los dos modos. |
 | `twin_request_check.tscn` | Pedidos en los cinco actos, acierto, error, vencimiento, dos mandos, teclado y guardados separados. |
+| `twin_handoff_check.tscn` | Contacto con el cuaderno y la lata, mesa entre los hermanos, interrupciones, pausa, reintento, diálogo y premios en 1P y 2P. |
+| `lookout_check.tscn` | Vigilancia, postura de la mano libre, dirección del índice y reacción al aviso sin cambiar la orientación de la linterna. |
 | `twin_synergy_check.tscn` | Invitación de ambos jugadores, pausa, vencimiento, bajada voluntaria, reintento, apoyos, agarre, cámara, reflejo nocturno, segundo encargo y aviso ante un ladrón. |
 | `lift_approach_check.tscn` | Ambos órdenes en las dos repisas y seis posiciones de partida. Comprueba separación, velocidad y llegada antes de trepar. |
 | `tiimo_play_check.tscn` | Puestos, cámaras, vínculo, cuaderno, olfato, mordida, radio, charco y reacción a la captura. |
@@ -220,7 +228,10 @@ Estas escenas se ejecutan con `godot --headless --max-fps 60 --path game res://s
 | `partner_travel_check.tscn` | Reunión por escaleras tras el conducto, cargas, seguir, esperar y selección de un cautivo. |
 | `pair_synergy_check.tscn` | Luz sobre el armado y ventilador de harina con nube, paredes y límites de ambiente. |
 | `trio_check.tscn` | Rastro, llamada, red y contacto de Tiimo con el ladrón. |
-| `rescue_cover_check.tscn` | Vigilancia, alcance y cancelación al desatar al otro gemelo. |
+| `rescue_cover_check.tscn` | Llamada, paso libre hasta el guardia y recompensa única. |
+| `rescue_motion_check.tscn` | Rescate de ambos hermanos por los cuatro lados, dedos, cuerdas, interrupciones, luz y salida de la silla. |
+| `rescue_map_check.tscn` | Ruta entre plantas en ambos sentidos, señal de escalera y alerta de entrada simultánea. |
+| `tiimo_signals_check.tscn` | Qué puesto ve cada pista, botones de mando y teclado, relojes, pausa y tutorial. |
 | `team_check.tscn` | Invitación, orientación y contacto de las cuatro manos, interrupción, cambio de ruta, recompensa única, impacto y epílogo. |
 | `ambience_check.tscn` | Apoyo en la escalera, revestimientos por ambiente, reacción del follaje, sofá y llaves, y ayuda en los cuatro baúles. |
 | `instinct_check.tscn` | Memoria individual, ruidos, avisos de Tiimo y recuperación de la animación al cambiar de cámara. |

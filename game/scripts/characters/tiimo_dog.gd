@@ -5,6 +5,9 @@ extends CharacterBody3D
 
 const GUARD_BARK := "tiimo_guardia"
 const GRIP_SECONDS := 3.
+const SCENT_SECONDS := 4.
+const COVER_SECONDS := 5.
+const LURE_SECONDS := 6.
 const Face := preload("res://scripts/characters/tiimo_face.gd")
 var face := Face.new()
 
@@ -163,7 +166,9 @@ func _toward(goal: Vector3, delta: float, pace: float) -> Vector3:
 			_replan = .45
 			_path_goal = target
 			_path_index = 0
-			_path = house.path(here,target) if here.distance_to(target)>1.25 else PackedVector3Array()
+			# Un tabique puede separar dos posiciones contiguas del plano.
+			var route := here.distance_to(target)>1.25 or not play._open_ray(here,target)
+			_path = house.path(here,target) if route else PackedVector3Array()
 		while _path_index < _path.size() and here.distance_to(_path[_path_index]) < .42:
 			_path_index += 1
 		if _path_index < _path.size():
@@ -207,31 +212,35 @@ func _physics_process(delta: float) -> void:
 	var desired := Vector3.ZERO
 	_listening = maxf(0.,_listening-delta)
 	if _pending_bark_on_arrival and _has_move_target and is_instance_valid(_caller):
+		# V es compartida en 2P. Si apunta al gemelo atado, ir hacia quien
+		# puede desatarlo antes de evaluar la llegada y los obstáculos.
+		if _shared_call and _caller.is_captured:
+			for sibling: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+				if can_cover_for(sibling):
+					_caller = sibling
+					break
 		_target_pos = Vector3(_caller.global_position.x,0,_caller.global_position.z)
 	if play.active() and _grip_left <= 0.:
 		desired = play.steer(delta)
 	elif _has_move_target and _listening <= 0:
 		var to_t: Vector3 = Vector3(_target_pos.x - global_position.x, 0.0, _target_pos.z - global_position.z)
 		var dist: float = to_t.length()
-		if dist <= 0.75:
+		if dist <= 0.75 and (not _pending_bark_on_arrival or play._open_ray(global_position,_target_pos)):
 			_arrival_pause = 0.65
 			_has_move_target = false
 			if _pending_bark_on_arrival:
 				_pending_bark_on_arrival = false
-				# En 2P la tecla compartida puede apuntar al gemelo atado.
-				if _shared_call and is_instance_valid(_caller) and _caller.is_captured:
-					for sibling: BaseCharacter in get_tree().get_nodes_in_group("twins"):
-						if sibling._find_captured_sibling_in_range()==_caller:
-							_caller = sibling
-							break
-				if _can_cover_rescue():
+				if can_cover_for(_caller):
 					# En la silla evita llamar a otros ladrones sobre los gemelos.
-					_cover_left = 5.
+					_cover_left = COVER_SECONDS
 				else:
 					_emit_bark(_command_bark_radius)
 		else:
 			var pace := _call_speed if _pending_bark_on_arrival else _walk_speed
-			desired = _toward(_target_pos,delta,minf(pace, sqrt(38.0 * (dist - 0.60))))
+			# Si tiene que rodear un muro, la distancia directa no sirve para frenar.
+			if dist > .75:
+				pace = minf(pace, sqrt(38.0 * (dist - 0.60)))
+			desired = _toward(_target_pos,delta,pace)
 	elif is_instance_valid(_marked):
 		var target := _marked.global_position
 		var offset := global_position-target
@@ -328,8 +337,6 @@ func _forget_scent() -> void:
 
 
 func _mark_for_net(thief: ThiefNovato) -> bool:
-	if _scent_cd>0. or GameState.tiimo_bond_level<2 or not GameState.knows_trap("red") or not thief.can_follow_decoy():
-		return false
 	var nearest := _alert_radius
 	for net: TrapBase in get_tree().get_nodes_in_group("floor_traps"):
 		if net.trap_id!="red" or net.placer_id!=InputRouter.CHAR_MAXIMO or net._charges_left<=0 or net.is_queued_for_deletion():
@@ -341,7 +348,7 @@ func _mark_for_net(thief: ThiefNovato) -> bool:
 	if not _team_net:
 		return false
 	_marked = thief
-	_scent_left = 4.
+	_scent_left = SCENT_SECONDS
 	_scent_cd = 9.
 	_replan = 0.
 	EventBus.onomatopoeia_requested.emit("ONOM_TIIMO_SCENT", global_position+Vector3.UP, Color("#97e2ce"))
@@ -351,12 +358,15 @@ func _mark_for_net(thief: ThiefNovato) -> bool:
 func _on_practiced(action: String) -> void:
 	# El reloj y la radio también hacen ruido a nombre de Constantino.
 	# Sólo su Chamuyo produce la señal de práctica al emitir el señuelo.
-	if action!="lure" or _scent_left<=0. or not is_instance_valid(_marked):
+	if action!="lure" or _scent_left<=0. or not is_instance_valid(_marked) or GameState.is_notebook_open:
 		return
 	var frame := Engine.get_physics_frames()
-	if _marked.follows_chamuyo(frame):
+	# Si el reloj sonó primero en este mismo cuadro, el ladrón sigue al
+	# reloj aunque Constantino haya usado Chamuyo en otro punto de la casa.
+	var tino := _find_twin(InputRouter.CHAR_CONSTANTINO)
+	if tino and _marked.follows_chamuyo(frame) and _marked._investigate_target.is_equal_approx(tino._last_chamuyo_origin):
 		_chamuyo_frame = frame
-		_scent_left = 6.
+		_scent_left = LURE_SECONDS
 
 
 func _tracking(delta: float) -> bool:
@@ -411,19 +421,19 @@ func try_grip_at_net(thief: ThiefNovato, net: TrapBase) -> bool:
 	return true
 
 
-func _can_cover_rescue() -> bool:
+func can_cover_for(twin: BaseCharacter) -> bool:
 	if GameState.phase!=GameState.PHASE_SIEGE or GameState.tutorial_active or GameState.tiimo_bond_level<2:
 		return false
-	if _cover_cd>0. or _fiambre_distract_timer>0. or not is_instance_valid(_caller):
+	if _cover_cd>0. or _fiambre_distract_timer>0. or play.active() or not is_instance_valid(twin):
 		return false
-	return not _caller.is_captured and not _caller.is_being_carried and _caller._find_captured_sibling_in_range()!=null
+	return not twin.is_captured and not twin.is_being_carried and may_enter(twin.global_position) and twin._find_captured_sibling_in_range()!=null
 
 
 func _cover_rescue(delta: float) -> bool:
 	if _cover_left<=0.:
 		return false
 	_cover_left -= delta
-	if _cover_left<=0. or not _can_cover_rescue():
+	if _cover_left<=0. or not can_cover_for(_caller):
 		_forget_scent()
 		return false
 	if not _caller.is_busy or not is_instance_valid(_caller._rescue_target):
@@ -436,15 +446,22 @@ func _cover_rescue(delta: float) -> bool:
 	_untying = true
 	# Sólo sale al cruce mientras el gemelo trabaja en las cuerdas.
 	_marked = null
-	var nearest := 3.6
+	var nearest := INF
+	var clear_path := false
 	for thief: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
 		if thief.is_queued_for_deletion() or not thief.can_stumble_over_tiimo():
 			continue
 		var toward := _caller.global_position-thief.global_position
 		var distance := toward.length()
-		if distance>=nearest or (distance>1.8 and toward.dot(thief.velocity)<=0. and thief._target_twin!=_caller):
+		if distance>=3.6 or (distance>1.8 and toward.dot(thief.velocity)<=0. and thief._target_twin!=_caller):
+			continue
+		# Si otro llega sin obstáculos, no perder el rescate persiguiendo
+		# al más cercano de la habitación vecina.
+		var direct := play._open_ray(_caller.global_position,thief.global_position)
+		if (clear_path and not direct) or (clear_path==direct and distance>=nearest):
 			continue
 		nearest = distance
+		clear_path = direct
 		_marked = thief
 	if not _marked:
 		_attention = .18
@@ -483,6 +500,8 @@ func _watch(delta: float) -> void:
 	var best: ThiefNovato
 	var range_m := _alert_radius*(1.+bond*.08)
 	var nearest := range_m
+	var lure_target: ThiefNovato
+	var lure_range := range_m if _scent_cd<=0. and bond>=2 and GameState.knows_trap("red") else 0.
 	for thief: ThiefNovato in get_tree().get_nodes_in_group("enemies"):
 		if thief.is_queued_for_deletion() or thief.is_fleeing():
 			continue
@@ -490,9 +509,16 @@ func _watch(delta: float) -> void:
 		if distance<nearest:
 			nearest = distance
 			best = thief
+		# El ladrón que aún fuerza una entrada puede provocar un ladrido,
+		# pero no debe tapar el rastro de otro que sí escucha el señuelo.
+		if distance<lure_range and thief.can_follow_decoy():
+			lure_range = distance
+			lure_target = thief
 	if not best:
 		return
-	var marked := _mark_for_net(best)
+	var marked := lure_target != null and _mark_for_net(lure_target)
+	if marked:
+		best = lure_target
 	if not marked and _bark_cd>0.:
 		return
 	_look_at = best.global_position
@@ -562,8 +588,10 @@ func _on_tiimo_command_requested(caller_id: String) -> void:
 		return
 	if GameState == null or GameState.tiimo_bond_level < 1:
 		return
+	if GameState.is_notebook_open or GameState.in_prologue or GameState.phase not in [GameState.PHASE_PREP,GameState.PHASE_SIEGE,GameState.PHASE_CLEANUP]:
+		return
 	var caller_node: BaseCharacter = _find_twin(caller_id)
-	if caller_node == null or GameState.phase == GameState.PHASE_MENU:
+	if caller_node == null:
 		return
 	if not may_enter(caller_node.global_position):
 		play._say("DOG_BASEMENT")
@@ -756,7 +784,6 @@ func _setup_tiimo_model(cfg: Dictionary) -> void:
 		_root_rest_pos = _skeleton.get_bone_rest(int(_bone_indices["Root"])).origin
 
 	_compute_dog_orientation_axes()
-	preload("res://scripts/characters/wardrobe.gd").bind(_skeleton, instance, "tiimo")
 	face.bind(_skeleton)
 	for key: String in _bone_indices:
 		if key.ends_with("_Limb_3"):

@@ -587,6 +587,10 @@ func _build_belts() -> void:
 		_belts[cid] = {"root":belt,"info":info,"icons":icons}
 
 
+func _hands_busy(actor: BaseCharacter) -> bool:
+	return actor and actor._busy_item and (actor._busy_item.is_in_group("team_lifts") or actor._busy_item.is_in_group("twin_handoffs"))
+
+
 func _lift_hint(actor: BaseCharacter) -> String:
 	if not actor or not actor.is_controlled:
 		return ""
@@ -610,7 +614,7 @@ func _refresh_belts() -> void:
 			continue
 		var belt: Dictionary = _belts[cid]
 		var hint := _lift_hint(actor)
-		var lifting: bool = actor._busy_item and actor._busy_item.is_in_group("team_lifts")
+		var lifting := _hands_busy(actor)
 		belt.info.visible = not lifting or not hint.is_empty()
 		var selected := "silla" if actor.is_carrying_chair else actor.selected_trap_id
 		var caption := tr("HUD_TRAP_LABEL")
@@ -694,7 +698,7 @@ func _update_tips(delta: float) -> void:
 		if not label.visible:
 			continue
 		var actor := _find_twin(cid)
-		if actor and actor._busy_item and actor._busy_item.is_in_group("team_lifts"):
+		if _hands_busy(actor):
 			label.hide()
 			continue
 		var owner_name := "P%d" % (int(tip.index)+1) if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL else tr("CHAR_"+str(cid).to_upper())
@@ -842,7 +846,7 @@ func _refresh_dynamic() -> void:
 			if scraps and scraps.is_in_group("remnants"):
 				_cycle_hint.text = tr("WORKBENCH_HINT") % [InputRouter.key_hint("maximo","Z","K","X"), InputRouter.key_hint("maximo","E","L","A"), scraps.get_prompt_text(maximo).trim_prefix("[E] "), maximo.spare_parts]
 	_cycle_hint.visible = not coop or _cycle_hint.text != normal_hint
-	if maximo and maximo._busy_item and maximo._busy_item.is_in_group("team_lifts"):
+	if _hands_busy(maximo):
 		_cycle_hint.hide()
 	if not coop:
 		var hint := _lift_hint(_find_twin(active_id))
