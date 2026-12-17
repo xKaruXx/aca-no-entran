@@ -589,6 +589,17 @@ func _react(sk: Skeleton3D, up: Vector3, front: Vector3, left: Vector3) -> void:
 		var upper := front*.62-up*.64+out*.35
 		var fore := front+up*.32-out*.27
 		match reaction:
+			"chispa":
+				var jerk := sin(33.*t+s*.45)*(1.-smoothstep(.65,1.25,t))
+				var snap := 1.-smoothstep(.58,1.16,t)
+				upper = out+front*.22+up*(snap-.67+s*.31*jerk)
+				fore = out*.43+up*(.88+.23*jerk)+front*.23
+				pitch = .31-.58*snap+.055*jerk
+				roll = .086*jerk
+				var kick := smoothstep(.04,.17,t)*(1.-smoothstep(.31,.52,t))
+				if kick>0.:
+					_aim(sk,side+"UpperLeg",-up+out*.47+front*(.36+s*.31),w*kick)
+					_aim(sk,side+"LowerLeg",-up-front*(.54+s*.32),w*kick)
 			"red":
 				# Tira de los hilos entre pausas, con los codos desfasados.
 				var pull := sin(t*7.4+s*.85)*smoothstep(-.75,.63,sin(t*3.35))

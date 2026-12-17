@@ -31,6 +31,15 @@ func check_surface(hand: Dictionary, label: String) -> void:
 	check(solid != null and absf(solid.distance(hand.target))<.013,"superficie de agarre "+label)
 
 
+func check_chair(trap: TrapBase) -> void:
+	var active := trap.trap_id == "silla"
+	check(is_instance_valid(trap._chair)==active,"silla creada sólo para su trampa "+trap.trap_id)
+	check(trap.chair_blocker_shape.disabled!=active and trap.chair_blocker.collision_layer==int(active),
+			"bloqueo de la silla "+trap.trap_id)
+	if active:
+		check(trap.find_children("*","MeshInstance3D",true,false).size()==1,"una única malla de silla")
+
+
 func measure_grip(twin: BaseCharacter) -> void:
 	# Godot restaura la pose después de aplicar los modificadores. Medir aquí,
 	# cuando los nudillos todavía reflejan el agarre de este fotograma.
@@ -102,6 +111,7 @@ func _ready() -> void:
 		check(GameState.twin_exp.constantino > 0 and GameState.twin_exp.maximo == 0,"XP de armado solo al completar")
 		check(GameState.knows_trap("red") == (act>=5),"recetas disponibles según el acto")
 		for obj in w._traps_container.get_children():
+			check_chair(obj)
 			obj.queue_free()
 	await wait_frames(2)
 	await tap("interact")
@@ -221,6 +231,7 @@ func _ready() -> void:
 		t.current_moral = 400
 		t.velocity = Vector3.ZERO
 	w.place_free_chair_trap(center,"")
+	check_chair(w._traps_container.get_child(0))
 	w._traps_container.get_child(0)._trigger_on_thief(first)
 	await wait_frames(35)
 	var chair = get_tree().get_first_node_in_group("fallen_chairs")
@@ -263,6 +274,7 @@ func _ready() -> void:
 	for id in ["detergente","bolitas","bolitas","bolitas"]:
 		w.place_pocket_trap(id,center,"maximo")
 		var trap = w._traps_container.get_child(0)
+		check_chair(trap)
 		trap._trigger_on_thief(first)
 		first.state = ThiefNovato.State.PATROL
 		if id=="detergente":

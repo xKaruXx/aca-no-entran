@@ -58,6 +58,9 @@ func _ready() -> void:
 		return
 
 	TRAP_FEEDBACK.prepare_audio()
+	if DisplayServer.get_name() != "headless":
+		preload("res://scripts/traps/scatter.gd").prepare_materials()
+		TRAP_FEEDBACK.prepare_materials()
 	_rebuild_house()
 	_load_wave_config()
 	_cache_initial_spawns()

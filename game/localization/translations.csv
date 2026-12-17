@@ -217,6 +217,10 @@ HUD_POCKETS_SHORT,Bols:%d/%d,Pkts:%d/%d,Bols:%d/%d,주머니:%d/%d,口袋:%d/%d,
 HUD_BACKPACK_SHORT,Moch:%d/%d,Pack:%d/%d,Moch:%d/%d,가방:%d/%d,背包:%d/%d,リュック:%d/%d
 PROMPT_PICKUP_BACKPACK,[E] Agarrar mochila (+3 espacios),[E] Pick up backpack (+3 slots),[E] Pegar mochila (+3 espaços),[E] 책가방 줍기 (+3칸),[E] 拿起书包 (+3格),[E] リュックを拾う (+3枠)
 PROMPT_SPARE_CELLS,[E] Sacar pilas (+%d%%),[E] Take batteries (+%d%%),[E] Pegar pilhas (+%d%%),[E] 건전지 꺼내기 (+%d%%),[E]取电池 (+%d%%),[E]電池を取る (+%d%%)
+PROMPT_CHARGE_PUDDLE,[E] Pila en charco (−20% linterna),[E] Zap puddle (−20% light),[E] Pilha na poça (−20% lanterna),[E] 물웅덩이 충전 (손전등 −20%),[E] 水洼充电 (手电 −20%),[E] 水たまりに電池 (ライト −20%)
+PROMPT_LOW_CELL,Charco · necesitás 20% de pila,Puddle · needs 20% battery,Poça · precisa de 20% de carga,물웅덩이 · 배터리 20% 필요,水洼 · 需要20%电量,水たまり · 電池20%必要
+ONOM_ZAP,¡BZZZT!,BZZZT!,BZZZT!,찌릿!,滋啦！,ビリッ！
+ONOM_PUDDLE,¡Charco! −20% para activar,Puddle! Charge for 20%,Poça! Ative por 20%,물웅덩이! 20%로 충전,水洼！消耗20%充电,水たまり！電池20%で起動
 PROMPT_TAKE_BATTERY,[E] Sacar pilas del control (+65%),[E] Take remote batteries (+65%),[E] Pegar pilhas do controle (+65%),[E] 리모컨 건전지 빼기 (+65%),[E] 拆遥控器电池 (+65%),[E] リモコンの電池を取る (+65%)
 ONOM_NO_BATTERY,¡SIN PILAS!,NO BATTERY!,SEM PILHAS!,배터리 없음!,没电了!,電池切れ!
 ONOM_BATTERY_REFILL,¡+PILAS!,+BATTERIES!,+PILHAS!,+배터리!,+电池!,+電池!
@@ -234,6 +238,9 @@ MENU_KEEP_SAVE,Conservar partida,Keep save,Manter partida,기존 게임 유지,�
 MENU_NEW_CONFIRM,"¿Empezar de cero? Se reinician los actos, el cuaderno y el vínculo con Tiimo.",Start over? This clears your unlocked acts and resets your notebook upgrades and bond with Tiimo.,"Recomeçar? Os atos, as melhorias do caderno e o vínculo com Tiimo serão reiniciados.",처음부터 시작할까요? 잠금 해제한 막과 수첩의 강화 내역 및 티모와의 유대가 초기화됩니다.,要从头开始吗？已解锁的章节、笔记本升级和与蒂莫的羁绊都将重置。,最初から始めますか？解放した幕やノートの強化とティーモとの絆がリセットされます。
 MENU_SAVE_ERROR,No se pudo guardar el avance. Revisá el archivo de la partida.,Could not save progress. Check your save file.,Não foi possível salvar o progresso. Confira o arquivo do jogo.,진행 상황을 저장하지 못했습니다. 저장 파일을 확인하세요.,无法保存进度。请检查存档文件。,進行状況を保存できません。セーブファイルを確認してください。
 MENU_NOTEBOOK,Cuaderno de Máximo [N],Maximo's Notebook [N],Caderno do Máximo [N],막시모의 노트 [N],马克西莫的笔记本 [N],マキシモのノート [N]
+MENU_DISPLAY,Pantalla,Display,Tela,화면,显示,画面
+MENU_WINDOW,Ventana,Window,Janela,창 모드,窗口模式,ウィンドウ
+MENU_FULLSCREEN,Pantalla completa,Fullscreen,Tela cheia,전체 화면,全屏,フルスクリーン
 MENU_DIFFICULTY,Dificultad: %s,Difficulty: %s,Dificuldade: %s,난이도: %s,难度：%s,難易度: %s
 MENU_MODE,Modo: %s,Mode: %s,Modo: %s,모드: %s,模式：%s,モード: %s
 MENU_TUTORIAL_ON,Tutorial: Activado,Tutorial: Enabled,Tutorial: Ativado,튜토리얼: 켜짐,教程：开启,チュートリアル: ON

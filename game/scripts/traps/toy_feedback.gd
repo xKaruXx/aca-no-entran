@@ -1,5 +1,6 @@
 extends Node3D
 ## El sonido y las partículas sobreviven al objeto consumido.
+const BURST := preload("res://shaders/trap_burst.gdshader")
 static var sounds := {}
 static var _worker: Thread
 var elapsed := 0.0
@@ -28,6 +29,10 @@ static func _make_bank() -> Dictionary:
 	for id in ["paso","paso_suave"]:
 		bank[id] = _sound(id,.8)
 	return bank
+
+
+static func prepare_materials() -> void:
+	BURST.get_rid()
 
 
 static func prepare_audio() -> void:
@@ -69,7 +74,7 @@ func start(kind: String, at: Vector3, reach: float) -> void:
 	quad.size = Vector2.ONE*size*float(effect[2])
 	burst.mesh = quad
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/trap_burst.gdshader")
+	mat.shader = BURST
 	mat.set_shader_parameter("sheet",effect[1])
 	mat.set_shader_parameter("low",Color(effect[5]))
 	mat.set_shader_parameter("high",Color(effect[6]))

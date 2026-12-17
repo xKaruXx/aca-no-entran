@@ -72,6 +72,7 @@ var _comic: Control
 var _reunion: Control
 var _menu_play_btn: Button = null
 var _menu_new_btn: Button
+var _display := preload("res://scripts/ui/display_menu.gd").new()
 var _slots := preload("res://scripts/ui/campaign_slots.gd").new()
 var _slot_pending := 1
 var _new_prompt: ColorRect
@@ -407,6 +408,8 @@ func _build_main_menu_overlay() -> void:
 	_menu_new_btn = _menu_button(canvas,"CampaignsButton",Rect2(742,543,305,38),-.6,17)
 	_menu_new_btn.pressed.connect(_open_slots)
 	_add_shortcut(_menu_new_btn,20)
+	root.add_child(_display)
+	_display.build(self,_menu_button(canvas,"DisplayButton",Rect2(749,592,290,40),-1.3,16))
 	root.add_child(_slots)
 	_slots.build(_menu_font)
 	_slots.picked.connect(_pick_campaign)
@@ -687,6 +690,10 @@ func _update_menu_controls() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F11 and not GameState.in_prologue:
+		_display.toggle_fullscreen()
+		get_viewport().set_input_as_handled()
+		return
 	if GameState.in_prologue or _menu_controls == null or not _menu_controls.is_visible_in_tree():
 		return
 	# Filtrar antes de la navegación por stick, de B y del foco nativo de Godot.
@@ -718,7 +725,7 @@ func _input(event: InputEvent) -> void:
 			_open_album()
 		get_viewport().set_input_as_handled()
 		return
-	if _main_menu_overlay.visible and not _new_prompt.visible and not GameState.is_notebook_open:
+	if _main_menu_overlay.visible and not _new_prompt.visible and not _display.visible and not GameState.is_notebook_open:
 		if _slots.visible:
 			if _slots.shortcut(event,pad):
 				get_viewport().set_input_as_handled()
@@ -734,6 +741,8 @@ func _input(event: InputEvent) -> void:
 	if (pad or event is InputEventKey) and get_viewport().gui_get_focus_owner() == null:
 		if _new_prompt.visible:
 			_keep_save.grab_focus()
+		elif _display.visible:
+			_display.focus_selected()
 		elif _slots.visible:
 			_slots.focus_slot(_slots.cursor)
 		elif GameState.is_notebook_open:
@@ -1208,7 +1217,7 @@ func _focus_notebook() -> void:
 
 
 func _on_notebook_toggle_requested() -> void:
-	if GameState == null or not GameState.is_ready or _new_prompt.visible or _slots.visible:
+	if GameState == null or not GameState.is_ready or _new_prompt.visible or _slots.visible or _display.visible:
 		return
 	if not GameState.is_notebook_open:
 		_return_focus = get_viewport().gui_get_focus_owner()
@@ -1227,6 +1236,9 @@ func _on_notebook_toggle_requested() -> void:
 
 func _on_menu_toggle_requested() -> void:
 	if GameState == null or not GameState.is_ready:
+		return
+	if _display.visible:
+		_display.close()
 		return
 	if _slots.visible:
 		_close_slots()
@@ -1597,6 +1609,7 @@ func _refresh_main_menu() -> void:
 	if not is_shown:
 		return
 
+	_display.refresh()
 	if _menu_title_label != null:
 		_menu_title_label.text = tr("GAME_TITLE")
 	if _menu_subtitle_label != null:
@@ -1756,7 +1769,7 @@ func _select_act(index: int) -> void:
 
 
 func _on_menu_play_pressed(fresh := false) -> void:
-	if GameState.in_prologue or GameState.phase != GameState.PHASE_MENU or _new_prompt.visible or _slots.visible:
+	if GameState.in_prologue or GameState.phase != GameState.PHASE_MENU or _new_prompt.visible or _slots.visible or _display.visible:
 		return
 	GameState.act = clampi(_selected_act,1,GameState.unlocked_act)
 	GameState.set_notebook_open(false)

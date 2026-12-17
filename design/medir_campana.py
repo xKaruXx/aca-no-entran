@@ -9,7 +9,9 @@ import tempfile
 
 from exportar_ligero import GAME, prepare, run
 
-RESOLUTIONS = ('1920x1080', '1280x720')
+RESOLUTIONS = ('1920x1080', '960x540', '1024x768', '1280x720', '1280x800', '1366x768',
+               '1600x900', '1680x1050', '1920x1200', '2560x1080', '2560x1440',
+               '2560x1600', '3440x1440', '3840x2160')
 
 
 def add_pilot(stage):
@@ -25,18 +27,18 @@ def isolated(folder):
                 XDG_DATA_HOME=str(folder), XDG_CONFIG_HOME=str(folder), XDG_CACHE_HOME=str(folder))
 
 
-def play(godot, stage, log, players, seed, retries, resolution=RESOLUTIONS[0]):
+def play(godot, stage, log, players, seed, retries, resolution=RESOLUTIONS[0], last_act=6):
     with tempfile.TemporaryDirectory(dir=stage.parent) as profile:
         env = dict(isolated(profile), ANE_PLAYERS=str(players), ANE_FPS='1', ANE_SEED=str(seed),
-                   ANE_ACT='1', ANE_END='6', ANE_GUIDE='1', ANE_DIFF='banda_del_barrio',
+                   ANE_ACT='1', ANE_END=str(last_act), ANE_GUIDE='1', ANE_DIFF='banda_del_barrio',
                    ANE_POLICY='player', ANE_RETRIES=str(retries), ANE_RESOLUTION=resolution)
         cmd = [godot, '--path', str(stage), '--windowed', '--resolution', resolution, '--audio-driver', 'Dummy',
                '--disable-vsync', '--log-file', str(log), 'res://scenes/tests/live_run.tscn']
         subprocess.run(cmd, env=env, check=True)
-    return read_log(log, players, resolution)
+    return read_log(log, players, resolution, last_act)
 
 
-def read_log(log, players=None, resolution=None):
+def read_log(log, players=None, resolution=None, last_act=6):
     attempts = []
     for line in log.read_text(encoding='utf-8-sig').splitlines():
         if line.startswith(('ERROR:', 'SCRIPT ERROR:', 'ABORT ')):
@@ -58,8 +60,8 @@ def read_log(log, players=None, resolution=None):
                   f"{total['fps']:.1f} FPS  asedio {siege['fps']:.1f} FPS  P99 {total['p99_ms']:.2f} ms")
             attempts.append(row)
     wins = [a['act'] for a in attempts if a['end'] == 'VICTORY']
-    if wins != list(range(1, 7)) or len({a['players'] for a in attempts}) != 1:
-        raise RuntimeError(f'Se requieren seis victorias en el mismo modo. Revisar {log}.')
+    if wins != list(range(1, last_act + 1)) or len({a['players'] for a in attempts}) != 1:
+        raise RuntimeError(f'Se requieren {last_act} victorias en el mismo modo. Revisar {log}.')
     return attempts
 
 
@@ -70,6 +72,8 @@ if __name__ == '__main__':
     parser.add_argument('--resolution', choices=RESOLUTIONS, default=RESOLUTIONS[0],
                         help='Resolución de render verificada en Godot (predeterminada: %(default)s)')
     parser.add_argument('--seed', type=int, default=7615)
+    parser.add_argument('--last-act', type=int, choices=range(1, 7), default=6,
+                        help='Último acto de cada recorrido. Usar 1 para repetir sólo el tutorial y su defensa.')
     parser.add_argument('--retries', type=int, choices=range(4), default=2)
     args = parser.parse_args()
     dest = args.folder.resolve()
@@ -83,4 +87,4 @@ if __name__ == '__main__':
         run([args.godot, '--headless', '--path', str(stage), '--import'], isolated(temp))
         for players in (1, 2):
             play(args.godot, stage, dest / f'Campana{players}.log', players, args.seed,
-                 args.retries, args.resolution)
+                 args.retries, args.resolution, args.last_act)

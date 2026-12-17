@@ -17,7 +17,7 @@
 
 ---
 
-[Paquete liviano y pruebas de agarre](design/14-paquete-y-agarres.md) · [Campañas y FPS en 1080p](design/16-pruebas-1080p.md) · [Medición anterior en 720p](design/15-rendimiento.md)
+[Resoluciones, lluvia y trampa de charco](design/17-pantalla-y-tormenta.md) · [Paquete liviano y pruebas de agarre](design/14-paquete-y-agarres.md) · [Campañas y FPS en 1080p](design/16-pruebas-1080p.md) · [Medición anterior en 720p](design/15-rendimiento.md)
 
 ## Biblia de Diseño (Fase 1)
 

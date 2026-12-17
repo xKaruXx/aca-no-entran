@@ -8,6 +8,7 @@ var _last_print := -INF
 var _cursor := 0
 var _finish := ShaderMaterial.new()
 var outside: Array[Rect2] = []
+var raining := true
 var _thieves := {}
 
 
@@ -96,7 +97,7 @@ func _sample(actor: Node3D, rig: Skeleton3D, walker: Walker) -> void:
 		if area.has_point(Vector2(pos.x, pos.z)):
 			exterior = true
 			break
-	walker.water = 1. if exterior else maxf(0., walker.water - dt / 10. - distance / 8.)
+	walker.water = 1. if exterior and raining else maxf(0., walker.water - dt / 10. - distance / 8.)
 	if walker.water <= .02 or distance < .0005 or absf(pos.y) > .056:
 		return
 	if actor is BaseCharacter and (not actor.is_on_floor() or actor.is_hidden or actor.is_captured or actor.is_being_carried or actor.jump.flight):

@@ -1,10 +1,15 @@
 extends Node3D
-## Acto 6. El reloj corre de la preparación al asedio. Los destellos entran
+## Noches de lluvia. El reloj corre de la preparación al asedio. Los destellos entran
 ## sólo por los vanos, sin fingir un regreso de la electricidad.
 const Sound := preload("res://scripts/world/street_sounds.gd")
+const Pool := preload("res://scripts/traps/rain_puddle.gd")
 const RAIN := preload("res://shaders/storm_rain.gdshader")
 const PUDDLES := preload("res://shaders/storm_puddles.gdshader")
 
+var next_change := 0.
+var raining := true
+var rainfall := 1.
+var _pools := {}
 var elapsed := 0.
 var wind := 0.
 var light := 0.
@@ -23,17 +28,23 @@ var _garden := OmniLight3D.new()
 
 func _ready() -> void:
 	_rng.randomize()
+	add_to_group("night_storm")
+	Pool.Art.prepare_materials()
+	preload("res://scripts/enemies/comic_shock.gd").prepare_materials()
+	next_change = _rng.randf_range(26.,43.)
 	next_flash = _rng.randf_range(5., 9.)
 	_rain.shader = RAIN
 	_puddles.shader = PUDDLES
+	_cover_rooms()
 	# El aire de la calle y el del patio están separados por el interior.
 	_sheet(Rect2(-19., -24., 38., 17.73), 3700)
 	for room in GameState.plan.rooms:
 		if room.id in ["patio", "lateral"]:
 			var area := Rect2(room.x, room.z, room.width, room.depth)
 			tracks.outside.append(area)
-			# La inclinación máxima de las gotas no debe atravesar las paredes.
-			var open := area.grow_individual(-.87, -.22, -.87, -.18)
+			# La ráfaga desplaza 0,844 m el centro. Reservar también el trazo
+			# inclinado de la gota y el espesor del muro en el borde de la galería.
+			var open := area.grow_individual(-1.05, -.22, -1.05, -.18)
 			_sheet(open, roundi(open.get_area() * 6.6))
 			if room.id == "lateral":
 				var center := open.get_center()
@@ -59,6 +70,29 @@ func _ready() -> void:
 	_drops.play()
 
 
+func _cover_rooms() -> void:
+	# Fusionar sólo vecinos que llenan un rectángulo. El plano actual se
+	# reduce a dos tramos sin tapar el entrante de la galería junto al garaje.
+	var spans: Array[Rect2] = []
+	for room in GameState.plan.rooms:
+		if room.floor != 0 or room.id in ["patio", "lateral"] or room.act > GameState.act:
+			continue
+		var area := Rect2(room.x, room.z, room.width, room.depth)
+		for i in range(spans.size() - 1, -1, -1):
+			var joined := area.merge(spans[i])
+			if is_equal_approx(joined.get_area(), area.get_area() + spans[i].get_area()):
+				area = joined
+				spans.remove_at(i)
+		spans.append(area)
+	var bounds := PackedVector4Array()
+	bounds.resize(16) # shelter en storm_rain.gdshader
+	for i in spans.size():
+		var box := spans[i].grow(.18) # moldura y extremo del trazo al inclinarse
+		bounds[i] = Vector4(box.position.x, box.position.y, box.end.x, box.end.y)
+	_rain.set_shader_parameter("shelter", bounds)
+	_rain.set_shader_parameter("shelter_count", spans.size())
+
+
 func _sheet(region: Rect2, count: int) -> void:
 	var sheet := MultiMeshInstance3D.new()
 	var drops := MultiMesh.new()
@@ -70,8 +104,8 @@ func _sheet(region: Rect2, count: int) -> void:
 		var at := region.position + region.size * Vector2(_rng.randf(), _rng.randf())
 		drops.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(at.x, 0., at.y)))
 		drops.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), _rng.randf()))
-	drops.custom_aabb = AABB(Vector3(region.position.x - 1., 0., region.position.y),
-			Vector3(region.size.x + 2., 8., region.size.y))
+	drops.custom_aabb = AABB(Vector3(region.position.x - 1., -.2, region.position.y - .02),
+			Vector3(region.size.x + 2., 8., region.size.y + .04))
 	sheet.multimesh = drops
 	sheet.material_override = _rain
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -106,6 +140,41 @@ func _flash(strength: float) -> void:
 		lamp.light_energy = 9.5 * light
 
 
+# La lluvia exterior nunca se dibuja dentro. El rastro se crea sólo al
+# terminar un cruce de entrada, en el piso correspondiente a ese acceso.
+func wet_entry(entry: InteractiveEntry) -> void:
+	if not raining or rainfall<.5 or not entry or GameState.phase!=GameState.PHASE_SIEGE:
+		return
+	var pool = _pools.get(entry)
+	if is_instance_valid(pool):
+		if pool.spent<0. and not pool.armed:
+			pool.remaining = Pool.LIFE
+		return
+	pool = Pool.new()
+	add_child(pool)
+	pool.global_position = entry.get_inside_position()
+	_pools[entry] = pool
+	EventBus.onomatopoeia_requested.emit("ONOM_PUDDLE",pool.global_position+Vector3.UP*.91,Color("#81dbed"))
+
+
+func _rain_cycle(delta: float) -> void:
+	if elapsed>=next_change:
+		raining = not raining
+		next_change = elapsed + (_rng.randf_range(24.,42.) if raining else _rng.randf_range(10.,21.))
+		if raining:
+			next_flash = elapsed+_rng.randf_range(4.,9.)
+		else:
+			next_flash = INF
+			_flash(0.)
+	var level := move_toward(rainfall,1. if raining else 0.,delta*.65)
+	if level!=rainfall:
+		rainfall = level
+		_rain.set_shader_parameter("rainfall",rainfall)
+		_puddles.set_shader_parameter("rainfall",rainfall)
+		_drops.volume_db = -23.+linear_to_db(maxf(.001,rainfall))
+		tracks.raining = rainfall>=.5
+
+
 func _process(delta: float) -> void:
 	if _drops.stream_paused != GameState.is_notebook_open:
 		_drops.stream_paused = GameState.is_notebook_open
@@ -113,6 +182,7 @@ func _process(delta: float) -> void:
 	if GameState.is_notebook_open:
 		return
 	elapsed += delta
+	_rain_cycle(delta)
 	var age := elapsed - next_flash
 	# Un solo pulso de un segundo. Si justo volvió la luz se espera al corte.
 	if age >= 0. and GameState.power_on and light == 0.:

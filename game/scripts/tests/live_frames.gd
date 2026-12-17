@@ -8,6 +8,7 @@ var _samples := {}
 var _panel := -1
 var _cuts: Array[float] = []
 var _panes: Array[String] = []
+var _splash_until := 0
 var resolution := ""
 
 
@@ -38,6 +39,7 @@ func watch(rig: Node, hud: CanvasLayer) -> bool:
 			push_error("Cambió la resolución de la campaña a "+str(root.size))
 			root.get_tree().quit(1))
 	RenderingServer.frame_post_draw.connect(_drawn)
+	EventBus.trap_triggered.connect(_triggered)
 	print("RENDERER ", RenderingServer.get_video_adapter_name(), " ",
 			RenderingServer.get_current_rendering_method(), " ", rig.get_viewport().size,
 			" vsync=", DisplayServer.window_get_vsync_mode(), " limit=", Engine.max_fps)
@@ -50,6 +52,12 @@ func reset() -> void:
 	_panel = -1
 	_cuts.clear()
 	_panes.clear()
+	_splash_until = 0
+
+
+func _triggered(id: String, _damage: float, _key: String, _at: Vector3) -> void:
+	if id == "detergente" and _splash_until == 0:
+		_splash_until = Time.get_ticks_usec() + 250000
 
 
 func _drawn() -> void:
@@ -78,6 +86,12 @@ func _drawn() -> void:
 		else:
 			_add("total", dt)
 			_add(phase, dt)
+			# La vista previa se construye al empezar el gesto y la señal
+			# trap_placed se emite al terminarlo. Medir el paso entero.
+			if GameState.tutorial_active and GameState.tutorial_action == "trap_placed":
+				_add("detergente_montaje", dt)
+			if _previous < _splash_until:
+				_add("detergente_impacto", dt)
 			if _rig._split:
 				_add("split", dt)
 				if _panes.is_empty():

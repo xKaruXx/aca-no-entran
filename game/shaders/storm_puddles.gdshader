@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled;
 
 uniform vec3 weather = vec3(0.0);
+uniform float rainfall = 1.0;
 varying vec2 floor_pos;
 
 vec2 hash(vec2 p) {
@@ -29,7 +30,7 @@ void fragment() {
 	float t = min(1.0, fract(cycle) * 1.48);
 	float d = length(fract(tile) - 0.5 + (origin - 0.5) * 0.43);
 	float rim = (1.0 - smoothstep(0.006, 0.022 + fwidth(d), abs(d - t * 0.27))) * (1.0 - t);
-	rim *= 0.28 + 0.72 * pool;
+	rim *= (0.28 + 0.72 * pool) * rainfall;
 	float edge = smoothstep(0.0, 0.03, min(min(UV.x, UV.y), min(1.0 - UV.x, 1.0 - UV.y)));
 	float reflection = 1.0 - abs(dot(VIEW, NORMAL));
 	ALBEDO = vec3(0.016, 0.04, 0.08);

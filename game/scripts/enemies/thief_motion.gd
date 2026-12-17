@@ -472,19 +472,25 @@ static func _net_grip(net: Net, dir: Vector3, pull: float, weight: float) -> Dic
 	return _contact(at,weight,"rope",high-low,dir,Solid.capsule(low,high,.011))
 
 
-static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary:
-	var sk := t._skeleton
-	var idx: int = t._bone_indices.Head
-	var pose := sk.global_transform*sk.get_bone_global_pose(idx)
-	var frame := pose*sk.get_bone_global_rest(idx).affine_inverse()
-	var basis := frame.basis.orthonormalized()
+static func skull_for(t: ThiefNovato, frame: Transform3D) -> Solid:
 	# Usar los ojos y la boca de las propias muecas como referencia. El hueso
 	# de la cabeza nace cerca de la mandíbula y no en el centro de la cara.
 	var profile: Array = t._face.PROFILE[t._face.id]
 	var radius: float = HEAD_RADIUS[t._face.id]
 	var y := lerpf(profile[2],profile[4],.31)
 	var center := frame*Vector3(profile[0],y,profile[6]-radius)
-	var skull := Solid.ball(center,radius*frame.basis.x.length())
+	return Solid.ball(center,radius*frame.basis.x.length())
+
+
+static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary:
+	var sk := t._skeleton
+	var idx: int = t._bone_indices.Head
+	var pose := sk.global_transform*sk.get_bone_global_pose(idx)
+	var frame := pose*sk.get_bone_global_rest(idx).affine_inverse()
+	var basis := frame.basis.orthonormalized()
+	var profile: Array = t._face.PROFILE[t._face.id]
+	var skull := skull_for(t,frame)
+	var center := skull.pose.origin
 	var radial := basis.x*s
 	if t._toy_reaction == "harina":
 		var wipe := sin(t._hop_elapsed*7.8+s)

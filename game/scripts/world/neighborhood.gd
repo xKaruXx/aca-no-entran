@@ -20,6 +20,7 @@ var _materials := {}
 var _engine := AudioStreamPlayer.new()
 var _relay := AudioStreamPlayer.new()
 var storm: Storm
+var _wet_night := false
 var visitor: Visitor
 var _draw := RandomNumberGenerator.new()
 var _bag: Array[String] = []
@@ -225,7 +226,10 @@ func _phase(phase: String) -> void:
 	if is_instance_valid(visitor):
 		visitor.queue_free()
 	visitor = null
-	var raining := GameState.act == 6 and phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]
+	# Sortear una sola vez al entrar a la preparación. El asedio conserva el clima.
+	if phase == GameState.PHASE_PREP:
+		_wet_night = GameState.act == 6 or (GameState.act >= 3 and _draw.randf() < .5)
+	var raining := _wet_night and phase in [GameState.PHASE_PREP, GameState.PHASE_SIEGE]
 	if storm and (not raining or phase == GameState.PHASE_PREP):
 		remove_child(storm)
 		storm.queue_free()

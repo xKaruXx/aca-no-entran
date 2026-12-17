@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¡Acá no entran! · Comparar resoluciones</title>
+<style>
+  :root { color-scheme:light dark; font:16px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+  body { max-width:1520px; margin:auto; padding:clamp(12px,3vw,48px); }
+  h1 { font-size:clamp(22px,3vw,36px); letter-spacing:-.04em; margin:0; }
+  p { margin:.6em 0; }
+  header,nav,figcaption { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; }
+  header { border-bottom:1px solid color-mix(in srgb,CanvasText 22%,Canvas); padding-bottom:1rem; }
+  nav { margin:1.3rem 0; justify-content:flex-start; gap:1.25rem; }
+  label { display:flex; align-items:center; gap:.55em; flex-wrap:wrap; }
+  select { font:inherit; background:Canvas; color:CanvasText; padding:.45em .7em; border:1px solid GrayText; border-radius:.5em; }
+  main { display:grid; gap:1.5rem; grid-template-columns:minmax(260px, 1fr) minmax(0, 2.3fr); align-items:start; }
+  figure { margin:0; }
+  figcaption { margin:.65em 0; }
+  img { width:100%; display:block; border-radius:.6em; }
+  small { font-size:.84rem; }
+  ol { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+  button { font:inherit; display:grid; grid-template-columns:7em 1fr 4.5em; width:100%; align-items:center;
+           background:none; border:0; color:CanvasText; padding:.36rem .6rem; border-radius:.45rem; text-align:left; }
+  button:hover,button[aria-pressed=true] { background:color-mix(in srgb,Highlight 12%,Canvas); }
+  button[aria-pressed=true] { font-weight:700; }
+  button b { text-align:right; font-weight:inherit; }
+  button span { background:color-mix(in srgb,CanvasText 10%,Canvas); border-radius:2px; }
+  button i { background:light-dark(#006985,#66dfec); display:block; height:.55rem; border-radius:2px; }
+  @media(max-width:850px){ main {grid-template-columns:1fr} figure { grid-row:1 } }
+  @media(pointer:coarse){ button,select {min-height:44px} }
+</style>
+<header><div><small>¡Acá no entran! &nbsp; / &nbsp; Acto 6</small>
+  <h1>Rendimiento por resolución</h1></div>
+  <a href="vistas.csv">Datos completos (CSV)</a></header>
+<nav aria-label="Mediciones">
+  <label>Vista <select id="mode">
+    <option value="solo">Solitario</option>
+    <option value="juntos">Dos juntos</option>
+    <option value="separados">Pantalla dividida</option>
+    <option value="con_luz" selected>Dividida con luz</option>
+  </select></label>
+  <label>Medida <select id="metric">
+    <option value="fps">FPS promedio</option>
+    <option value="p99_ms">Tiempo de cuadro P99 (ms)</option>
+  </select></label>
+</nav>
+<main>
+  <ol aria-label="Elegí una resolución"></ol>
+  <figure><a id="original" target="_blank" rel="noopener"><img alt="" id="shot"></a>
+    <figcaption><strong aria-live="polite" id="summary"></strong><small>Abrí la captura a tamaño real</small></figcaption>
+    <p>Cada vista se midió durante cinco segundos en la preparación del último acto. La captura se tomó después de medir.</p>
+    <small>Más FPS indican mayor fluidez media. El P99 muestra cuánto tardó en dibujarse el 99 % de los cuadros. En este caso, menos milisegundos es mejor.</small>
+  </figure>
+</main>
+<script>
+  const rows = /*datos*/[];
+  const mode = document.getElementById('mode');
+  const metric = document.getElementById('metric');
+  const list = document.querySelector('ol');
+  const shot = document.getElementById('shot');
+  const original = document.getElementById('original');
+  const summary = document.getElementById('summary');
+  const sizes = [...new Set(rows.map(row => row.resolucion))];
+  const pixels = size => size.split('x').reduce((a,b) => a*b,1);
+  sizes.sort((a,b) => pixels(a)-pixels(b));
+  let selected = sizes.includes('1920x1080') ? '1920x1080' : sizes[0];
+  const num = value => Number(value).toLocaleString('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const label = size => size.replace('x',' × ');
+  function selectSize(size) {
+    selected = size;
+    const r = rows.find(row => row.resolucion === size && row.vista === mode.value);
+    for(const el of list.querySelectorAll('button')) el.setAttribute('aria-pressed', el.dataset.size === size);
+    original.href = size+'/'+r.vista+'.png';
+    shot.alt = mode.selectedOptions[0].text+' · '+label(size);
+    shot.src = original.href;
+    summary.textContent = label(size)+' · '+num(r.fps)+' FPS · P99 de '+num(r.p99_ms)+' ms';
+  }
+  function render() {
+    const values = rows.filter(row => row.vista === mode.value);
+    const max = Math.max(...values.map(row=>Number(row[metric.value])));
+    list.replaceChildren();
+    for (const size of sizes) {
+      const value = values.find(row => row.resolucion === size)[metric.value];
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      const bar = document.createElement('span');
+      const fill = document.createElement('i');
+      const text = document.createElement('b');
+      button.dataset.size = size;
+      button.onclick = () => selectSize(size);
+      fill.style.width = 100*value/max+'%';
+      bar.append(fill);
+      text.textContent = num(value);
+      button.append(label(size), bar, text);
+      item.append(button);
+      list.append(item);
+    }
+    selectSize(selected);
+  }
+  mode.onchange = metric.onchange = render;
+  if (rows.length) render();
+</script>
+</html>

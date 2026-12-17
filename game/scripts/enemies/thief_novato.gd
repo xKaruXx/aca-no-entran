@@ -4,6 +4,8 @@ extends CharacterBody3D
 
 const HandFlashlight := preload("res://scripts/characters/hand_flashlight.gd")
 const Motion := preload("res://scripts/enemies/thief_motion.gd")
+const Shock := preload("res://scripts/enemies/comic_shock.gd")
+var _shock: Shock
 const WetCoat := preload("res://scripts/enemies/wet_coat.gd")
 const PACK_SECONDS := 5.5
 const SHRUG_SECONDS := .55
@@ -372,7 +374,10 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 	_instinct.remember(trap_id,trap_pos)
 
 	var resisted := trap_id == "bolitas" and _resists_bolitas_stun
-	if _has_loot and not resisted:
+	var drop_bag := _has_loot and trap_id=="chispa"
+	if drop_bag:
+		drop_loot()
+	elif _has_loot and not resisted:
 		_enter_fleeing()
 		return
 
@@ -394,7 +399,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 	current_moral = maxf(0.0, current_moral - dmg)
 	_update_moral_label()
 
-	if current_moral <= 0.0:
+	if current_moral <= 0.0 and trap_id!="chispa":
 		_enter_fleeing()
 		return
 
@@ -431,7 +436,11 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 			_slide_velocity = away_dir * float(trap_cfg.get("slide_impulse", 4.2))
 			if visual_root != null and _skeleton == null:
 				visual_root.rotation.x = deg_to_rad(-35.0)
-		"bloques", "red", "alarma", "harina", "balde":
+		"bloques", "red", "alarma", "harina", "balde", "chispa":
+			if trap_id == "chispa":
+				_shock = Shock.new()
+				add_child(_shock)
+				_shock.bind(self,drop_bag or current_moral<=0.)
 			_toy_reaction = trap_id
 			_state_timer = float(trap_cfg.block_seconds)
 			state = State.TRAPPED_BLOCKED
@@ -741,6 +750,7 @@ func _process_passage(delta: float) -> void:
 		_last_check_pos = global_position
 		state = State.PATROL
 		_apply_outside_stealth_mode(false)
+		get_tree().call_group("night_storm","wet_entry",_assigned_entry)
 
 
 func _process_patrol_or_enter(delta: float) -> void:
@@ -1149,6 +1159,9 @@ func _try_bribe_tiimo() -> void:
 
 
 func _clear_toy() -> void:
+	if _shock:
+		_shock.finish()
+		_shock = null
 	_shrug_anim_timer = 0.
 	if is_instance_valid(_net):
 		var director := get_tree().get_first_node_in_group("wave_director")
@@ -1164,6 +1177,8 @@ func _clear_toy() -> void:
 
 func _process_trapped(delta: float) -> void:
 	_hop_elapsed += delta
+	if _shock:
+		_shock.advance(_hop_elapsed)
 	if _net and _state_timer < .38 and not _net.dropped:
 		_net.release()
 	_state_timer -= delta
@@ -1176,6 +1191,9 @@ func _process_trapped(delta: float) -> void:
 		velocity.z = 0.0
 
 	if _state_timer <= 0.0:
+		if _shock and _shock.retreat:
+			_enter_fleeing()
+			return
 		_clear_toy()
 		if visual_root != null:
 			visual_root.rotation.x = 0.0
@@ -1916,6 +1934,8 @@ func _trap_expression(delta: float) -> void:
 	var t := _hop_elapsed
 	var anger := 1. if _enrage_timer > 0. else clampf(.68 * _instinct.temper, .45, 1.)
 	match _toy_reaction:
+		"chispa":
+			_face.update(delta,0 if t<1.12 else 3)
 		"detergente", "alfombra":
 			var fall := 1. - _state_timer / maxf(.001, _slip_duration)
 			var impact := .32 if _toy_reaction == "alfombra" else .52
@@ -2058,6 +2078,7 @@ func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 		elif state == State.TRAPPED_BLOCKED:
 			match _toy_reaction:
 				"bloques": _retarget_animator.set_locomotion(0.,.16,.08)
+				"chispa": _retarget_animator.set_locomotion(0.,.59*smoothstep(.38,.62,_hop_elapsed)*smoothstep(.0,.68,_state_timer),.08)
 				"harina": _retarget_animator.set_locomotion(0.0,.5+.26*sin(_hop_elapsed*13.),.12)
 				"balde":
 					var dip := smoothstep(.17,.45,_hop_elapsed)*smoothstep(.14,.86,_state_timer)

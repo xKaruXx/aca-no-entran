@@ -6,9 +6,6 @@ const HOME_ART := preload("res://scripts/world/home_furniture.gd")
 @export var trap_id: String = "bolitas"
 
 @onready var trigger_shape: CollisionShape3D = $TriggerShape
-@onready var bolitas_visual: Node3D = $BolitasVisual
-@onready var silla_visual: Node3D = $SillaVisual
-@onready var detergente_visual: Node3D = $DetergenteVisual
 @onready var chair_blocker: StaticBody3D = $ChairBlocker
 @onready var chair_blocker_shape: CollisionShape3D = $ChairBlocker/CollisionShape3D
 
@@ -31,9 +28,6 @@ var _fan_available := false
 
 func _ready() -> void:
 	add_to_group("floor_traps")
-	for original in silla_visual.get_children():
-		original.hide()
-	_chair = HOME_ART.spawn(silla_visual,"Silla",Vector3.UP*.425)
 	setup(trap_id)
 
 
@@ -75,7 +69,7 @@ func setup(p_trap_id: String) -> void:
 		_scatter.build(trap_id, float(_trap_cfg.trigger_radius), precise)
 		if recycled and trap_id == "red":
 			_scatter.toy.get_child(1).hide()
-	_apply_visual_variant()
+	_setup_chair()
 	_is_setup = true
 
 
@@ -307,20 +301,13 @@ func _trigger_on_thief(thief: ThiefNovato, linked := false) -> void:
 		queue_free()
 
 
-func _apply_visual_variant() -> void:
-	var is_bolitas: bool = trap_id == "bolitas"
-	var is_silla: bool = trap_id == "silla"
-	var is_detergente: bool = trap_id == "detergente"
-
-	if bolitas_visual != null:
-		bolitas_visual.visible = is_bolitas
-	if silla_visual != null:
-		silla_visual.visible = is_silla
-	if detergente_visual != null:
-		detergente_visual.visible = is_detergente
-
-	if chair_blocker_shape != null:
-		chair_blocker_shape.disabled = not is_silla
-	if chair_blocker != null:
-		chair_blocker.collision_layer = 1 if is_silla else 0
-		chair_blocker.collision_mask = 1 if is_silla else 0
+func _setup_chair() -> void:
+	var active := trap_id == "silla"
+	if active and not is_instance_valid(_chair):
+		_chair = HOME_ART.spawn(self,"Silla",Vector3.UP*.425)
+	elif not active and is_instance_valid(_chair):
+		_chair.queue_free()
+		_chair = null
+	chair_blocker_shape.disabled = not active
+	chair_blocker.collision_layer = 1 if active else 0
+	chair_blocker.collision_mask = 1 if active else 0

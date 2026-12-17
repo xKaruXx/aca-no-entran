@@ -1,6 +1,7 @@
 extends Node3D
 ## La misma distribución sirve para el montaje y la trampa terminada.
 const Skating := preload("res://scripts/traps/skating.gd")
+const SOAP := preload("res://shaders/soap.gdshader")
 var batch: MultiMesh
 var destinations: Array[Vector3] = []
 var pool: MeshInstance3D
@@ -16,6 +17,12 @@ var _dry_scale := 1.
 
 # Geometría y vidrio comunes. Color, movimiento y tamaño son por instancia.
 static var _sphere := _make_sphere()
+
+
+static func prepare_materials() -> void:
+	# Sólo se comparte el programa. Cada charco conserva su contacto y su edad.
+	SOAP.get_rid()
+	_sphere.material.get_rid()
 
 
 static func _make_sphere() -> SphereMesh:
@@ -47,7 +54,7 @@ func build(kind: String, radius: float, precise: bool) -> void:
 		plane.size = Vector2(2.18, 1.86) * radius
 		pool.mesh = plane
 		var gel := ShaderMaterial.new()
-		gel.shader = preload("res://shaders/soap.gdshader")
+		gel.shader = SOAP
 		gel.set_shader_parameter("visibility", 0.56 if careful else 0.95)
 		pool.material_override = gel
 		pool.position.y = 0.019

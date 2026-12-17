@@ -1145,7 +1145,7 @@ func _small_pickup() -> bool:
 func _busy_clip_for(target: InteractableBase) -> String:
 	if target is InteractiveEntry or target.is_in_group("bucket_controls"):
 		return "Idle"
-	if target is InteractiveRug and character_id == InputRouter.CHAR_CONSTANTINO:
+	if (target is InteractiveRug or target.is_in_group("rain_puddles")) and character_id == InputRouter.CHAR_CONSTANTINO:
 		return "Crouch_Idle"
 	return "Fixing_Kneeling"
 
@@ -1316,7 +1316,7 @@ func _process_timed_action(delta: float) -> void:
 			var approach := focus.to_global(Vector3(follow,0.,.56 if focus.drawer else .468))-global_position
 			approach.y = 0.
 			velocity = (approach*15.).limit_length(_walk_speed) if progress < .64 else Vector3.ZERO
-		elif not using_leaf and progress < 0.38 and (focus is InteractiveBackpack or focus is InteractiveEntry or focus is InteractiveChair or focus.is_in_group("remnants") or _small_pickup()):
+		elif not using_leaf and progress < 0.38 and (focus is InteractiveBackpack or focus is InteractiveEntry or focus is InteractiveChair or focus.is_in_group("remnants") or focus.is_in_group("rain_puddles") or _small_pickup()):
 			var stop := .88 if is_carrying_chair else (.59 if focus is InteractiveEntry else .48)
 			if focus is InteractiveTiimoItem:
 				stop = .306
