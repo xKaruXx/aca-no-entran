@@ -174,6 +174,23 @@ Cada gemelo empieza con dos objetos. Máximo conserva las bolitas y Constantino 
 
 En la galería hay bolitas y en el lavadero y el baño de arriba hay detergente. Los suministros se reponen al reiniciar. El catálogo de diseño incluye recetas y combinaciones que aún no están en esta versión.
 
+## Balde del lavadero
+
+En el **acto 2** buscá el tirador a la derecha de la puerta de servicio. Con la puerta cerrada y las manos libres, cualquiera de los dos puede preparar el balde. Hay una carga por defensa. Si te interrumpen antes de terminar de izarlo, vuelve a bajar y podés reintentar. El balde queda colgado cuando se vacía.
+
+| Acción | Mando Xbox | Teclado 1P o P1 | Teclado local P2 |
+| --- | --- | --- | --- |
+| Preparar en automático | A | E | L |
+| Leer en el garaje con Máximo | A | E | — |
+| Preparar en manual después de leer | X | Z | K |
+| Volcar en manual durante el asedio | A | E | L |
+
+- **Automático.** Se enciende la luz verde. El agua cae sobre el primero que entra por esa puerta. Si los ladrones entran por la cocina, el balde espera. Al cerrar la puerta conservás la carga que quede.
+- **Manual.** Desde el acto 3, llevá a Máximo hasta el libro sobre el banco del garaje y quedate quieto mientras lo hojea. Si lo interrumpís, podés volver a leerlo. El aprendizaje vale para ambos hermanos en esa partida. La luz ámbar indica que hay que volver a tirar. Calculá un segundo desde que apretás hasta que cae el agua. Si fallás, gastás la carga.
+- **Emboscada.** Constantino puede atraer a un ladrón con Chamuyo. Si Máximo suelta el agua cuando el ladrón pasa bajo el balde siguiendo la distracción, ambos ganan experiencia. El Grandote pierde 48 de moral y se demora 4 segundos. Los demás pierden 38 y se demoran 3,5 segundos. Si llevaban botín lo sueltan.
+
+En el plano ampliado, el libro marca una lectura pendiente y el balde indica que todavía hay agua. Los avisos de llegada y los rescates tienen prioridad. El balde del lavadero es independiente de los seis objetos portátiles de la mochila.
+
 ## El taller de Máximo
 
 Al agotarse la última carga de una de las seis trampas portátiles, queda un mecanismo con un destello turquesa. Puede ser de cualquiera de los dos hermanos. Máximo se acerca y elige con **Z**, la rueda o **X** del mando. **E** o **A** inicia la acción. El rescate de un hermano sigue teniendo prioridad.

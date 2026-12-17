@@ -17,6 +17,8 @@
 
 ---
 
+[Paquete liviano y pruebas de agarre](design/14-paquete-y-agarres.md) · [FPS en los seis actos y cómo repetir las partidas](design/15-rendimiento.md)
+
 ## Biblia de Diseño (Fase 1)
 
 | Documento | Contenido |
@@ -90,6 +92,8 @@ Con la rama de chamuyo de Constantino en nivel 3, acercá a Tiimo y usá **A** p
 En cooperativo, el cuaderno pausa la partida y abre la ficha de quien lo pidió. Usá ese mismo mando para invertir los puntos de tu personaje o de Tiimo. **A** confirma y **B** vuelve al juego. Con teclado, **N** abre la ficha de Máximo y **P** la de Constantino. Usá las flechas y **Enter** para elegir, y **Esc** para volver. Cerrá el cuaderno antes de pasarle el turno al otro jugador.
 
 **Recuperar la bolsa.** Desde el segundo acto, si el ladrón está volviendo a la salida, acercate y usá la nube con **RB**. Cuando aparezca la indicación de burla, Constantino puede recuperar el objeto con **Y**. En solitario, **LB** cambia de gemelo. Con teclado usá **R** y **Q** en 1P, o **I** para la burla de P2 en cooperativo.
+
+Desde el acto 2 hay un **[balde en la puerta de servicio](design/09-acto-1-y-defensa.md#balde-del-lavadero)**. Usá **A** en el tirador del lavadero para preparar el disparo automático. Desde el acto 3, Máximo puede leer el manual del garaje. Ambos hermanos podrán elegir **X** para prepararlo en modo manual y **A** para volcarlo durante el asedio.
 
 En los actos siguientes se agregan **bloques y alarma** (2), **harina con ventilador** (3) y **red** (5). Buscá las cajas con destello para reponer trampas. En el [detalle de inventario](design/09-acto-1-y-defensa.md) figuran los objetos iniciales de cada hermano y dónde conseguir más.
 

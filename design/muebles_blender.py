@@ -66,7 +66,10 @@ def box(p,size,m,r=.015,rot=(0,0,0),puff=0):
     bmesh.ops.create_cube(b,size=1)
     b.transform(Matrix.Diagonal((*size,1)))
     if r:
-        bmesh.ops.bevel(b,geom=list(b.edges),offset=min(r,min(size)*.47),segments=5 if puff else 3,profile=.53,affect='EDGES')
+        # Un bisel de hasta 12 mm requiere dos tramos. Se mantiene el perfil en los bordes mayores.
+        radius=min(r,min(size)*.47)
+        segments=5 if puff else (2 if radius<=.012 else 3)
+        bmesh.ops.bevel(b,geom=list(b.edges),offset=radius,segments=segments,profile=.53,affect='EDGES')
     if puff:
         bmesh.ops.subdivide_edges(b,edges=list(b.edges),cuts=1,use_grid_fill=True)
         for v in b.verts:
@@ -76,10 +79,14 @@ def box(p,size,m,r=.015,rot=(0,0,0),puff=0):
     part(b,p,m,rot)
 def oval(p,size,m,rot=(0,0,0)):
     b=bmesh.new()
-    bmesh.ops.create_uvsphere(b,u_segments=18,v_segments=10,radius=1)
+    # Menos anillos en tachas, botones y remaches. Conservar los volúmenes grandes.
+    radius=max(size)
+    u,v=(8,6) if radius<=.025 else ((12,8) if radius<=.055 else (18,10))
+    bmesh.ops.create_uvsphere(b,u_segments=u,v_segments=v,radius=1)
     b.transform(Matrix.Diagonal((*size,1)))
     part(b,p,m,rot)
 def turn(p,profile,m,rot=(0,0,0),n=18):
+    if n==18 and max(r for y,r in profile)<=.05: n=12
     b=bmesh.new()
     rings=[[b.verts.new((r*cos(i*2*pi/n),y,r*sin(i*2*pi/n))) for i in range(n)] for y,r in profile]
     for a,c in zip(rings,rings[1:]):
@@ -125,6 +132,8 @@ screen=color("Screen","222838")
 shade=color("LampSilk","f2d296")
 
 def sweep(points,r,m,n=8):
+    # Los vivos de tapicería y alambres finos sólo necesitan seis lados.
+    if n==8 and (max(r) if isinstance(r,list) else r)<=.011: n=6
     path=list(map(Vector,points))
     b=bmesh.new()
     rings=[]

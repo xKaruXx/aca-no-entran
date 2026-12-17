@@ -22,6 +22,7 @@ var act := 1
 var unlocked_act := 1
 # Un bit por acto. Los reintentos permiten armar la trampa, sin duplicar EXP.
 var used_drawing_bonuses := 0
+var knows_bucket_control := false
 var album := preload("res://scripts/core/comic_album.gd").new()
 var in_prologue := false
 const SLOT_COUNT := 4
@@ -178,6 +179,8 @@ func _restore_campaign(data: ConfigFile) -> void:
 	ConfigLoader.game_config.tutorial.enabled = tutorial if tutorial is bool else _default_tutorial
 	var used = data.get_value("campaign","drawing_bonuses",0)
 	used_drawing_bonuses = used if used is int else 0
+	var manual = data.get_value("campaign","bucket_control",false)
+	knows_bucket_control = manual is bool and manual
 	var difficulty = data.get_value("campaign","difficulty",_default_difficulty)
 	selected_difficulty = difficulty if difficulty is String and difficulty in ConfigLoader.get_difficulty_keys() else _default_difficulty
 	# El formato original sólo guardaba el acto. Cada acto abierto acredita
@@ -215,6 +218,7 @@ func save_campaign() -> bool:
 	data.set_value("campaign","version",SAVE_VERSION)
 	data.set_value("campaign","unlocked",unlocked_act)
 	data.set_value("campaign","drawing_bonuses",used_drawing_bonuses)
+	data.set_value("campaign","bucket_control",knows_bucket_control)
 	data.set_value("campaign","exp",session_exp)
 	data.set_value("campaign","comic_practice",_comic_practice_paid)
 	data.set_value("campaign","tiimo",tiimo_bond_points)
@@ -386,6 +390,14 @@ func set_phase(new_phase: String) -> void:
 		return
 	phase = new_phase
 	EventBus.phase_changed.emit(phase)
+
+
+func learn_bucket_control() -> bool:
+	if knows_bucket_control or act < 3 or phase not in [PHASE_PREP,PHASE_SIEGE]:
+		return false
+	knows_bucket_control = true
+	save_campaign()
+	return true
 
 
 func knows_trap(id: String) -> bool:

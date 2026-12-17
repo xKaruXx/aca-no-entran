@@ -28,6 +28,7 @@ var _chair_source: InteractiveChair
 ## Haciendo una acción que lleva tiempo (colocar trampa, barricar...): no se puede mover.
 var is_busy: bool = false
 var coop_prompt := ""
+var contextual_cycle := false
 var is_hyperfocused: bool = false
 var is_paralyzed: bool = false
 var fart_charges: int = 3
@@ -97,6 +98,7 @@ var _ability2_cd: float = 0.0
 var _channel_timer: float = 0.0
 var _channel_type: String = ""
 var _channel_target: ThiefNovato = null
+var _manual: InteractableBase
 var _base_flashlight_energy: float = 5.5
 var _max_battery: float = 100.0
 var _battery_drain_rate: float = 1.6
@@ -283,6 +285,7 @@ func _register_twin_collision_exceptions() -> void:
 
 func _physics_process(delta: float) -> void:
 	coop_prompt = ""
+	contextual_cycle = false
 	if not _is_initialized:
 		return
 
@@ -444,6 +447,8 @@ func _physics_process(delta: float) -> void:
 		var second: bool = target != null and target.is_in_group("stairs") and target.has_lower_exit()
 		if target is InteractiveHideSpot:
 			second = target.table_snack(self) != null
+		elif target and target.is_in_group("bucket_controls"):
+			second = target.can_choose_manual()
 		if second and _find_captured_sibling_in_range()==null:
 			_cancel_hyperfocus()
 			_handle_interact_action(true)
@@ -456,6 +461,9 @@ func _physics_process(delta: float) -> void:
 			_cycle_selected_trap()
 
 	if InputRouter.is_interact_just_pressed(character_id) and not qte_reserved:
+		if is_instance_valid(_manual):
+			_cancel_hyperfocus()
+			return
 		_cancel_hyperfocus()
 		_handle_interact_action()
 		if hide_motion:
@@ -1058,8 +1066,10 @@ func _handle_interact_action(secondary := false) -> void:
 					_taunt_time = 0.
 				if target.is_in_group("stairs"):
 					target.start_trip(self,secondary)
+				elif target.is_in_group("bucket_controls"):
+					target.start_pull(self,secondary)
 				target.update_use(self, 0.0)
-		elif nearest_interactable.interact(self) and not hide_motion and not is_busy:
+		elif nearest_interactable.interact(self) and not hide_motion and not is_busy and not is_hyperfocused:
 			_play_action_anim("interact", 0.38)
 		return
 
@@ -1133,7 +1143,7 @@ func _small_pickup() -> bool:
 
 
 func _busy_clip_for(target: InteractableBase) -> String:
-	if target is InteractiveEntry:
+	if target is InteractiveEntry or target.is_in_group("bucket_controls"):
 		return "Idle"
 	if target is InteractiveRug and character_id == InputRouter.CHAR_CONSTANTINO:
 		return "Crouch_Idle"
@@ -1279,6 +1289,10 @@ func _process_timed_action(delta: float) -> void:
 					var yaw := to_target.signed_angle_to(to_grip.normalized(),Vector3.UP)
 					to_target = to_target.rotated(Vector3.UP,yaw*approach)
 			velocity = (to_grip*rate).limit_length(_walk_speed)
+		if focus.is_in_group("bucket_controls"):
+			to_target = -focus.global_basis.z
+			var offset: Vector3 = focus.use_stance() - global_position
+			velocity = (offset.slide(Vector3.UP) * 19.).limit_length(_walk_speed)
 		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
 		if focus is InteractiveSnack:
 			to_target = -focus.global_basis.z*(1. if focus.snack_kind=="pizza" else -1.)
@@ -1416,17 +1430,20 @@ func _is_prompt_owner() -> bool:
 func _update_prompt_and_preview() -> void:
 	var captured_sibling: BaseCharacter = null if is_carrying_chair else _find_captured_sibling_in_range()
 	var nearest_interactable: InteractableBase = _find_nearest_interactable()
-
+	var prompt := ""
+	if captured_sibling != null:
+		prompt = tr("PROMPT_RESCUE_TWIN")
+	elif nearest_interactable != null:
+		prompt = nearest_interactable.get_prompt_text(self)
+	# X/Z/K deja de cambiar de trampa al ofrecer una segunda acción.
+	contextual_cycle = "[Z]" in prompt
 	if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
-		if captured_sibling != null:
-			coop_prompt = tr("PROMPT_RESCUE_TWIN")
-		elif nearest_interactable != null:
-			coop_prompt = nearest_interactable.get_prompt_text(self)
+		coop_prompt = prompt
 	if _is_prompt_owner() and EventBus != null:
 		if captured_sibling != null:
-			EventBus.interact_prompt_changed.emit(tr("PROMPT_RESCUE_TWIN"), captured_sibling.global_position + Vector3(0.0, 1.5, 0.0), true)
+			EventBus.interact_prompt_changed.emit(prompt, captured_sibling.global_position + Vector3(0.0, 1.5, 0.0), true)
 		elif nearest_interactable != null:
-			EventBus.interact_prompt_changed.emit(nearest_interactable.get_prompt_text(self), nearest_interactable.get_prompt_world_pos(), true)
+			EventBus.interact_prompt_changed.emit(prompt, nearest_interactable.get_prompt_world_pos(), true)
 		else:
 			EventBus.interact_prompt_changed.emit("", Vector3.ZERO, false)
 
@@ -2070,7 +2087,9 @@ func _direct_attention(delta: float, cfg: Dictionary, speed: float) -> void:
 		focus = _carrier_thief.global_position+Vector3.UP*1.53
 	elif is_hyperfocused:
 		# Alterna entre el modelo y el cuaderno en vez de dibujar mirando al vacío.
-		if is_instance_valid(_channel_target) and fmod(_channel_timer,1.08)<.37:
+		if is_instance_valid(_manual):
+			focus = _manual.page_center()
+		elif is_instance_valid(_channel_target) and fmod(_channel_timer,1.08)<.37:
 			focus = _channel_target.global_position+Vector3.UP*1.41
 			cfg.head_pitch_add -= .23
 		else:
@@ -2176,7 +2195,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 		elif jump.flight or jump.windup>0.:
 			_retarget_animator.set_locomotion(0.,0.)
 		elif is_hyperfocused:
-			_retarget_animator.set_locomotion(0.0, 0.0)
+			_retarget_animator.set_locomotion(h_speed if _manual else 0., 0.)
 		elif is_busy:
 			if _busy_item != null and _busy_item.is_in_group("stairs"):
 				_retarget_animator.set_locomotion(1.72,.07,.08)
@@ -2217,6 +2236,8 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 					if _busy_item.drawer:
 						bend = smoothstep(.04,.31,progress)*(1.-smoothstep(.78,1.,progress))*clampf(1.45-_busy_item.grip_position().y,.52,1.12)
 				_retarget_animator.set_locomotion(0.,bend*(.35 if _busy_item is InteractiveContainer and not searching else .88))
+			elif _busy_item and _busy_item.is_in_group("bucket_controls"):
+				_retarget_animator.set_locomotion(h_speed, .19 * _busy_item.pull)
 			elif packing:
 				_retarget_animator.set_locomotion(0.0, 1.0 - smoothstep(0.26, 0.56, progress))
 			else:
@@ -2292,7 +2313,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 		_direct_attention(delta,overlay_cfg,h_speed)
 		_retarget_animator.apply_overlay(delta, overlay_cfg)
 		if _notebook_prop != null and is_instance_valid(_notebook_prop):
-			_notebook_prop.visible = is_hyperfocused
+			_notebook_prop.visible = is_hyperfocused and not _manual
 
 		return
 
@@ -2439,7 +2460,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 	_pose_bone_chain("RightForeArm", r_arm_q, Quaternion(spine2_q * _anim_left_axis, r_elbow))
 
 	if _notebook_prop != null and is_instance_valid(_notebook_prop):
-		_notebook_prop.visible = is_hyperfocused
+		_notebook_prop.visible = is_hyperfocused and not _manual
 
 	if carried_chair_visual != null and is_carrying_chair:
 		carried_chair_visual.position.y = lerpf(carried_chair_visual.position.y, 0.56 - crouch_amt * 0.18 + step_lift * 1.2, blend_alpha)
@@ -2625,16 +2646,19 @@ func _trigger_ability_2() -> void:
 				EventBus.ability_state_changed.emit(character_id)
 
 
-func _start_hyperfocus(channel_type: String, duration: float, target: ThiefNovato) -> void:
+func _start_hyperfocus(channel_type: String, duration: float, target: ThiefNovato, manual: InteractableBase = null) -> void:
+	if is_instance_valid(_manual):
+		_cancel_hyperfocus()
 	is_hyperfocused = true
 	_focus_warned = false
 	_channel_type = channel_type
 	_channel_timer = maxf(0.2, duration)
 	_channel_target = target
+	_manual = manual
 	_set_trap_preview_visible(false)
 	if hyperfocus_visual != null:
 		hyperfocus_visual.visible = true
-	_set_pencil_in_hand(true)
+	_set_pencil_in_hand(not _manual)
 	if EventBus != null:
 		EventBus.ability_state_changed.emit(character_id)
 
@@ -2642,6 +2666,9 @@ func _start_hyperfocus(channel_type: String, duration: float, target: ThiefNovat
 func _cancel_hyperfocus() -> void:
 	if not is_hyperfocused:
 		return
+	if is_instance_valid(_manual):
+		_manual.cancel_use(self)
+	_manual = null
 	is_hyperfocused = false
 	_channel_type = ""
 	_channel_timer = 0.0
@@ -2697,13 +2724,18 @@ func _listen_in_focus() -> void:
 
 
 func _process_hyperfocus(delta: float) -> void:
-	velocity.x = move_toward(velocity.x, 0.0, _friction * delta)
-	velocity.z = move_toward(velocity.z, 0.0, _friction * delta)
-	move_and_slide()
-
 	if InputRouter.get_move_vector(character_id).length_squared() > 0.15:
 		_cancel_hyperfocus()
 		return
+
+	if _channel_type=="workshop_manual":
+		if not is_instance_valid(_manual) or not _manual.advance(self,delta):
+			_cancel_hyperfocus()
+			return
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, _friction * delta)
+		velocity.z = move_toward(velocity.z, 0.0, _friction * delta)
+		move_and_slide()
 
 	if _channel_type == "sketch" and not _can_sketch(_channel_target):
 		_cancel_hyperfocus()
@@ -2715,6 +2747,10 @@ func _process_hyperfocus(delta: float) -> void:
 
 	var done_type: String = _channel_type
 	var target: ThiefNovato = _channel_target
+	if done_type=="workshop_manual":
+		_manual.finish_reading(self)
+		_cancel_hyperfocus()
+		return
 	_cancel_hyperfocus()
 
 	if done_type == "materials":

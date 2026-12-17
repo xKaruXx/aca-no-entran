@@ -6,10 +6,12 @@ extends Node3D
 @onready var camera: Camera3D = $Camera3D
 
 var _targets: Array[BaseCharacter] = []
-var _right: SubViewportContainer
-var _secondary: SubViewport
+var _panes: Array[SubViewportContainer] = []
+var _left_camera: Camera3D
 var _other_camera: Camera3D
 var _split := false
+var _covered := false
+var _was_disabled := false
 var _base_size: float = 14.0
 var _min_size: float = 12.0
 var _max_size: float = 19.0
@@ -149,42 +151,72 @@ func _compute_desired_size() -> float:
 	return clampf(span + _coop_padding, _min_size, _max_size)
 
 
-# Cada hermano conserva su lado cuando se separan. El HUD queda encima de ambas cámaras.
+func _make_half(right: bool) -> Camera3D:
+	var panel := SubViewportContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.stretch = true
+	add_child(panel)
+	_panes.append(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if right:
+		panel.anchor_left = .5
+	else:
+		panel.anchor_right = .5
+	var half := SubViewport.new()
+	half.world_3d = get_viewport().world_3d
+	half.msaa_3d = get_viewport().msaa_3d
+	panel.add_child(half)
+	var eye := Camera3D.new()
+	eye.projection = camera.projection
+	eye.near = camera.near
+	eye.far = camera.far
+	eye.size = 10.5
+	half.add_child(eye)
+	eye.current = true
+	if right:
+		var seam := ColorRect.new()
+		seam.color = Color("#162536")
+		seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(seam)
+		seam.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		seam.offset_right = 4.0
+	return eye
+
+
+func _exit_tree() -> void:
+	if _covered:
+		get_viewport().disable_3d = _was_disabled
+
+
+# Conservar la proyección de la cámara principal para controles y etiquetas.
+# Sólo las mitades visibles dibujan el mundo 3D. El HUD sigue a ancho completo.
 func _update_coop_view() -> bool:
 	var separate := false
 	if not GameState.in_prologue and GameState.phase!=GameState.PHASE_MENU and _targets.size() == 2 and GameState.act > 1 and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL:
 		var distance := _focus_for(_targets[0]).distance_to(_focus_for(_targets[1]))
 		separate = distance > (10.0 if _split else 12.5)
-	if separate and not _right:
-		_right = SubViewportContainer.new()
-		_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_right.stretch = true
-		add_child(_right)
-		_right.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-		_right.anchor_left = 0.5
-		_secondary = SubViewport.new()
-		_secondary.world_3d = get_viewport().world_3d
-		_right.add_child(_secondary)
-		_other_camera = Camera3D.new()
-		_other_camera.projection = camera.projection
-		_other_camera.far = camera.far
-		_secondary.add_child(_other_camera)
-		_other_camera.current = true
-		var seam := ColorRect.new()
-		seam.color = Color("#162536")
-		seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_right.add_child(seam)
-		seam.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-		seam.offset_right = 4.0
+	if separate and _panes.is_empty():
+		_left_camera = _make_half(false)
+		_other_camera = _make_half(true)
 	if separate != _split:
 		_split = separate
-		_right.visible = separate
-		_secondary.render_target_update_mode = SubViewport.UPDATE_ALWAYS if separate else SubViewport.UPDATE_DISABLED
+		for panel in _panes:
+			panel.visible = separate
+	# La historieta del prólogo y el reencuentro tienen mundo y cámara propios.
+	# Coordinar ambos casos aquí evita volver a dibujar la casa al pasar
+	# directamente de la pantalla dividida a la última viñeta.
+	var covered := separate or GameState.in_prologue
+	if covered != _covered:
+		_covered = covered
+		if covered:
+			_was_disabled = get_viewport().disable_3d
+		get_viewport().disable_3d = covered or _was_disabled
 	if not separate:
 		return false
-	camera.size = 10.5
-	_other_camera.size = camera.size
+	camera.size = _left_camera.size
 	var rect := get_viewport().get_visible_rect().size
-	global_position = _focus_for(_targets[0]) * Vector3(1,0,1) + camera.basis.x * camera.size * rect.aspect() * 0.25
+	var focus := _focus_for(_targets[0]) * Vector3(1,0,1)
+	global_position = focus + camera.basis.x * camera.size * rect.aspect() * 0.25
+	_left_camera.global_transform = Transform3D(camera.basis, focus + camera.position)
 	_other_camera.global_transform = Transform3D(camera.basis, _focus_for(_targets[1]) * Vector3(1,0,1) + camera.position)
 	return true

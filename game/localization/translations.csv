@@ -1,4 +1,19 @@
 keys,es,en,pt_BR,ko,zh_CN,ja
+HINT_SERVICE_DOOR,Buscá el balde en el lavadero,Find the bucket in the laundry room,Procure o balde na lavanderia,세탁실에서 양동이 찾기,去洗衣房找水桶,洗濯室のバケツを探そう
+HINT_WORKSHOP_MANUAL,Máximo puede leer el manual en el garaje,Máximo can read the manual in the garage,Máximo pode ler o manual na garagem,막시모는 차고에서 설명서를 읽을 수 있어요,马克西莫可以去车库读手册,マキシモはガレージで手引きを読めるよ
+HINT_TIMED_BUCKET,El balde del lavadero ya tiene modo manual,The laundry bucket now has a manual mode,O balde da lavanderia já tem modo manual,세탁실 양동이를 직접 작동할 수 있어요,洗衣房的水桶现在可以手动控制了,洗濯室のバケツが手動で使えるよ
+PROMPT_READ_MANUAL,[E] Leer el manual de papá,[E] Read Dad's manual,[E] Ler o manual do papai,[E] 아빠의 설명서 읽기,[E] 读爸爸的手册,[E] パパの手引きを読む
+MANUAL_READING,Leyendo %d%% · Quedate quieto,Reading %d%% · Stay still,Lendo %d%% · Fique parado,읽는 중 %d%% · 가만히 있기,阅读中 %d%% · 别动,読書中 %d%% · 動かないで
+ONOM_BUCKET_LEARNED,¡Ya sé usar la polea!,I can work the pulley!,Aprendi a usar a roldana!,도르래 쓰는 법을 알았어!,我会用滑轮了！,滑車の使い方がわかった！
+PROMPT_BUCKET,[E] Preparar balde,[E] Set up bucket,[E] Preparar balde,[E] 양동이 준비,[E] 布置水桶,[E] バケツを仕掛ける
+PROMPT_BUCKET_CHOICE,Balde · [E] Auto [Z] Manual,Bucket · [E] Auto [Z] Manual,Balde · [E] Auto [Z] Manual,양동이 · [E] 자동 [Z] 수동,水桶 · [E] 自动 [Z] 手动,バケツ · [E] 自動 [Z] 手動
+PROMPT_BUCKET_DROP,[E] Soltar agua,[E] Release water,[E] Soltar água,[E] 물 쏟기,[E] 放水,[E] 水を落とす
+BUSY_BUCKET,Izando balde %d%%,Raising bucket %d%%,Erguendo balde %d%%,양동이 올리는 중 %d%%,吊起水桶 %d%%,バケツを上げる %d%%
+BUSY_BUCKET_DROP,Tirando %d%%,Pulling %d%%,Puxando %d%%,당기는 중 %d%%,拉动中 %d%%,引っ張る %d%%
+ONOM_BUCKET_READY,¡Listo! Al entrar…,Ready! When they enter…,Pronto! Quando entrarem…,준비 끝! 들어오면…,准备好了！等他们进来…,準備完了！入ってきたら…
+ONOM_BUCKET_WAIT,¡Yo elijo cuándo!,I'll pick the moment!,Eu escolho a hora!,타이밍은 내가 정해!,我来选时机！,タイミングは任せて！
+ONOM_BUCKET_MISS,¡Uy! ¡Le erré!,Oops! Missed!,Opa! Errei!,앗! 빗나갔어!,哎呀！没中！,あっ！外れた！
+ONOM_BUCKET,¡CHAPUZÓN!,SPLASH!,CHUÁÁ!,촤아악!,哗啦！,ザバーン！
 ONOM_TIIMO_COVER,¡Te cubro!,I've got you!,Te dou cobertura!,내가 막을게!,我来掩护！,ぼくが守る！
 ONOM_TIIMO_SCENT,¡Rastro! ¡Usá Chamuyo!,Scent! Lure now!,Rastro! Atraia agora!,냄새다! 지금 유인해!,闻到了！快引诱！,においだ！今おびき寄せて！
 ONOM_FULL_TEAM,¡Equipo completo!,Full team!,Equipe completa!,전원 집합!,全员出击！,全員集合！

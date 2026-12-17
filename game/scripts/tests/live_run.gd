@@ -22,6 +22,9 @@ var last_spawn := 0
 var last_loot := 0
 var report := {}
 var active := false
+var frames
+var retries := clampi(OS.get_environment("ANE_RETRIES").to_int(), 0, 3)
+var attempt := 1
 
 
 func _ready() -> void:
@@ -38,6 +41,12 @@ func _ready() -> void:
 	GameState._restore_campaign(saved)
 	main = preload("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	if OS.get_environment("ANE_FPS") == "1":
+		if DisplayServer.get_name() == "headless" or OS.get_cmdline_args().has("--disable-render-loop"):
+			_abort("Para medir FPS hace falta renderizar.")
+			return
+		frames = preload("res://scripts/tests/live_frames.gd").new()
+		frames.watch(main.get_node("CameraRig"))
 	director = main.get_node("WaveDirector")
 	players.assign([main.get_node("Characters/Maximo"),main.get_node("Characters/Constantino")])
 	InputRouter._pad_source = func(): return ONE if solo else TWO
@@ -50,6 +59,9 @@ func _ready() -> void:
 		player.setup(main,players,solo)
 	EventBus.trap_placed.connect(func(id,at,who): _record("placed",[id,who,at]))
 	EventBus.trap_triggered.connect(func(id,damage,_key,at): _record("triggers",[id,damage,at]))
+	EventBus.interactable_used.connect(func(id,_label,at):
+		if id in ["balde","workshop_manual"]:
+			_log("USE %s %s"%[id,at]))
 	EventBus.twin_captured.connect(func(id,_seconds): _record("captures",[id]))
 	EventBus.twin_rescued.connect(func(id,by): _record("rescues",[id,by]))
 	EventBus.twin_carry_freed.connect(func(id,why): _record("escapes",[id,why]))
@@ -79,6 +91,8 @@ func _ready() -> void:
 
 
 func _new_act() -> void:
+	if frames:
+		frames.reset()
 	started = Time.get_ticks_msec()
 	last_log = started
 	last_spawn = 0
@@ -149,21 +163,31 @@ func _xy(actor: Node3D) -> String:
 func _finish() -> void:
 	if player:
 		player.release()
-	report.merge({"act":GameState.act,"end":phase,"reason":GameState.finish_reason_key,
+	report.merge({"act":GameState.act,"attempt":attempt,"end":phase,"reason":GameState.finish_reason_key,
 		"stolen":GameState.stolen,"stolen_entries":GameState.stolen_entries,"limit":GameState.theft_limit(),"spawned":director._spawned_count,
 		"resolved":GameState.routed_thieves,"cleaned":GameState.cleanup_cleaned_mess,
 		"mess":GameState.cleanup_total_mess,"rank":GameState.final_rank,"xp":GameState.session_exp,
 		"pockets":[str(players[0].pocket_items),str(players[1].pocket_items)],
 		"batteries":[roundi(players[0].battery_level),roundi(players[1].battery_level)]})
+	if frames:
+		report.render = frames.results()
+		if not report.render.has("SIEGE"):
+			_abort("No se registraron fotogramas de la defensa.")
+			return
 	print("SUMMARY ",JSON.stringify(report))
 	while GameState.in_prologue:
 		await get_tree().process_frame
 	await get_tree().create_timer(1.2).timeout
-	if GameState.can_advance() and GameState.act<last:
+	var retry := GameState.phase == GameState.PHASE_DEFEAT and attempt <= retries
+	if retry or (GameState.can_advance() and GameState.act<last):
+		attempt = attempt + 1 if retry else 1
 		_new_act()
 		EventBus.restart_act_requested.emit()
 		active = true
 	else:
+		main.queue_free()
+		for i in 12:
+			await get_tree().process_frame
 		get_tree().quit(0)
 
 

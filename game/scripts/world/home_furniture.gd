@@ -23,9 +23,14 @@ const FLOATING := ["Galletita","PilaControl","DialRadio","PilasRepuesto","TapaJa
 
 
 static func _load_meshes() -> void:
+	if not meshes.is_empty():
+		return
+	# El catálogo es el único consumidor del GLB. Usar sus mallas directamente
+	# evita copiar todos los vértices y niveles de detalle al abrir la casa.
+	# Los acabados específicos de una instancia se aplican con overrides.
 	var library := preload("res://assets/models/props/hogar.glb").instantiate()
 	for source in library.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = source.mesh.duplicate()
+		var mesh: Mesh = source.mesh
 		for i in mesh.get_surface_count():
 			var base := mesh.surface_get_material(i) as StandardMaterial3D
 			if not base:

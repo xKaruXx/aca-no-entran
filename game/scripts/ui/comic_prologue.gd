@@ -19,6 +19,7 @@ const CAST := [
 const COLORS := {"CHAR_MAXIMO":Color("#68dbbc"),"CHAR_CONSTANTINO":Color("#ff8565"),
 	"PRO_MOM":Color("#ff9fb5"),"PRO_DAD":Color("#9ccfff"),"PRO_ROOKIE":Color("#b9adef")}
 
+static var _paper_dots: ArrayMesh
 var panel := 0
 var elapsed := 0.0
 var closed := false
@@ -175,15 +176,41 @@ func _speech(index: int) -> void:
 	draw_multiline_string(font,Vector2(872,y+114-height*.5+font.get_ascent(px)),line,HORIZONTAL_ALIGNMENT_LEFT,336,px,-1,INK)
 
 
+# Una sola malla para la trama impresa de todas las viñetas. Las coordenadas
+# locales del papel conservan el centrado y la escala al cambiar la ventana.
+static func _dots() -> ArrayMesh:
+	if _paper_dots:
+		return _paper_dots
+	var points := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var rim := PackedVector2Array()
+	for j in 12:
+		rim.append(Vector2(2,0).rotated(TAU*j/12.))
+	for x in range(0,1280,16):
+		for y in range(0,720,16):
+			if y < 105 or y > 613 or x < 50 or x > 802:
+				var first := points.size()
+				for offset in rim:
+					points.append(Vector2(x,y)+offset)
+				for j in range(1,rim.size()-1):
+					indices.append(first)
+					indices.append(first+j)
+					indices.append(first+j+1)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = indices
+	_paper_dots = ArrayMesh.new()
+	_paper_dots.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	return _paper_dots
+
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),INK)
 	var k := _scale_factor()
 	draw_set_transform(size*.5-Vector2(640,360)*k,0,Vector2.ONE*k)
 	draw_rect(Rect2(0,0,1280,720),Color("#1c223b"))
-	for x in range(0,1280,16):
-		for y in range(0,720,16):
-			if y < 105 or y > 613 or x < 50 or x > 802:
-				draw_circle(Vector2(x,y),2.0,Color("#303958"))
+	draw_mesh(_dots(),null,Transform2D.IDENTITY,Color("#303958"))
 	_box(Rect2(39,26,311,57),GOLD,6)
 	_text(Vector2(64,64),tr("EPI_DAY" if ending else "PRO_FRIDAY").to_upper()+"    /    "+hours[panel],27,INK)
 	_text(Vector2(860,67),tr("GAME_TITLE").to_upper(),33,PAPER)

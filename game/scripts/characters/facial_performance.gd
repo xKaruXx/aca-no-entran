@@ -178,6 +178,8 @@ func _make_shapes(base: ArrayMesh, bind_pose: Transform3D, p: Array, names: Arra
 		for i in points.size():
 			var v := bind_pose * points[i] * 1000.
 			var dy: float = (v.y-mouth[1])/mouth[4]
+			if dy <= -58. or v.z <= 0.:
+				continue
 			var lift := smoothstep(-58.,-30.,dy)
 			var forward := smoothstep(.12,.48,v.z/mouth[2])
 			var rigid := lift*forward
@@ -210,37 +212,42 @@ func _make_shapes(base: ArrayMesh, bind_pose: Transform3D, p: Array, names: Arra
 		arr[Mesh.ARRAY_VERTEX] = points
 		arr[Mesh.ARRAY_WEIGHTS] = weights_in_skin
 		var shapes: Array[Array] = []
-		for expression in names:
-			var vertices := points.duplicate()
-			for i in points.size():
-				var v := bind_pose * points[i]
-				var x: float = v.x-p[0]
-				var y: float = v.y
-				var half: float = p[1]
-				if absf(x)>half*2.18 or y<p[4]-.062 or y>p[3]+.05 or v.z<p[6]*.34:
-					continue
-				var mask := smoothstep(p[6]*.34,p[6]*.78,v.z)*(1.-smoothstep(half*1.32,half*2.18,absf(x)))
-				var ey: float = y-p[2]
-				var my: float = y-p[4]
-				var dist := absf(x)/half
-				# La ropa y el rostro comparten la misma malla de Tripo.
-				# Dejar quietos el pasamontañas, la montura y el ala del sombrero.
-				match id:
-					"ladron_acrobata":
-						mask *= smoothstep(.872,.886,y)*.64
-					"ladron_cerebro":
-						var lens := Vector2(absf(x)-.029,ey).length()
-						mask *= 1.-.88*smoothstep(.010,.017,lens)*(1.-smoothstep(.021,.029,lens))
-						mask *= 1.-smoothstep(.893,.904,y)
-					"ladron_jefe":
-						mask *= (1.-smoothstep(.811,.820,y))*.62
-				var eye := exp(-pow((dist-1.)/.67,2.)-pow(ey/(half*.54),2.))
-				var brow := exp(-pow((dist-.94)/.83,2.)-pow((y-p[3])/(half*.41),2.))
-				var jaw := exp(-pow(x/(p[5]*1.44),2.)-pow(my/.029,2.))
-				var end := smoothstep(.08,1.2,dist)
-				var corner := smoothstep(.08,1.,absf(x)/p[5])
-				var bias := clampf(x/half,-1.,1.)*style.z
-				var cheek := exp(-pow((dist-1.2)/.68,2.)-pow((my-.018)/.022,2.))
+		# Las distancias a cejas, ojos y mandíbula son comunes a los gestos.
+		# Recorrer la malla una sola vez al crear la cara de este personaje.
+		var poses: Array[PackedVector3Array] = []
+		for k in names.size():
+			poses.append(points.duplicate())
+		for i in points.size():
+			var v := bind_pose * points[i]
+			var x: float = v.x-p[0]
+			var y: float = v.y
+			var half: float = p[1]
+			if absf(x)>half*2.18 or y<p[4]-.062 or y>p[3]+.05 or v.z<p[6]*.34:
+				continue
+			var mask := smoothstep(p[6]*.34,p[6]*.78,v.z)*(1.-smoothstep(half*1.32,half*2.18,absf(x)))
+			var ey: float = y-p[2]
+			var my: float = y-p[4]
+			var dist := absf(x)/half
+			# La ropa y el rostro comparten la misma malla de Tripo.
+			# Dejar quietos el pasamontañas, la montura y el ala del sombrero.
+			match id:
+				"ladron_acrobata":
+					mask *= smoothstep(.872,.886,y)*.64
+				"ladron_cerebro":
+					var lens := Vector2(absf(x)-.029,ey).length()
+					mask *= 1.-.88*smoothstep(.010,.017,lens)*(1.-smoothstep(.021,.029,lens))
+					mask *= 1.-smoothstep(.893,.904,y)
+				"ladron_jefe":
+					mask *= (1.-smoothstep(.811,.820,y))*.62
+			var eye := exp(-pow((dist-1.)/.67,2.)-pow(ey/(half*.54),2.))
+			var brow := exp(-pow((dist-.94)/.83,2.)-pow((y-p[3])/(half*.41),2.))
+			var jaw := exp(-pow(x/(p[5]*1.44),2.)-pow(my/.029,2.))
+			var end := smoothstep(.08,1.2,dist)
+			var corner := smoothstep(.08,1.,absf(x)/p[5])
+			var bias := clampf(x/half,-1.,1.)*style.z
+			var cheek := exp(-pow((dist-1.2)/.68,2.)-pow((my-.018)/.022,2.))
+			for k in names.size():
+				var expression: String = names[k]
 				var delta := Vector3.ZERO
 				match expression:
 					"Habla":
@@ -271,7 +278,8 @@ func _make_shapes(base: ArrayMesh, bind_pose: Transform3D, p: Array, names: Arra
 				# Labios y ojos se articulan en Blender. Aquí sólo acompañan cejas,
 				# mejillas y mentón para evitar duplicar el desplazamiento.
 				var falloff := 1.-.94*maxf(eye,jaw)
-				vertices[i] += inv * (delta*mask*falloff)
+				poses[k][i] += inv * (delta*mask*falloff)
+		for vertices in poses:
 			var shape := []
 			shape.resize(Mesh.ARRAY_MAX)
 			shape[Mesh.ARRAY_VERTEX] = vertices

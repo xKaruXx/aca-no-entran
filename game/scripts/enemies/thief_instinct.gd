@@ -7,6 +7,7 @@ var _spots: Array[Dictionary] = []
 var _lifetime := 24.
 var _learning := .43
 var _nerves := .75
+var _strong := false
 var hearing := 1.
 var temper := 1.
 var caution := 0.
@@ -17,6 +18,7 @@ var _side := 1.
 
 
 func configure(id: String, variant: int) -> void:
+	_strong = id == "chorro_fuerte"
 	# El segundo novato mira más el piso. El primero se sobresalta y
 	# olvida antes. La burla desconcentra en particular al jefe y al fuerte.
 	match id:
@@ -149,7 +151,21 @@ func react(cfg: Dictionary, kind: String, elapsed: float, weight: float) -> void
 		"harina","gas":
 			pitch = .15*sin(elapsed*13.)
 			lean = .09*maxf(0.,sin(elapsed*13.))
+		"balde":
+			# Primero se sobresalta, deja quieta la cabeza para secarse
+			# los ojos y recién después vuelve a sacudir el agua.
+			var start := 1.-smoothstep(.21,.49,elapsed)
+			var shake := smoothstep(.18,.37,elapsed)*(1.-smoothstep(.62,.84,elapsed))
+			shake += smoothstep(2.08,2.28,elapsed)*(1.-smoothstep(2.59,2.84,elapsed))
+			var turn := sin(elapsed*18.)*shake
+			yaw = .48*turn+.23*sin(elapsed*6.)*smoothstep(2.66,2.94,elapsed)
+			pitch = .13-.46*start-.1*smoothstep(2.17,2.5,elapsed)
+			lean = .12-.39*start-.12*smoothstep(2.11,2.71,elapsed)
+			cfg.head_roll = .15*turn*pulse
+			cfg.chest_turn = -.1*turn*pulse
 	var intensity := pulse*(.7+.3*_nerves)
+	if kind == "balde" and _strong:
+		intensity = pulse*1.24
 	cfg.head_yaw_add = yaw*intensity
 	cfg.head_pitch_add = pitch*intensity
 	cfg.spine_lean_add = lean*intensity

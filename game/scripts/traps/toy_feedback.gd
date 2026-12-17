@@ -1,6 +1,7 @@
 extends Node3D
 ## El sonido y las partículas sobreviven al objeto consumido.
 static var sounds := {}
+static var _worker: Thread
 var elapsed := 0.0
 var duration := 0.8
 var burst: MeshInstance3D
@@ -19,18 +20,46 @@ const EFFECTS := {
 }
 
 
+# Construir una sola vez, sin nodos y sin tocar la caché del hilo principal.
+static func _make_bank() -> Dictionary:
+	var bank := {}
+	for id in EFFECTS:
+		bank[id] = _sound(id,EFFECTS[id][4])
+	for id in ["paso","paso_suave"]:
+		bank[id] = _sound(id,.8)
+	return bank
+
+
+static func prepare_audio() -> void:
+	if _worker or sounds.size() >= EFFECTS.size() + 2:
+		return
+	_worker = Thread.new()
+	if _worker.start(_make_bank,Thread.PRIORITY_LOW) != OK:
+		_worker = null
+
+
+static func collect_audio(leaving := false) -> void:
+	if _worker and (leaving or not _worker.is_alive()):
+		var bank: Dictionary = _worker.wait_to_finish()
+		_worker = null
+		sounds.merge(bank)
+
+
 func start(kind: String, at: Vector3, reach: float) -> void:
 	global_position = at
 	var effect: Array = EFFECTS.get(kind,[])
 	if not effect.is_empty(): duration = effect[4]
+	collect_audio()
+	# Una escena independiente o una activación inmediata no espera al banco.
 	if not sounds.has(kind):
-		sounds[kind] = _sound(kind)
-	var player := AudioStreamPlayer.new()
-	add_child(player)
-	player.stream = sounds[kind]
-	var impact := kind in ["pelota","paso","paso_suave"]
-	player.volume_db = -16. if kind == "paso_suave" else (-10. if impact else -7.)
-	player.play()
+		sounds[kind] = _sound(kind,duration)
+	if AudioServer.get_driver_name() != "Dummy":
+		var player := AudioStreamPlayer.new()
+		add_child(player)
+		player.stream = sounds[kind]
+		var impact := kind in ["pelota","paso","paso_suave"]
+		player.volume_db = -16. if kind == "paso_suave" else (-10. if impact else -7.)
+		player.play()
 	if effect.is_empty():
 		return
 	var size := reach if kind == "harina" else 1.
@@ -65,12 +94,12 @@ func _process(delta: float) -> void:
 		burst.set_instance_shader_parameter("phase",f)
 
 
-func _sound(id: String) -> AudioStreamWAV:
+static func _sound(id: String, seconds: float) -> AudioStreamWAV:
 	var clip := AudioStreamWAV.new()
 	clip.format = AudioStreamWAV.FORMAT_16_BITS
 	clip.mix_rate = 16000
 	var pcm := PackedByteArray()
-	var n := int(clip.mix_rate*(duration-.09))
+	var n := int(clip.mix_rate*(seconds-.09))
 	pcm.resize(n*2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 173

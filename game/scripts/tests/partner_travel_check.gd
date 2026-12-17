@@ -102,6 +102,14 @@ func _garage() -> void:
 
 
 func _sideboard() -> void:
+	# La maceta y el perchero son cilíndricos. La celda alcanzable más cercana
+	# tiene que dejar espacio para el cuerpo al acercarse a cada uno.
+	for id in ["EmptyFlowerPot","CoatRack"]:
+		var shape := house.art.get_node("Furniture/"+id+"/Collision") as CollisionShape3D
+		var center := shape.global_position * Vector3(1,0,1)
+		var clearance := (shape.shape as CylinderShape3D).radius + (m.collision_shape.shape as CapsuleShape3D).radius
+		var route: PackedVector3Array = house.path(Vector3(-1.5,0,0),center)
+		check(not route.is_empty() and route[-1].distance_to(center)>=clearance,"margen de paso junto a "+id)
 	# En la otra cara del muro, comprobar el camino desde el hueco del
 	# aparador hasta el living y hasta el portón, también de regreso.
 	var aisle := Vector3(7.6,0,-3.6)

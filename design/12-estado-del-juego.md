@@ -8,7 +8,7 @@ Revisión del 16 de diciembre de 2026. La [guía de la defensa](09-acto-1-y-defe
 | --- | --- | --- |
 | Caballito | Jugable en cocina y garaje. Un gemelo se sube a los hombros del otro para alcanzar el estante. | `twin_synergy_check` y `lift_approach_check`. |
 | Campana anti-hiperfoco | Jugable. Constantino hace de vigía durante el armado de Máximo. Tiimo también puede alertarlo. | `lookout_check`. |
-| Chamuyo y emboscada | Jugable. El señuelo de Constantino conduce a una trampa de Máximo. Se admite un remate durante la recarga con línea de visión. | `campaign_check`, `traps_check`. Falta una polea de disparo manual. |
+| Chamuyo y emboscada | Jugable. El señuelo de Constantino conduce a una trampa de Máximo. Se admite un remate durante la recarga con línea de visión. | `campaign_check`, `traps_check` y `bucket_check`. El balde de servicio admite activación manual después de leer en el garaje. |
 | Linterna y armado | Jugable. El haz de Máximo sobre las manos de Constantino reduce el tiempo mientras lo alumbra. | `pair_synergy_check` comprueba iluminación parcial y obstrucción. |
 | Walkie en tándem | Jugable. Tiimo transporta el walkie y puede dejarlo en el lugar de la emboscada. Puede llevar también un estuche de pilas en un viaje aparte. | `tiimo_play_check`, `dog_courier_check` y `battery_event_check`. |
 | Rescate | Jugable. El mapa marca la ruta hacia el cautivo. Ambos pueden desatar al otro. Desde vínculo 2, Tiimo puede cubrirlos. | `rescue_map_check`, `rescue_motion_check` y `rescue_cover_check`. |
@@ -26,8 +26,8 @@ En 1P, el control pasa a Constantino al terminar el dibujo. En 2P, el nombre del
 | [01 · Historia](01-historia-y-mundo.md) | Seis viñetas 3D, salida de los padres, apagón, seis actos, cinco intermedios, tormenta y reunión familiar. | Revisar la continuidad de los diálogos y la puesta en escena al cerrar la campaña. |
 | [02 · Personajes](02-personajes-y-enemigos.md) | Dos gemelos intercambiables, Tiimo jugable desde vínculo 2, dos novatos distintos y cinco incorporaciones. | Medir con jugadores cuándo conviene tomar el control de Tiimo o dejarlo vigilar. |
 | [03 · Modalidades](03-modalidades-y-mecanicas.md) | Solitario con compañero, cooperativo local, pantalla dividida, cuaderno y pausa por jugador. | Tercer jugador, cola de órdenes y sesión de red completa. La LAN actual interpola posiciones de gemelos. Faltan enemigos, inventario, eventos, trampas y resultados sincronizados. |
-| [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. | Unificar el orden narrativo. Faltan balde con polea, manguera, silueta de papá, auto manejable y susto propio del sótano. El auto a control remoto actual es botín. |
-| [05 · Progresión](05-progresion-y-habilidades.md) | Compras por personaje, cuatro archivos de campaña, vínculo, piezas y recetas habilitadas por acto. | Manuales, recuerdos, aprendizaje por fallos y recompensas específicas. Revisar el tope de puntos antes de agregar más EXP. El vínculo mínimo depende del acto desbloqueado. |
+| [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. El balde funciona en la puerta del lavadero. | Falta su variante de escalera. Quedan pendientes el orden narrativo, la manguera, la silueta de papá, el auto manejable y el susto del sótano. El auto a control remoto actual es botín. |
+| [05 · Progresión](05-progresion-y-habilidades.md) | Compras por personaje, cuatro archivos de campaña, vínculo, piezas y recetas habilitadas por acto. El manual de papá habilita la polea por partida. | Faltan otras recetas, recuerdos, aprendizaje por fallos y recompensas específicas. Revisar el tope de puntos antes de agregar más EXP. El vínculo mínimo depende del acto desbloqueado. |
 | [06 · Economía y eventos](06-economia-eventos-y-ux.md) | Falsa alarma de auto, regreso breve de luz, visitas, pilas bajas, limpieza, nota y controles por dispositivo. El mapa indica repuestos y Tiimo puede llevar una recarga. | Las [diez figuritas](09-acto-1-y-defensa.md#álbum-de-la-noche) se guardan por partida local. Para el repartidor se usa el ventanal. La nota S usa limpieza, robos, capturas y expulsiones. Falta integración con Steam. |
 | [07 · Arquitectura](07-arquitectura-tecnica.md) | Godot 4.7, configuración en JSON, escenas separadas, navegación con AStarGrid2D por planta. | Validar red y publicación. Quedan pendientes salas, plataformas y pruebas con otras máquinas. |
 | [08 · Plano](08-plano-casa.html) y [09 · Defensa](09-acto-1-y-defensa.md) | [Plano cargado por el juego](../game/config/house_plan.json), accesos, escalera compartida y conducto. El compañero de 1P puede reencontrarse por la escalera. | Seguir midiendo los recorridos entre pisos y la legibilidad de avisos con jugadores humanos. |
@@ -53,6 +53,17 @@ En la primera tanda, el acto 6 cooperativo terminó con tres robos. En la primer
 El piloto se quedó entre el auto y la pared durante una limpieza. Se movieron el auto y el aparador 25 cm cada uno, junto con sus colisiones, para dejar una celda de navegación libre de cada lado del muro. La prueba de ida y vuelta cruzó la puerta del comedor en ambos sentidos y en la primera repetición solitaria del acto 3 con el auto corregido se completaron las tres tareas de limpieza.
 
 Con la semilla 7615 también se probó enviar a Constantino a cubrir avisos de otra planta en el acto 6. En esa comparación anterior al ajuste del aparador, los dos recorridos cooperativos terminaron con tres robos. Cambiar el reparto entre pisos redujo los escapes de 15 a 3. El piloto puede insistir en ir derecho cuando un objetivo está a menos de 1,15 m detrás de una pared. La prueba específica del pasillo verifica el trayecto pasando por la puerta.
+
+### Segunda prueba del lavadero
+
+El 16 de diciembre se compararon dos recorridos del acto 2 en Normal, a velocidad real, con la semilla 7615 y mandos simulados. Para repetir el segundo, usá la escena `live_run.tscn` con `ANE_POLICY=bucket`, `ANE_ACT=2`, `ANE_END=2`, `ANE_DIFF=banda_del_barrio`, `ANE_SEED=7615` y `ANE_PLAYERS=1` o `2`.
+
+| Modo | Asedio de referencia | Asedio pasando por el balde | Resultado en ambos recorridos |
+| --- | --- | --- | --- |
+| Solitario | 44,05 s | 41,47 s | S · 0 robos · 0 capturas |
+| Cooperativo local | 53,37 s | 29,19 s | S · 0 robos · 0 capturas |
+
+En ambas visitas al lavadero, Máximo accionó el tirador a los 11 segundos de preparación. El tercer ladrón entró por Servicio y perdió 38 de moral. El recorrido también cambia qué provisiones recogen y qué otras trampas usan. Una semilla no permite atribuir la diferencia de tiempos sólo al balde ni justificar un cambio de dificultad. La variante manual, el derrame fallido, el reparto de experiencia y la interrupción de la lectura se ejercitan aparte en `bucket_check`, `workshop_manual_check` y `water_reaction_check`.
 
 ## Prioridades para la próxima prueba con jugadores
 

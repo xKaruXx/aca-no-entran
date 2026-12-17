@@ -312,6 +312,13 @@ func _ride(sk: Skeleton3D) -> void:
 		yaw = (.13 if driver else -.12)*sin(t*1.88)-facing*1.22
 		_rotate_global(sk,sk.find_bone("Spine"),Quaternion(axis_up,-facing*.43))
 		_rotate_global(sk,sk.find_bone("Chest"),Quaternion(axis_up,-facing*.59))
+	var take_wheel := (1.-absf(facing))*(1.-pull)
+	if driver and not van:
+		# Cuando papá vuelve a tomar el volante después del saludo, el
+		# hombro derecho queda corto. Acercar el tronco sin estirar el brazo.
+		var lean := .075*smoothstep(.65,1.,take_wheel)
+		_rotate_global(sk,_bones.Spine,Quaternion(axis_left,lean))
+		_rotate_global(sk,_bones.Head,Quaternion(axis_left,-lean*.74))
 	var pitch := -.104+nod*(1. if not driver else .46)
 	_rotate_global(sk,sk.find_bone("Head"),Quaternion(axis_up,yaw)*Quaternion(axis_left,pitch))
 	var forward := axis_front.rotated(axis_up,facing*.61)
@@ -337,11 +344,10 @@ func _ride(sk: Skeleton3D) -> void:
 		if driver:
 			var offset := Vector3(s*.154,.104,.037) if van else Vector3(-s*.163,.112,-.035)
 			var tangent := Vector3(-s*.104,.154,.055) if van else Vector3(s*.112,.163,-.051)
-			var weight := (1.-absf(facing))*(1.-pull)
 			var center := wheel*offset
 			var bar := wheel.basis*tangent.normalized()*.056
 			var rim := Solid.capsule(center-bar,center+bar,(.026 if van else .022)*wheel.basis.x.length())
-			contacts[side] = {"target":center,"weight":weight,"grip":"wheel","axis":bar,"solid":rim}
+			contacts[side] = {"target":center,"weight":take_wheel,"grip":"wheel","axis":bar,"solid":rim}
 			hands[side].contact(sk,self,contacts[side])
 	if not van and local_time>=DEPART-LEAD-.55:
 		var beat := sin(7.15*t+(0. if driver else 1.2))

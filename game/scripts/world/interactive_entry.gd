@@ -169,6 +169,12 @@ func start_passage(thief: ThiefNovato) -> bool:
 	return true
 
 
+func inbound_progress() -> float:
+	if is_instance_valid(_passenger) and _passenger.state == ThiefNovato.State.BREACHING and _passenger._crossing:
+		return _passenger._cross_progress
+	return 0.
+
+
 func end_passage(thief: ThiefNovato) -> void:
 	if _passenger == thief:
 		_passenger = null

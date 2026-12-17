@@ -72,6 +72,6 @@ func advance(clock: float, dt: float) -> float:
 			turn = i
 			stream = clip
 			var seek := maxf(0.,(at-start[i])/rate)
-			if seek<clip.get_length():
+			if seek<clip.get_length() and AudioServer.get_driver_name() != "Dummy":
 				play(seek)
 	return next

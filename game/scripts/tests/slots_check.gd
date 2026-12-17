@@ -65,7 +65,8 @@ func _snapshot() -> Dictionary:
 		"act":GameState.unlocked_act,"xp":GameState.session_exp,
 		"difficulty":GameState.selected_difficulty,"notebook":ProgressionManager.notebook_data(),
 		"tutorial":ConfigLoader.game_config.tutorial.enabled,"done":GameState.tutorial_completed_once,
-		"bond":GameState.tiimo_bond_points,"level":GameState.tiimo_bond_level
+		"bond":GameState.tiimo_bond_points,"level":GameState.tiimo_bond_level,
+		"polea":GameState.knows_bucket_control
 	}
 
 
@@ -102,6 +103,7 @@ func _check_legacy() -> void:
 	check(GameState.progress_file==base and GameState.has_campaign,"archivo original en el espacio uno")
 	check(GameState.select_slot(1) and GameState.act==4 and GameState.session_exp==0,"continuar formato original")
 	check(GameState.tiimo_bond_level==2 and ProgressionManager.get_available_points("maximo")==2,"recuperar hitos originales")
+	check(not GameState.knows_bucket_control,"partida anterior al manual")
 	snapshots[1] = _snapshot()
 
 
@@ -122,6 +124,8 @@ func _create_slot(slot: int) -> void:
 	for act in range(1,slot):
 		GameState.act = act
 		GameState.reset_for_act1()
+		if act == 3:
+			check(GameState.learn_bucket_control() and not GameState.learn_bucket_control(),"lectura única en la cuarta partida")
 		GameState.finish_act(true,"slots_check")
 	GameState.reset_for_act1(true)
 	check(GameState.save_campaign() and GameState.unlocked_act==slot,"guardar nivel %d"%slot)

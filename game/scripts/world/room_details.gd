@@ -254,7 +254,7 @@ func _machine(root: Node3D, device: String, x: float, z: float) -> void:
 
 func primary_rooms(root: Node3D) -> void:
 	_music_table(root,"Gramofono",-1.53,-5.49)
-	_music_table(root,"Minutero",6.22,-5.52)
+	_music_table(root,"Minutero",7.46,-1.78,-PI*.5)
 
 
 func _string_lights(root: Node3D, p: Vector3) -> void:
@@ -341,8 +341,9 @@ func _details(root: Node3D,id: String,d: float) -> void:
 			wind_up(unit,"Minutero",Vector3(0,.685,.157))
 			_lamp(root,Vector3(5.3,2.54,4.24),true)
 		"lavadero":
-			_machine(root,"Compresor",1.12,.56)
-			_lamp(root,Vector3(3.27,2.47,3.28),true)
+			# Dejar libre el rincón del tirador de la puerta de servicio.
+			_machine(root,"Compresor",2.51,.56)
+			_lamp(root,Vector3(3.64,2.47,4.83),true)
 		"baño","aseo":
 			_lamp(root,Vector3(1.61,2.49,.84),true)
 			HOME_ART.spawn(root,"Ducha",Vector3(.147,0,d*.5-.96))
@@ -452,7 +453,10 @@ func dress(root: Node3D,id: String,w: float,d: float) -> void:
 				art._add_potted_plant(root,"Fern",Vector3(w-.43,0,d-.49),1.1)
 			art._add_potted_plant(root,"Fern",Vector3(.46,0,d-.48),1.18)
 		"lavadero":
-			clothesline = HOME_ART.spawn(root,"Tendedero",Vector3(.076,0,0))
+			# Contra la pared sobre el cesto. Desde la cámara isométrica se
+			# ven el balde en reposo y los pies de quien cruza la puerta.
+			clothesline = HOME_ART.spawn(root,"Tendedero",Vector3(-4.,0,7.04))
+			clothesline.rotation.y = PI*.5
 			clothesline.scale.x = .764
 			_place(root,"Cesto",.64,5.26,Vector3(.61,.81,.61))
 			HOME_ART.spawn(root,"ColganteVerde",Vector3(.45,1.05,5.95))

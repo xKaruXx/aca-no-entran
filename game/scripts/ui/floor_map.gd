@@ -418,6 +418,8 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 			var box := Rect2(r.x,r.z,r.width,r.depth)
 			var room_name := tr("ROOM_"+str(r.id).to_upper())
 			_text(_projection*box.get_center(),room_name,13 if room_name.length()>8 else 15,Color.WHITE)
+	if large and f == 0 and rescue.is_empty() and warning_index < 0:
+		_draw_workshop(twins)
 	for entry in house.gateways.values():
 		var p: Vector3 = entry.global_position
 		if house.floor_number(p) != f:
@@ -478,6 +480,39 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 		draw_circle(point,6.5,INK,true,-1,true)
 		draw_circle(point,5.5,COLORS[i],true,-1,true)
 		draw_string(_font,point+Vector2(-6,4),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,12,11,INK)
+
+
+# En el plano grande sólo se marcan objetos disponibles. Los avisos
+# de llegada y rescate conservan prioridad sobre estas dos pistas.
+func _draw_workshop(twins: Array) -> void:
+	if GameState.phase not in [GameState.PHASE_PREP,GameState.PHASE_SIEGE]:
+		return
+	var first := _focus(twins[0])
+	var second := _focus(twins[1])
+	var a := _projection * Vector2(first.x,first.z)
+	var b := _projection * Vector2(second.x,second.z)
+	var manual := get_tree().get_first_node_in_group("workshop_manual") as Node3D
+	if manual and not GameState.knows_bucket_control:
+		var pos := manual.global_position
+		var p := _clear_position(_projection*Vector2(pos.x,pos.z),a,b,true)
+		draw_circle(p,11.,INK,true,-1,true)
+		for side in [-1.,1.]:
+			var edge := p + Vector2(7.*side,-1.5)
+			var page := PackedVector2Array([p+Vector2(0,-4),edge+Vector2(0,-4),edge+Vector2(0,5),p+Vector2(0,5)])
+			draw_colored_polygon(page,Color("#fff1c7"))
+		draw_line(p+Vector2(0,-5),p+Vector2(0,5),Color("#965a37"),1.7,true)
+		draw_line(p+Vector2(4,-5),p+Vector2(4,1),Color("#db4746"),2.,true)
+	var bucket := get_tree().get_first_node_in_group("bucket_controls") as Node3D
+	if bucket and bucket.has_water():
+		var pos := bucket.global_position
+		var p := _projection*Vector2(pos.x,pos.z) + _projection.basis_xform(Vector2.LEFT).normalized()*14.
+		p = _clear_position(p,a,b,true)
+		draw_circle(p,10.,INK,true,-1,true)
+		var color := GOLD if bucket.manual else Color("#5ee1fb")
+		draw_arc(p,5.,PI,TAU,12,color,1.6,true)
+		var rim := PackedVector2Array([Vector2(-6,-1),Vector2(6,-1),Vector2(4,6),Vector2(-4,6)])
+		draw_colored_polygon(Transform2D(0.,p)*rim,color)
+		draw_line(p+Vector2(-6,-1),p+Vector2(6,-1),Color.WHITE,1.8,true)
 
 
 func _cell_pins(player: int, shared: bool) -> Array:

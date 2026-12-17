@@ -26,6 +26,11 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 		var grab := _touch(handle, "pinch", weight, x, strap)
 		grab.precision = true
 		cfg.contacts = {"Right": grab}
+	elif actor.is_hyperfocused and is_instance_valid(actor._manual):
+		var reading := smoothstep(.24,.33,actor._manual.progress)*(1.-smoothstep(.82,.90,actor._manual.progress))
+		cfg.look_ahead = 1.-reading
+		cfg.hyperfocus_blend *= reading
+		cfg.contacts = actor._manual.hand_contacts(actor)
 	elif actor.is_hyperfocused and actor._notebook_prop:
 		_sketch(actor,cfg)
 	elif actor.hide_motion and actor.hide_motion.crawl>.01:
@@ -70,6 +75,17 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 	elif item is InteractiveBackpack and item._visual:
 		var bag := item._visual.get_node_or_null("StyledVisual/Mochila") as Node3D
 		cfg.contacts = _bag((bag if bag else item._visual).global_transform,p)
+	elif item and item.is_in_group("bucket_controls"):
+		var axis := item.global_basis.x
+		var at: Vector3 = item.grip_position()
+		var bar := Solid.capsule(at - axis * .083, at + axis * .083, .019)
+		var reach := smoothstep(.09, .33, p) * (1. - smoothstep(.81, .992, p))
+		var rest: Vector3 = item.brace_position()
+		cfg.contacts = {
+			"Right": _touch(at, "hold", reach, axis, bar),
+			"Left": _touch(rest, "support", reach, axis, Solid.ball(rest, .046), -item.global_basis.z)
+		}
+		cfg.contacts.Right.precision = true
 	elif item is InteractiveRadio and item.dial:
 		var dial: Transform3D = item.dial.global_transform
 		# Perilla de 4 cm de profundidad, con el indicador girando sobre Z.

@@ -589,7 +589,12 @@ func _build_belts() -> void:
 
 
 func _hands_busy(actor: BaseCharacter) -> bool:
-	return actor and actor._busy_item and (actor._busy_item.is_in_group("team_lifts") or actor._busy_item.is_in_group("twin_handoffs"))
+	if not actor:
+		return false
+	if is_instance_valid(actor._manual):
+		return true
+	var item := actor._busy_item
+	return item and (item.is_in_group("team_lifts") or item.is_in_group("twin_handoffs") or item.is_in_group("bucket_controls"))
 
 
 func _lift_hint(actor: BaseCharacter) -> String:
@@ -616,7 +621,7 @@ func _refresh_belts() -> void:
 		var belt: Dictionary = _belts[cid]
 		var hint := _lift_hint(actor)
 		var lifting := _hands_busy(actor)
-		belt.info.visible = not lifting or not hint.is_empty()
+		belt.info.visible = not (lifting or actor.contextual_cycle) or not hint.is_empty()
 		var selected := "silla" if actor.is_carrying_chair else actor.selected_trap_id
 		var caption := tr("HUD_TRAP_LABEL")
 		var index := 0 if cid == InputRouter.CHAR_MAXIMO else 1
@@ -725,7 +730,7 @@ func _update_tips(delta: float) -> void:
 		if not label.visible:
 			continue
 		var actor := _find_twin(cid)
-		if _hands_busy(actor):
+		if _hands_busy(actor) or (actor and actor.contextual_cycle and not courier):
 			label.hide()
 			continue
 		var owner_name := "P%d" % (int(tip.index)+1) if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL else tr("CHAR_"+str(cid).to_upper())
@@ -873,10 +878,11 @@ func _refresh_dynamic() -> void:
 			if scraps and scraps.is_in_group("remnants"):
 				_cycle_hint.text = tr("WORKBENCH_HINT") % [InputRouter.key_hint("maximo","Z","K","X"), InputRouter.key_hint("maximo","E","L","A"), scraps.get_prompt_text(maximo).trim_prefix("[E] "), maximo.spare_parts]
 	_cycle_hint.visible = not coop or _cycle_hint.text != normal_hint
-	if _hands_busy(maximo):
+	var active := maximo if active_id == InputRouter.CHAR_MAXIMO else _find_twin(active_id)
+	if _hands_busy(active) or (active and active.contextual_cycle):
 		_cycle_hint.hide()
 	if not coop:
-		var hint := _lift_hint(_find_twin(active_id))
+		var hint := _lift_hint(active)
 		if hint:
 			_cycle_hint.text = hint
 			_cycle_hint.show()
@@ -1138,10 +1144,19 @@ func _refresh_banner() -> void:
 	_banner_pill.text = pill_text
 	_banner_pill_panel.visible = not pill_text.is_empty()
 	_banner_sub.get_parent().visible = not _compact_coop or not _arrival.visible
+	if phase == GameState.PHASE_PREP and not GameState.preparation_locked():
+		if _compact_coop:
+			objective = _banner_title.text
+		var elapsed := GameState.preparation_seconds(GameState.act) - prep_remaining
+		if elapsed >= 1.5 and elapsed < 10.:
+			if GameState.act == 2:
+				objective = tr("HINT_SERVICE_DOOR")
+			elif GameState.act >= 3 and not GameState.knows_bucket_control:
+				objective = tr("HINT_WORKSHOP_MANUAL")
+			elif GameState.act == 3:
+				objective = tr("HINT_TIMED_BUCKET")
 	if _compact_coop:
 		_banner_objective.position.y = 63. if _banner_pill_panel.visible else (56. if _arrival.visible else 36.)
-		if phase == GameState.PHASE_PREP and not GameState.preparation_locked():
-			objective = _banner_title.text
 		_banner_objective.text = objective
 		return
 	_banner_objective.text = objective

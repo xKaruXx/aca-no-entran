@@ -22,6 +22,7 @@ var target := [null,null]
 var alarm: InteractiveEntry
 var alarm_until := 0.
 var cover := OS.get_environment("ANE_POLICY")=="cover"
+var try_bucket := OS.get_environment("ANE_POLICY")=="bucket"
 var last_drop := [0.,0.]
 
 
@@ -222,6 +223,17 @@ func _prepare(p: int) -> void:
 			waited[p] = 0.
 		return
 	steps[p] = 2
+	# Recorrido alternativo reproducible. Se llega desde el comedor, sin
+	# cambiar las rutas elegidas por los ladrones ni su tiempo de entrada.
+	if try_bucket and p == 0 and GameState.act >= 2 and w._prep_remaining > 27.:
+		var bucket := main.get_tree().get_first_node_in_group("bucket_controls")
+		if bucket and bucket.stage == bucket.Stage.REST:
+			if actor._find_nearest_interactable() == bucket:
+				_move(p,Vector3.ZERO)
+				_tap(p,JOY_BUTTON_A)
+			else:
+				_walk(p,bucket.use_stance(),.25)
+			return
 	if GameState.act>1 and w._prep_remaining>18. and actor.pocket_items.size()<2 and _restock(p,9.):
 		return
 	if solo and steps[1-p]<2 and not twins[1-p].pocket_items.is_empty() and clock>switch_at:

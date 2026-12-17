@@ -1,6 +1,7 @@
 extends Node3D
 ## Orquesta el flujo del Acto 1 (PREP -> SIEGE -> VICTORY/DEFEAT), spawn afuera de entradas y trampas.
 
+const TRAP_FEEDBACK := preload("res://scripts/traps/toy_feedback.gd")
 const CLEANUP_MESS_SCRIPT := preload("res://scripts/world/interactive_cleanup_mess.gd")
 
 @export var trap_scene: PackedScene
@@ -35,6 +36,7 @@ var _route_markers_root: Node3D = null
 var _route_reveal_remaining: float = 0.0
 var _wave_roster: Array[String] = []
 var _type_spawn_counts: Dictionary = {}
+var _pending_model := ""
 var house: Node3D
 var _approaches: Array = []
 var _is_ready: bool = false
@@ -55,6 +57,7 @@ func _ready() -> void:
 		push_error("[WaveDirector] FAIL FAST: Faltan referencias a contenedores en escena.")
 		return
 
+	TRAP_FEEDBACK.prepare_audio()
 	_rebuild_house()
 	_load_wave_config()
 	_cache_initial_spawns()
@@ -190,6 +193,7 @@ func _begin_siege() -> void:
 func _schedule_next() -> void:
 	if _spawned_count>=_thieves_to_spawn:
 		return
+	_request_next_model()
 	_announced = false
 	var diff := ConfigLoader.get_difficulty(GameState.selected_difficulty)
 	var gap := float(diff.get("entry_gap_seconds",15.))
@@ -211,6 +215,31 @@ func _schedule_next() -> void:
 	_spawn_timer = clampf(_spawn_timer,_spawn_interval,maxf(_spawn_interval,(GameState.siege_remaining-24.)/pending))
 
 
+# Leer sólo el próximo modelo durante la preparación o entre dos entradas.
+# Todavía no se instancia ningún ladrón ni se inicia su IA o su linterna.
+func _request_next_model() -> void:
+	if _spawned_count >= _wave_roster.size() or not _pending_model.is_empty():
+		return
+	var id := _wave_roster[_spawned_count]
+	var path := ThiefNovato.model_path_for(ConfigLoader.get_enemy_config(id), _type_spawn_counts.get(id, 0))
+	if not path.is_empty() and ResourceLoader.exists(path):
+		if ResourceLoader.load_threaded_request(path,"PackedScene") == OK:
+			_pending_model = path
+
+
+func _take_model() -> PackedScene:
+	if _pending_model.is_empty():
+		return null
+	var path := _pending_model
+	_pending_model = ""
+	return ResourceLoader.load_threaded_get(path) as PackedScene
+
+
+func _exit_tree() -> void:
+	_take_model()
+	TRAP_FEEDBACK.collect_audio(true)
+
+
 func _spawn_next_thief() -> void:
 	if thief_scene == null:
 		return
@@ -229,6 +258,7 @@ func _spawn_next_thief() -> void:
 		var thief_typed: ThiefNovato = thief_node as ThiefNovato
 		thief_typed.enemy_id = enemy_type
 		thief_typed.model_variant_index = variant_idx
+		thief_typed.prepared_model = _take_model()
 	_enemies_container.add_child(thief_node)
 
 	var wp_start: int = (idx * 2) % max(1, _patrol_waypoints.size())
@@ -304,6 +334,11 @@ func _on_difficulty_changed(_diff_key: String) -> void:
 
 
 func _on_phase_changed(new_phase: String) -> void:
+	# Abandonar/reiniciar un acto también debe soltar su solicitud de carga.
+	if new_phase != GameState.PHASE_SIEGE:
+		_take_model()
+	if new_phase == GameState.PHASE_PREP:
+		_request_next_model()
 	if new_phase == GameState.PHASE_CLEANUP:
 		_start_express_cleanup()
 

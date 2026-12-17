@@ -101,6 +101,9 @@ func _ready() -> void:
 	var comic = hud._comic
 	var sampled := false
 	var probe := 0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(get_viewport().disable_3d, "sólo se dibuja el escenario de la viñeta")
 	for frame in 3700:
 		await get_tree().process_frame
 		if not is_instance_valid(comic):
@@ -160,5 +163,8 @@ func _ready() -> void:
 		check(contacts[handle]<.004,"contacto %s a %.4f m"%[handle,contacts[handle]])
 	check(previous!=null and previous.get_ref()==null and hud._comic==null,"liberar el prólogo")
 	check(not GameState.in_prologue and starts==1 and GameState.phase==GameState.PHASE_PREP,"paso único a la preparación")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(not get_viewport().disable_3d, "al salir del cómic se dibuja la casa")
 	print("CHECKS ",checks," ERRORS ",errors)
 	get_tree().quit(1 if errors else 0)

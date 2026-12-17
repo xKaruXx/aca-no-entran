@@ -8,6 +8,11 @@ const HEAD_RADIUS := {
 	"ladron_novato_1":.073, "ladron_novato_2":.076, "ladron_salame_1":.084,
 	"ladron_fuerte_1":.068, "ladron_acrobata":.055, "ladron_cerebro":.061, "ladron_jefe":.070,
 }
+# Inclinación de la palma en la sien según la apertura del pulgar de cada guante.
+const EAR_TILT := {
+	"ladron_novato_1":-.40, "ladron_novato_2":-.14, "ladron_salame_1":-.52,
+	"ladron_fuerte_1":.54, "ladron_acrobata":-.40, "ladron_cerebro":-.52, "ladron_jefe":.16,
+}
 
 
 static func _contact(point: Vector3, weight: float, grip: String, axis: Vector3, normal: Vector3, solid: Solid = null) -> Dictionary:
@@ -53,7 +58,15 @@ static func entry(t: ThiefNovato, cfg: Dictionary) -> void:
 			cfg.head_pitch_add = -.08
 		return
 	var p := gate.opening_fraction()
-	_hands(t,cfg,gate.hand_contacts(t,p,"breach"))
+	var grips := gate.hand_contacts(t,p,"breach")
+	if gate.is_door and not gate.is_barricaded and not gate.is_latched and grips.Right.grip=="push":
+		# El guante ancho necesita sitio para la palma antes de cerrar los dedos.
+		# El primer novato pasa los dedos más allá del centro del picaporte.
+		if t.enemy_id in ["chorro_fuerte","chorro_jefe"]:
+			grips.Right.target -= grips.Right.normal*.020
+		elif t.enemy_id=="chorro_novato" and t.model_variant_index%2==0:
+			grips.Left.target = grips.Left.solid.pose.origin
+	_hands(t,cfg,grips)
 	var push := sin(t._work_phase)
 	if gate.is_barricaded or gate.is_latched:
 		var draw := pow(.5+.5*push,2.)
@@ -81,7 +94,7 @@ static func carry(t: ThiefNovato, cfg: Dictionary) -> void:
 	var torso := Solid.box(chest.translated_local(Vector3.DOWN*.03),Vector3(.232,.156,.158))
 	var reach := smoothstep(.01,.16,t._lift_elapsed)
 	var scoop := 1.-smoothstep(.15,.49,t._lift_elapsed)
-	cfg.spine_lean_add = .09 + .17*scoop
+	cfg.spine_lean_add = .09 + .34*scoop
 	cfg.head_pitch_add = .10 + .17*scoop
 	# Tomar por los costados debajo de los brazos, con los pulgares hacia arriba.
 	var grips := {}
@@ -93,7 +106,9 @@ static func carry(t: ThiefNovato, cfg: Dictionary) -> void:
 		var p := t._seat_progress
 		var bind := smoothstep(.29,.51,p)
 		var wrap := smoothstep(.43,.98,p)*3.
-		cfg.spine_lean_add = .17+.04*bind*sin(wrap*TAU)
+		cfg.spine_lean_add = .17+.04*bind*sin(wrap*TAU)+.19*(1.-smoothstep(.12,.32,p))
+		if t.enemy_id in ["chorro_acrobata","chorro_fuerte"]:
+			cfg.spine_lean_add += .11*bind
 		cfg.head_pitch_add = .22
 		# Cada vuelta sube desde el suelo. Las manos ajustan el último lazo que
 		# llegó al asiento y pasan al siguiente sólo cuando éste alcanza el torso.
@@ -122,8 +137,12 @@ static func carry(t: ThiefNovato, cfg: Dictionary) -> void:
 				# Sólo el tramo de cuerda que rodean los dedos, no el hueco del aro.
 				var span := plane*tangent*.046
 				hand.grip = "rope"
+				hand.wrap = true
+				# Rodear la cuerda por debajo con las yemas y dejar el pulgar
+				# arriba al cambiar de vuelta, sin meter la mano en el torso.
+				hand.rim = true
 				hand.axis = ring.global_basis*(plane*tangent)
-				hand.normal = -radial
+				hand.normal = (-radial+Vector3.UP*.33).normalized()
 				hand.solid = _tube(ring,center-span,center+span,cord)
 				hand.obstacles = [torso]
 	_hands(t,cfg,grips)
@@ -141,6 +160,7 @@ static func pack_distance(t: ThiefNovato) -> float:
 	# las rodillas, sobre el suelo hay que agacharse más cerca del objeto.
 	if prop:
 		match String(prop.name):
+			"Joyero": return .50
 			"Herramientas","Camping","Bici": return .42
 			"Consola","Canasto","AutoRC": return .475
 	return .565
@@ -148,6 +168,16 @@ static func pack_distance(t: ThiefNovato) -> float:
 
 static func pack_crouch(t: ThiefNovato) -> float:
 	var prop := _prop(t)
+	if prop and prop.name==&"Joyero":
+		# Los modelos altos necesitan mantener las rodillas flexionadas
+		# hasta transferir el peso a la bolsa, en especial el Fuerte.
+		match t.enemy_id:
+			"chorro_novato": return .49
+			"chorro_cerebro": return .58
+			"chorro_acrobata": return .67
+			"chorro_jefe": return .76
+			"chorro_fuerte": return .78
+		return .65
 	var target := prop.to_global(prop.get_aabb().get_center()) if prop else t.loot.global_position
 	var low := 1.-smoothstep(.24,.78,target.y-t.global_position.y)
 	return lerpf(.61+.39*low,.44,smoothstep(.8,1.,t._stealing/t.PACK_SECONDS))
@@ -157,6 +187,17 @@ static func restore_loot(t: ThiefNovato) -> void:
 	if is_instance_valid(t._lifted_prop):
 		t._lifted_prop.transform = t._prop_rest
 	t._lifted_prop = null
+
+
+# Altura de entrega del objeto a la bolsa. Los brazos más cortos necesitan
+# el relevo más arriba para no perder el apoyo con la mano derecha.
+static func sack_start(t: ThiefNovato) -> Vector3:
+	match t.enemy_id:
+		"chorro_novato":
+			return SACK_START+Vector3(0.,.045,.055) if t.model_variant_index%2==1 else SACK_START+Vector3(0.,.018,.02)
+		"chorro_fuerte": return SACK_START+Vector3(0.,.16,.04)
+		"chorro_acrobata": return SACK_START+Vector3(0.,.095,.06)
+	return SACK_START
 
 
 static func _lift_loot(t: ThiefNovato, prop: MeshInstance3D, lift: float) -> void:
@@ -169,8 +210,9 @@ static func _lift_loot(t: ThiefNovato, prop: MeshInstance3D, lift: float) -> voi
 	var start := t.loot.global_transform*t._prop_rest
 	var bounds := prop.get_aabb()
 	var center := bounds.get_center()
-	var into_bag := t.visual_root.to_global(SACK_START+Vector3.UP*.045)
-	var path := (start*center).lerp(into_bag,lift)+Vector3.UP*(.16*sin(PI*lift))
+	var into_bag := t.visual_root.to_global(sack_start(t)+Vector3.UP*.045)
+	var arc := .09 if prop.name==&"Joyero" else .16
+	var path := (start*center).lerp(into_bag,lift)+Vector3.UP*(arc*sin(PI*lift))
 	var size := bounds.size*start.basis.get_scale()
 	var width := size[size.max_axis_index()]
 	var fold := lerpf(1.,minf(1.,.28/maxf(.01,width)),smoothstep(.68,1.,lift))
@@ -288,6 +330,11 @@ static func pack(t: ThiefNovato, cfg: Dictionary) -> void:
 	var normal := t.visual_root.global_basis.z
 	var lift := smoothstep(.8,1.,p)
 	var prop := _prop(t)
+	var jewel := prop != null and prop.name==&"Joyero"
+	# Si retoma la tarea a mitad de movimiento, apoyar ambas manos
+	# en los laterales antes de despegar el joyero del banco.
+	if jewel:
+		lift *= smoothstep(2.85,3.65,t._work_phase)
 	if prop and lift>0.:
 		_lift_loot(t,prop,lift)
 	var grips := {}
@@ -297,6 +344,9 @@ static func pack(t: ThiefNovato, cfg: Dictionary) -> void:
 		var reach := smoothstep(.01+offset,.08+offset,p)
 		if prop:
 			var search := .21*s*sin(t._work_phase*.66)*(1.-lift)
+			if jewel:
+				reach *= smoothstep(.40,2.85,t._work_phase)
+				search *= .16
 			grips[arm] = _loot_contact(prop,side*s,normal,reach,search)
 			grips[arm].wrap = true
 		else:
@@ -306,30 +356,65 @@ static func pack(t: ThiefNovato, cfg: Dictionary) -> void:
 	cfg.head_pitch_add = .39-.16*lift
 	var low := 1.-smoothstep(.24,.73,float(grips.Left.target.y)-t.global_position.y)
 	cfg.spine_lean_add = lerpf(.24+.45*low,.01,lift)
+	if jewel:
+		# El clip agachado ya curva la espalda. Enderezar el pecho antes del
+		# alzado y dejar el espejo libre incluso con visera o sombrero.
+		cfg.brace_lid = smoothstep(0.,1.2,t._work_phase)
+		cfg.spine_lean_add = lerpf(-.62,-.68,smoothstep(.05,.50,lift))
+		cfg.head_pitch_add = lerpf(.25,.18,lift)
+		# La derecha queda en el lateral más alejado para esta orientación.
+		# Ajustar el apoyo en el espacio de la caja, no en ejes del escenario.
+		match t.enemy_id:
+			"chorro_fuerte":
+				cfg.spine_lean_add -= .075
+				grips.Right.target += prop.global_basis*Vector3(0.,-.011,-.006)
+			"chorro_acrobata":
+				var transfer := smoothstep(.56,.9,lift)
+				cfg.spine_lean_add += .16*transfer
+				grips.Right.target -= prop.global_basis.y*(.033*transfer)
+			"chorro_jefe":
+				grips.Right.target += prop.global_basis.y*.022
 	_hands(t,cfg,grips)
 
 
 static func sack(t: ThiefNovato, cfg: Dictionary, delta: float, walking: bool) -> void:
-	# Delante del cuerpo, por el costado y finalmente sobre el hombro.
+	# Mantener la lazada dentro del alcance de cada brazo al pasar la bolsa al hombro.
 	t._sack_lift = minf(1.,t._sack_lift+delta/.69)
 	var p := smoothstep(.0,1.,t._sack_lift)
 	var sway := sin(t._step_phase)*.043
 	var height: float = t.collision_shape.shape.height
-	var rest := Vector3(-.285+sway,height*.62+.019*absf(sway/.043),.31)
-	t._bag.position = SACK_START.lerp(rest,p)+Vector3(-.383,.22,0)*sin(PI*p)
+	var arc := Vector3(-.185,.31,-.035)
+	var turn := PI
+	var short_reach := t.enemy_id=="chorro_novato" and t.model_variant_index%2==1
+	if short_reach:
+		arc = Vector3(-.115,.275,.02)
+		turn -= .23
+	elif t.enemy_id=="chorro_fiambre":
+		arc.x = -.115
+		turn -= .30
+	elif t.enemy_id=="chorro_fuerte":
+		arc = Vector3(-.185,.25,.025)
+		turn += .12
+	var rest := Vector3(-.27+sway,height*.62+.019*absf(sway/.043),.31)
+	t._bag.position = sack_start(t).lerp(rest,p)+arc*sin(PI*p)
 	t._bag.rotation = Vector3(-1.01*p,sway,(.12+sway)*p)
+	t._bag.rotate_object_local(Vector3.UP,turn)
 	t._bag.scale = Vector3.ONE*lerpf(.47,1.,smoothstep(0.,.36,p))
 	if walking:
 		# La derecha acompaña el fondo sólo al alzar. La izquierda conserva el nudo.
 		var axis := t._bag.global_basis.orthonormalized()
-		# La palma rodea el cuello de la bolsa con sus tres vueltas de cordón.
-		var knot := t._bag.to_global(Vector3(-.115,.295,.012))
+		# Tramo exterior de la lazada elíptica de Bolsa en muebles_blender.py.
+		# El cuello ancho y las tres vueltas de cuerda bloquean la mano.
+		var knot := t._bag.to_global(Vector3(.195,.279,.036))
+		var loop := _tube(t._bag,Vector3(.194,.257,.036),Vector3(.194,.301,.036),.011)
 		var neck := _tube(t._bag,Vector3.UP*.269,Vector3.UP*.314,.115)
-		var grips := {"Left":_contact(knot,1.,"rope",axis.y,axis.x,neck)}
+		var grips := {"Left":_contact(knot,1.,"rope",axis.y,-axis.x,loop)}
+		grips.Left.wrap = true
+		grips.Left.obstacles = [neck]
 		var brace := 1.-smoothstep(.04,.31,p)
 		if brace > .0:
 			var body := Solid.ball(t._bag.to_global(Vector3.DOWN*.088),t._bag.global_basis.y.length()*.284)
-			var at := t._bag.to_global(Vector3(.264,-.13,.096))
+			var at := t._bag.to_global(Vector3(-.242,-.051,-.145) if short_reach or t.enemy_id=="chorro_fuerte" else Vector3(-.264,-.13,-.096))
 			grips.Right = _contact(at,brace,"support",axis.y,-body.normal(at),body)
 		_hands(t,cfg,grips)
 		cfg.spine_lean_add = .132
@@ -401,6 +486,12 @@ static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary
 	if t._toy_reaction == "harina":
 		var wipe := sin(t._hop_elapsed*7.8+s)
 		radial = (basis.z+basis.x*s*(.54+.33*wipe)+basis.y*(.28+.23*wipe)).normalized()
+	elif t._toy_reaction == "balde":
+		# De la esquina interior del ojo hacia la sien y la mejilla. Cada
+		# mano barre su propio lado aun cuando se sacude la cabeza.
+		var wipe := .5-.5*cos((t._hop_elapsed-.81)*8.9+s*.65)
+		var eye := Vector3(profile[0]+s*profile[1]*(.98+.87*wipe),profile[2]+.006-.019*wipe,profile[6])
+		radial = center.direction_to(frame*eye)
 	elif t._toy_reaction == "gas":
 		var mouth := frame*Vector3(profile[0],profile[4],profile[6])
 		radial = center.direction_to(mouth)
@@ -408,12 +499,16 @@ static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary
 	var grip := _contact(at,weight,"support",basis.y,-radial,skull)
 	grip.follow_bone = "Head"
 	grip.follow_offset = at-pose.origin
+	if t._toy_reaction in ["alarma","ruido"]:
+		grip.ear_center = pose.affine_inverse()*center
+		grip.ear_tilt = EAR_TILT[t._face.id]
 	return grip
 
 
 static func react(t: ThiefNovato, cfg: Dictionary) -> void:
 	var time := t._hop_elapsed
-	var weight := smoothstep(0.,.12,time)*float(cfg.reaction_weight)
+	var raise_time := .22 if t._toy_reaction in ["alarma","ruido"] else .12
+	var weight := smoothstep(0.,raise_time,time)*float(cfg.reaction_weight)
 	var front := -t.visual_root.global_basis.z
 	var grips := {}
 	for arm in ["Left","Right"]:
@@ -421,6 +516,19 @@ static func react(t: ThiefNovato, cfg: Dictionary) -> void:
 		var out := -t.visual_root.global_basis.x*s
 		var grip := {"grip":"open","weight":weight}
 		match t._toy_reaction:
+			"balde":
+				var phase := time+.065*s
+				var wipe := smoothstep(.49,.86,phase)*(1.-smoothstep(1.88,2.2,phase))
+				if wipe > 0. and HEAD_RADIUS.has(t._face.id) and t._bone_indices.has("Head"):
+					grip = _face_contact(t,s,weight*wipe)
+				else:
+					# Levanta los brazos del susto, después escurre los guantes.
+					var flinch := 1.-smoothstep(.19,.49,phase)
+					var flick := smoothstep(2.2,2.39,phase)*(1.-smoothstep(2.66,3.06,phase))
+					var height: float = t.collision_shape.shape.height
+					var lift := .51+.24*flinch+.067*flick*sin(phase*20.)
+					var pos := t.global_position+Vector3.UP*(height*lift)+out*(.42+.13*flinch)+front*.28
+					grip = _contact(pos,weight*(flinch+flick),"open",out,front)
 			"red":
 				var net := t._net as Net
 				var caught := smoothstep(.23,.46,time)*smoothstep(.38,.54,t._state_timer)

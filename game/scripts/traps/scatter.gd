@@ -14,6 +14,25 @@ var trail: Skating
 var _dry_scale := 1.
 
 
+# Geometría y vidrio comunes. Color, movimiento y tamaño son por instancia.
+static var _sphere := _make_sphere()
+
+
+static func _make_sphere() -> SphereMesh:
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	sphere.radius = 1
+	sphere.height = 2
+	var glass := StandardMaterial3D.new()
+	glass.vertex_color_use_as_albedo = true
+	glass.roughness = 0.16
+	glass.clearcoat_enabled = true
+	glass.clearcoat = 0.7
+	sphere.material = glass
+	return sphere
+
+
 func build(kind: String, radius: float, precise: bool) -> void:
 	careful = precise
 	if kind in ["bloques","alarma","harina","red"]:
@@ -34,21 +53,10 @@ func build(kind: String, radius: float, precise: bool) -> void:
 		pool.position.y = 0.019
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(pool)
-	var sphere := SphereMesh.new()
-	sphere.radial_segments = 12
-	sphere.rings = 6
-	sphere.radius = 1
-	sphere.height = 2
-	var glass := StandardMaterial3D.new()
-	glass.vertex_color_use_as_albedo = true
-	glass.roughness = 0.16
-	glass.clearcoat_enabled = true
-	glass.clearcoat = 0.7
-	sphere.material = glass
 	batch = MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_colors = true
-	batch.mesh = sphere
+	batch.mesh = _sphere
 	batch.instance_count = 42 if soap else 32
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = batch

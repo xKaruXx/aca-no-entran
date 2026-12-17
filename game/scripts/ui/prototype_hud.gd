@@ -1299,7 +1299,7 @@ func _on_onomatopoeia_requested(text_key: String, world_pos: Vector3, accent_col
 	var announcement := text_key in ["EVENT_CAR", "EVENT_PASS", "EVENT_POWER"]
 	var half := get_viewport().get_visible_rect().size.x*.5
 	var right := false
-	# El área derecha del viewport principal queda tapada por la segunda cámara.
+	# La proyección principal sólo representa a P1 en su mitad izquierda.
 	# Volver a proyectar únicamente si el suceso no aparece en el encuadre de P1.
 	if not announcement and is_split_screen() and (screen_pos.x >= half or screen_pos.x < 0 or not cam.is_position_in_frustum(world_pos)):
 		var other: Camera3D = _rig._other_camera

@@ -25,11 +25,32 @@ var dropped := false
 var fall_time := 0.
 
 
-func _batch(mesh: PrimitiveMesh, count: int) -> MultiMesh:
+# Las posiciones Verlet y sus lotes son propios de cada red. Sólo se
+# comparten las dos mallas que nunca cambian al estirarse las cuerdas.
+static var _pieces := _make_pieces()
+
+
+static func _make_pieces() -> Array[PrimitiveMesh]:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.roughness = .86
-	mesh.material = material
+	var thread := CylinderMesh.new()
+	thread.height = 1.
+	thread.top_radius = 1.
+	thread.bottom_radius = 1.
+	thread.radial_segments = 6
+	thread.rings = 0
+	thread.material = material
+	var bead := SphereMesh.new()
+	bead.height = 2.
+	bead.radius = 1.
+	bead.radial_segments = 8
+	bead.rings = 4
+	bead.material = material
+	return [thread,bead]
+
+
+func _batch(mesh: PrimitiveMesh, count: int) -> MultiMesh:
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_colors = true
@@ -68,19 +89,8 @@ func cast_from(center: Vector3, skeleton: Skeleton3D, stature: float) -> void:
 				edges.append(Vector2(i,(row+1)*N+posmod(j+(-1 if row%2==0 else 1),N)))
 			if row==0 or row==ROWS-1:
 				edges.append(Vector2(i,row*N+(j+1)%N))
-	var thread := CylinderMesh.new()
-	thread.height = 1.
-	thread.top_radius = 1.
-	thread.bottom_radius = 1.
-	thread.radial_segments = 6
-	thread.rings = 0
-	cords = _batch(thread,edges.size())
-	var bead := SphereMesh.new()
-	bead.height = 2.
-	bead.radius = 1.
-	bead.radial_segments = 8
-	bead.rings = 4
-	knots = _batch(bead,COUNT)
+	cords = _batch(_pieces[0],edges.size())
+	knots = _batch(_pieces[1],COUNT)
 	for i in edges.size():
 		var rim := int(edges[i].x/N)==int(edges[i].y/N)
 		cords.set_instance_color(i, Color("#e49745") if rim else Color("#8ccbb9" if i%2 else "#d0e5be"))

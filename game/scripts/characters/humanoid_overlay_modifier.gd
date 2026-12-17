@@ -60,6 +60,7 @@ var taunt := 0.
 
 var stride := 0.0
 var spine_lean: float = 0.0
+var brace_lid := 0.
 ## Inclinación lateral (rad) hacia adentro de la curva; la pone HumanoidAnimator.
 var turn_lean: float = 0.0
 
@@ -79,7 +80,7 @@ var _bone_axis: Dictionary = {}
 func setup_from_skeleton(skel: Skeleton3D) -> void:
 	for side in ["Left","Right"]:
 		hands[side] = Hand.new(skel,side)
-	for b: String in ["Hips", "Spine", "Chest", "Head", "LeftShoulder", "RightShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+	for b: String in ["Hips", "Spine", "Chest", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
 			"RightUpperArm", "RightLowerArm", "RightHand", "RightMiddleProximal",
 			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]:
 		var idx: int = skel.find_bone(b)
@@ -108,6 +109,7 @@ func apply_config(delta: float, cfg: Dictionary) -> void:
 	contacts = cfg.get("contacts",{})
 	holding_torch = cfg.get("holding_torch",false)
 	var a: float = clampf(12.0 * delta, 0.0, 1.0)
+	brace_lid = cfg.get("brace_lid",move_toward(brace_lid,0.,delta*6.))
 	flashlight = lerpf(flashlight, float(cfg.get("flashlight_blend", 0.0)), a)
 	carry = lerpf(carry, maxf(float(cfg.get("carry_chair_blend", 0.0)), float(cfg.get("carry_twin_blend", 0.0))), a)
 	held = lerpf(held, 1.0 if cfg.get("held", false) else 0.0, a)
@@ -379,6 +381,18 @@ func _process_modification_with_delta(delta: float) -> void:
 			var turn := Quaternion(wrist.direction_to(knuckle),desired)
 			_rotate_global(skel,_bones.RightHand,Quaternion.IDENTITY.slerp(turn,fl))
 
+	# Con las dos manos en un objeto abierto, acompañar el alcance con las
+	# clavículas sin empujar la cabeza hacia la tapa.
+	if brace_lid>.001 and _bones.has("Neck"):
+		_rotate_global(skel,_bones.Neck,Quaternion(L,-.72*brace_lid))
+		for side in ["Left","Right"]:
+			if not _bones.has(side+"Shoulder") or not contacts.has(side) or contacts[side].get("grip")!="box":
+				continue
+			var origin := skel.get_bone_global_pose(_bones[side+"Shoulder"]).origin
+			var arm := skel.get_bone_global_pose(_bones[side+"UpperArm"]).origin
+			var reach := origin.direction_to(skel.to_local(contacts[side].target))
+			var turn := Quaternion(origin.direction_to(arm),reach)
+			_rotate_global(skel,_bones[side+"Shoulder"],Quaternion.IDENTITY.slerp(turn,.56*brace_lid))
 	var pitch: float = head_pitch + hyperfocus * 0.32 * (1.-show_page)
 	if look_ahead > .01 and _bones.has("Head"):
 		# Compensar la inclinación que ya traen la carrera y el agachado del clip.
@@ -394,6 +408,38 @@ func _process_modification_with_delta(delta: float) -> void:
 		body_contacts.arms(skel,self,delta)
 
 
+# La palma mira hacia la oreja y los dedos apuntan hacia la sien. Resolver
+# en el marco de la cabeza ya animada para acompañar sus sacudidas.
+func _cover_ear(sk: Skeleton3D, hand: Hand, c: Dictionary) -> void:
+	if c.weight<=.001 or hand.joints.is_empty():
+		return
+	var idx: int = _bones.Head
+	var pose := sk.get_bone_global_pose(idx)
+	var basis := (pose*sk.get_bone_global_rest(idx).affine_inverse()).basis.orthonormalized()
+	var outward := basis.x*hand.sign_x
+	var up := (basis.y-basis.z*.62).normalized()
+	var skull := sk.to_global(pose*Vector3(c.ear_center))
+	c.solid.pose.origin = skull
+	c.normal = -(sk.global_basis.orthonormalized()*outward)
+	c.target = skull-c.normal*c.solid.radius
+	var wrist := sk.to_local(c.target)+(outward*.26-up*.69)*hand.length
+	c.pole = outward*.29-up
+	_grip(sk,hand.side,wrist,c.pole,c.weight)
+	var across := (hand.sign_x*up.cross(outward)+outward*float(c.ear_tilt)).normalized()
+	var wanted := Basis(across,up,across.cross(up))
+	var turn := (wanted*hand.frame(sk).transposed()).orthonormalized().get_rotation_quaternion()
+	_rotate_global(sk,hand.wrist,Quaternion.IDENTITY.slerp(turn,c.weight))
+	hand.pose(sk,"open",c.weight)
+	# Algunos guantes traen el pulgar opuesto en reposo. Abrirlo para que
+	# no sea lo único que toque la cabeza cuando se apoya la palma.
+	if mini(hand.joints[0],hand.joints[2])<0:
+		return
+	var base := sk.get_bone_global_pose(hand.joints[0]).origin
+	var tip := sk.get_bone_global_pose(hand.joints[2]).origin
+	var open := Quaternion(base.direction_to(tip),(across+up*.87-outward*.14).normalized())
+	_rotate_global(sk,hand.joints[0],Quaternion.IDENTITY.slerp(open,c.weight))
+
+
 func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
 	# El alcance se reparte entre ambas clavículas antes de resolver los brazos.
 	# Inclinar el torso sólo si la mano y el brazo no alcanzan por sí solos.
@@ -402,6 +448,8 @@ func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
 	var pinching := ""
 	for arm in contacts:
 		var c: Dictionary = contacts[arm]
+		if c.has("ear_center"):
+			continue
 		if c.has("follow_bone") and _bones.has(c.follow_bone):
 			# Un apoyo en la cara acompaña el último giro de cabeza. Evitar
 			# que la compensación de alcance mueva su propio objetivo.
@@ -469,7 +517,10 @@ func _pose_hands(sk: Skeleton3D, light: float, delta: float) -> void:
 		if held>.01:
 			hand.pose(sk,"fist",held*(.75+.22*sin(held_time*7.)))
 		if contacts.has(side):
-			hand.contact(sk,self,contacts[side])
+			if contacts[side].has("ear_center"):
+				_cover_ear(sk,hand,contacts[side])
+			else:
+				hand.contact(sk,self,contacts[side])
 		hand.guide(sk,self,delta,contacts.has(side) and contacts[side].has("target") and contacts[side].get("weight",1.)>.01)
 		if contacts.has(side) and contacts[side].has("solid"):
 			hand.physics.resolve(sk,hand,self,contacts[side])

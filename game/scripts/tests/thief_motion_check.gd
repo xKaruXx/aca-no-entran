@@ -49,6 +49,18 @@ func touching(overlay, grip: String) -> bool:
 	return pressing(overlay,"Left",grip) and pressing(overlay,"Right",grip)
 
 
+func covers_ears(overlay) -> bool:
+	if not touching(overlay,"support"):
+		return false
+	# Tocar la esfera no basta si un brazo cruza la cara hacia la otra oreja.
+	for side in ["Left","Right"]:
+		var contact: Dictionary = overlay.contacts[side]
+		var offset: Vector3 = palm(side)-contact.solid.pose.origin
+		if offset.normalized().dot(-contact.normal)<.8:
+			return false
+	return true
+
+
 func shot(id: String, focus: Vector3, yaw: float = 46.) -> void:
 	if output.is_empty():
 		return
@@ -153,11 +165,8 @@ func _ready() -> void:
 		check(overlay.guarding>.25 and t.torch_lit(),"retoma la marcha "+t.enemy_id)
 		check(curl("Right")>1. and curl("Left")<1.,"envuelve la linterna y relaja la otra mano "+t.enemy_id)
 		await shot("paso_"+str(i),t.global_position)
-		if i == 0:
-			await capture_test(t,m)
-			await reactions(t)
-		if i == 1 or i == 3:
-			await pack_test(t,main.get_node("WaveDirector").house)
+		await capture_test(t,m)
+		await reactions(t,i==0)
 		if i == 2:
 			var point := t.global_position + Vector3.BACK*1.92
 			dog.global_position = point
@@ -167,6 +176,7 @@ func _ready() -> void:
 			await frames(32)
 			check(is_instance_valid(t._slice) and t._slice.global_position.distance_to(point)<.13,"caída del fiambre")
 			dog.global_position = Vector3(6,0,4)
+		await pack_test(t,main.get_node("WaveDirector").house)
 		t.queue_free()
 		await frames(3)
 	EventBus.return_to_menu_requested.emit()
@@ -182,10 +192,17 @@ func capture_test(t: ThiefNovato, m: BaseCharacter) -> void:
 	m.global_position = t.global_position+Vector3.BACK*.81
 	t._begin_grab_twin(m)
 	await frames(10)
-	await shot("alzar",t.global_position,74.)
-	await frames(26)
-	await shot("sostener",t.global_position,79.)
 	var overlay := t._retarget_animator.overlay
+	var suffix := "" if t._face.id=="ladron_novato_1" else "_"+t._face.id
+	await shot("alzar"+suffix,t.global_position,74.)
+	# Comprobar el alzado desde el apoyo inicial, antes de que se estabilicen
+	# ambos brazos. La postura al final del movimiento ya daba bien sola.
+	var held := touching(overlay,"box")
+	for frame in 26:
+		await frames(1)
+		held = held and touching(overlay,"box")
+	check(held,"contacto continuo al alzar "+t._face.id)
+	await shot("sostener"+suffix,t.global_position,79.)
 	check(m.is_being_carried and not t._hand_flashlight.visible,"agarrar al gemelo con las dos manos")
 	check(pressing(overlay,"Left","box"),"apoyo izquierdo")
 	check(pressing(overlay,"Right","box"),"apoyo derecho")
@@ -193,28 +210,52 @@ func capture_test(t: ThiefNovato, m: BaseCharacter) -> void:
 	t._begin_carrying_twin()
 	await frames(55)
 	check(t._seating and m._sitting_down and overlay.take_reach>.95,"ajuste junto al asiento")
-	check(touching(overlay,"rope"),"dedos en el lazo de la silla")
-	await shot("sentar",t.global_position,82.)
+	check(touching(overlay,"rope"),"dedos en el lazo de la silla "+t._face.id)
+	await shot("sentar"+suffix,t.global_position,82.)
 	await frames(43)
 	check(m.is_captured and overlay.take_reach<.01,"soltar al terminar")
 	m.rescue("constantino")
 	m.global_position = Vector3(5,0,4)
 
 
-func reactions(t: ThiefNovato) -> void:
-	for id in ["bolitas","silla","alfombra","detergente","harina","alarma","bloques","red"]:
+func reactions(t: ThiefNovato, full: bool) -> void:
+	var traps := ["bolitas","silla","alfombra","detergente","harina","alarma","bloques","red"] if full else ["bolitas","alarma"]
+	var heavy := t.enemy_id in ["chorro_fuerte","chorro_jefe"]
+	for id in traps:
 		t.global_position = Vector3(-2,0,-3.5)
 		t.state = State.PATROL
 		t.current_moral = 400.
 		t.velocity = Vector3.ZERO
-		t.apply_trap_hit(id,ConfigLoader.get_trap_config(id),t.global_position)
+		var cfg := ConfigLoader.get_trap_config(id)
+		t.apply_trap_hit(id,cfg,t.global_position)
 		await frames(16)
 		var overlay := t._retarget_animator.overlay
-		check(overlay.slip_progress>0. if id=="detergente" else overlay.reaction == id and overlay.reaction_strength>.8,"gesto "+id)
-		check(hands.LeftHand.is_finite() and hands.RightHand.is_finite(),"brazos "+id)
-		await shot("gesto_"+id,t.global_position)
+		var label: String = id+" "+t._face.id
+		if id=="bolitas" and heavy:
+			check(t.state==State.PATROL and t.torch_lit() and overlay.reaction_strength<.05,"sigue de pie con linterna "+label)
+			check(overlay.shrug>.8 and t._face.weights[2 if t.enemy_id=="chorro_jefe" else 5]>.5,"mueca y rechazo "+label)
+			check(is_equal_approx(t.current_moral,400.-cfg.moral_damage*.4),"daño reducido "+label)
+		else:
+			check(overlay.slip_progress>0. if id=="detergente" else overlay.reaction == id and overlay.reaction_strength>.8,"gesto "+label)
+			if id=="bolitas":
+				check(t.state==State.TRAPPED_STUN and not t.torch_lit() and t.current_moral==400.-cfg.moral_damage,"pierde el equilibrio "+label)
+		check(hands.LeftHand.is_finite() and hands.RightHand.is_finite(),"brazos "+label)
+		await shot("gesto_"+id+("" if full else "_"+t._face.id),t.global_position)
 		if id in ["alarma","harina"]:
-			check(touching(overlay,"support"),"apoyar manos sobre la cabeza "+id)
+			check(touching(overlay,"support"),"apoyar manos sobre la cabeza "+label)
+		if id == "alarma":
+			if heavy:
+				var elapsed := t._hop_elapsed
+				t.apply_trap_hit("bolitas",ConfigLoader.get_trap_config("bolitas"),t.global_position)
+				check(t._toy_reaction=="alarma" and t._hop_elapsed==elapsed and t._shrug_anim_timer==0.,"las bolitas no cortan la alarma "+label)
+			# Desde el contacto de ambas palmas hasta que empiezan a bajar.
+			var held := 0
+			var aligned := covers_ears(overlay)
+			while aligned and t._state_timer>.35 and held<100:
+				await frames(1)
+				aligned = covers_ears(overlay)
+				held += 1
+			check(aligned and held>=50 and t._state_timer<=.35,"mantener ambas manos al girar la cabeza "+label)
 		if id == "red":
 			# La red oscila incluso durante el tirón. Medir que conserve el
 			# contacto durante el gesto completo, además del primer impacto.
@@ -225,9 +266,10 @@ func reactions(t: ThiefNovato) -> void:
 				if touching(overlay,"rope"):
 					holding += 1
 			check(holding>=8,"manos prendidas a la red")
-		t._state_timer = .15
+		if t.state!=State.PATROL:
+			t._state_timer = .15
 		await frames(30)
-		check(t.state==State.PATROL and overlay.reaction_strength<.05,"recuperación "+id)
+		check(t.state==State.PATROL and overlay.reaction_strength<.05 and overlay.shrug==0.,"recuperación "+label)
 
 
 func pack_test(t: ThiefNovato, house: Node3D) -> void:
@@ -243,19 +285,33 @@ func pack_test(t: ThiefNovato, house: Node3D) -> void:
 	var original := jewel.transform
 	var stool := preload("res://scripts/world/home_furniture.gd").spawn(house,"Banquito",prop.global_position)
 	t.house = house
-	t._stealing = t.PACK_SECONDS-.98
+	t._stealing = t.PACK_SECONDS-1.38
 	t._state_timer = 0.
-	await frames(24)
+	await frames(48)
 	check(t._packing() and not t._hand_flashlight.visible and not t.vision_cone_mesh.visible,"ambas manos en el botín")
 	var overlay := t._retarget_animator.overlay
 	check(touching(overlay,"box") and not jewel.transform.is_equal_approx(original),"el joyero sigue a las dos manos")
-	await shot("carga_"+t.enemy_id,t.global_position,76.)
-	await frames(38)
+	await shot("carga_"+t._face.id,t.global_position,54.)
+	var supported := true
+	for frame in 38:
+		await frames(1)
+		if t._packing():
+			supported = supported and touching(overlay,"box")
+	check(supported,"apoyo continuo hasta guardar el joyero "+t._face.id)
 	check(t._has_loot and t._bag and not prop.visible,"reemplazar botín por la bolsa")
-	await frames(49)
+	# Comprobar el trayecto completo y la lazada exterior de Bolsa, no sólo la última pose.
+	var held := 0
+	for frame in 49:
+		await frames(1)
+		if pressing(overlay,"Left","rope") and is_instance_valid(t._bag):
+			var expected := t._bag.to_global(Vector3(.194,.279,.036))
+			var rope = overlay.contacts.Left.solid
+			if rope.pose.origin.distance_to(expected)<.002 and is_equal_approx(rope.radius,.011*t._bag.global_basis.y.length()):
+				held += 1
+	check(held>=44,"llevar la bolsa por la lazada %s (%d/49)" % [t._face.id,held])
 	check(t._bag.position.z>0. and t._sack_lift==1.,"bolsa al hombro")
 	check(pressing(overlay,"Left","rope"),"sostener el nudo de la bolsa")
-	await shot("bolsa_"+t.enemy_id,t.global_position,-34.)
+	await shot("bolsa_"+t._face.id,t.global_position,-34.)
 	t._enter_fleeing()
 	t.house = null
 	check(not t._has_loot and prop.visible and jewel.transform.is_equal_approx(original),"recuperar botín en su lugar")

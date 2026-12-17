@@ -174,7 +174,7 @@ func _layout_labels() -> void:
 	if layout == _last_layout:
 		return
 	_last_layout = layout
-	# La vista izquierda sigue siendo de ancho completo detrás del segundo visor.
+	# La cámara principal proyecta las etiquetas de P1 en la mitad izquierda.
 	var pane := Rect2(Vector2.ZERO,Vector2(screen.x*.5 if other else screen.x,screen.y))
 	var right := Rect2(Vector2(pane.size.x,0),pane.size)
 	var blocked: Array[Rect2] = [Rect2(0,0,screen.x,86 if coop else 145),
@@ -277,6 +277,8 @@ func _room(r: Dictionary, layer: Node3D) -> void:
 		_outline(r,false,r.z+i*d,r.x,w,i==0)
 	_furnish(room,r.id,w,d)
 	details.dress(room,r.id,w,d)
+	if r.id == "garage":
+		room.add_child(preload("res://scripts/world/workshop_manual.gd").new())
 	if r.id in ["cocina","garage"]:
 		var kitchen: bool = r.id == "cocina"
 		var high := preload("res://scripts/world/team_lift.gd").new()
@@ -452,9 +454,12 @@ func _entry(r: Dictionary, e: Dictionary, i: int) -> void:
 		details.window_light(root)
 		entry.glass_mesh_path = "../First"
 		entry.glass_right_path = "../Second"
-	_label(root,Vector3(0,2.32,0),e.name)
+	_label(root,Vector3(0,3.23 if i == 2 else 2.32,0),e.name)
 	root.add_child(entry)
 	gateways[i] = entry
+	if i == 2:
+		entry.add_child(preload("res://scripts/traps/water_bucket.gd").new())
+		entry.add_child(preload("res://scripts/world/service_yard.gd").new())
 
 
 func _connect_floors(origin: int, target: int) -> void:
@@ -647,6 +652,10 @@ func _build_grids() -> void:
 			var p := shape.global_position
 			var size: Vector3 = shape.shape.size
 			solids.append(Rect2(p.x-size.x/2,p.z-size.z/2,size.x,size.z))
+		elif shape and shape.shape is CylinderShape3D and not shape.disabled:
+			var p := shape.global_position
+			var radius: float = shape.shape.radius
+			solids.append(Rect2(p.x-radius,p.z-radius,2.*radius,2.*radius))
 	for divider in ["DividerNorth","DividerSouthCutaway"]:
 		var body: Node3D = art.get_node("Structure/"+divider)
 		solids.append(Rect2(.84,body.position.z-1.56,.32,3.12))

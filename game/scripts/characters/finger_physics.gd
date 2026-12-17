@@ -21,6 +21,7 @@ var _segment := PackedInt32Array()
 var _points := PackedVector3Array()
 var _root := Transform3D.IDENTITY
 var _shift := Vector3.ZERO
+var _pole := Vector3.ZERO
 var _movable := false
 var _weight := .0
 # Una linterna no cambia de diámetro entre pasos. Conservar su agarre en
@@ -81,6 +82,8 @@ func resolve(sk: Skeleton3D, hand, solver, data: Dictionary, movable := false) -
 		clear()
 		return Vector3.ZERO
 	_root = sk.global_transform
+	# Las iteraciones mantienen el plano de flexión elegido para el codo.
+	_pole = data.get("pole",solver.axis_left*hand.sign_x*.63-solver.axis_up)
 	var wrist := sk.get_bone_global_pose(hand.wrist)
 	var start := _root*wrist.origin
 	_movable = movable
@@ -267,7 +270,7 @@ func _enclose(sk: Skeleton3D, hand, solid: Solid, obstacles: Array, fit: float) 
 func _adjust(sk: Skeleton3D, hand, solver, wrist: Transform3D, start: Vector3, offset: Vector3) -> Vector3:
 	if _movable:
 		return offset
-	solver._grip(sk,hand.side,sk.to_local(start+offset),solver.axis_left*hand.sign_x*.63-solver.axis_up,1.)
+	solver._grip(sk,hand.side,sk.to_local(start+offset),_pole,1.)
 	var adjusted := sk.get_bone_global_pose(hand.wrist)
 	adjusted.basis = wrist.basis
 	sk.set_bone_global_pose(hand.wrist,adjusted)

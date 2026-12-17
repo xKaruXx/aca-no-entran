@@ -47,6 +47,21 @@ func _ready() -> void:
 	c.global_position = Vector3(76,0,0)
 	await frames(10)
 	check(hud.is_split_screen() and layer._map.visible,"dos pisos con el plano activo")
+	var rig = main.get_node("CameraRig")
+	var viewport := get_viewport()
+	check(viewport.disable_3d and viewport.get_camera_3d() == rig.camera,
+			"al dividir, la cámara principal sólo proyecta el HUD y los controles")
+	var screen := viewport.get_visible_rect().size
+	var left: Camera3D = rig._left_camera
+	var right: Camera3D = rig._other_camera
+	for eye in [left, right]:
+		var pane: SubViewport = eye.get_viewport()
+		check(absf(pane.size.x - screen.x*.5) <= 1 and pane.size.y == roundi(screen.y),
+				"cada cámara dibuja media pantalla")
+		check(pane.world_3d == viewport.world_3d and pane.msaa_3d == viewport.msaa_3d,
+				"las dos mitades comparten la casa y el antialiasing")
+	check(left.unproject_position(m.global_position).distance_to(
+			rig.camera.unproject_position(m.global_position)) < 1., "proyección de P1 alineada con el HUD")
 	check(not skills.visible and not layer.get_node("Hotbar").visible, "sin lista y barra compartidas")
 	check(not layer._cards.tiimo.root.visible and not hud._dog_label.visible,"sin cortes ni duplicación de Tiimo")
 	var half := layer.size.x*.5
@@ -85,10 +100,19 @@ func _ready() -> void:
 	c.global_position = m.global_position + Vector3.RIGHT
 	await frames(8)
 	check(not hud.is_split_screen() and hud._dog_label.visible, "reunirse y recuperar el cartel de Tiimo")
+	check(not viewport.disable_3d and not rig._panes[0].visible and not rig._panes[1].visible,
+			"recuperar la pantalla completa y apagar los visores")
+	c.global_position = Vector3(76,0,0)
+	await frames(6)
+	check(viewport.disable_3d and rig._panes.size() == 2 and rig._left_camera == left,
+			"separarse otra vez reutiliza los visores")
 	InputRouter.set_coop_mode("1p")
 	await frames(6)
+	check(not viewport.disable_3d, "abandonar 2P recupera el render principal")
 	check(skills.visible and layer.get_node("Hotbar").visible and not layer._belts.maximo.root.visible,"regreso a 1P")
 	# Dejar que el mezclador libere el aviso de la primera entrada.
+	EventBus.return_to_menu_requested.emit()
+	await frames(8)
 	main.queue_free()
 	await frames(12)
 	print("HUD COOP ",checks," ERRORES ",errors)

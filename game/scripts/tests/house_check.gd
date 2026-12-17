@@ -317,9 +317,16 @@ func _ready() -> void:
 			check(w._traps_container.get_child(0).global_position.distance_to(upstairs)<.01,"trampa en planta alta")
 		# Acelerar la oleada y la huida para probar el avance de los seis
 		# actos. Este recorrido no pretende medir la dificultad del combate.
+		check(w._pending_model.ends_with("ladron_novato_1.glb"), "antes del asedio sólo se pide el primer novato")
 		EventBus.start_wave_requested.emit()
 		for i in range(w._spawned_count, w._thieves_to_spawn):
+			var pending: String = w._pending_model
 			w._spawn_next_thief()
+			var shown = w._enemies_container.get_child(i)
+			check(not pending.is_empty() and shown._model_root.scene_file_path==pending and shown.prepared_model==null,
+					"usar y soltar el modelo anticipado de "+str(shown.name))
+			w._schedule_next()
+		check(w._pending_model.is_empty(), "sin cargas pendientes al completar la oleada")
 		await frames(2)
 		check(w._enemies_container.get_child_count() == act+1, "instancias %d" % act)
 		for enemy in w._enemies_container.get_children():
@@ -332,10 +339,17 @@ func _ready() -> void:
 		check(GameState.phase == GameState.PHASE_VICTORY, "victoria %d" % act)
 		check(GameState.unlocked_act == mini(6,act+1), "desbloqueo de un acto")
 		if act==6:
+			check(get_viewport().disable_3d and not hud.is_split_screen(), "el reencuentro oculta ambas vistas de la casa")
 			check(GameState.in_prologue and is_instance_valid(hud._reunion),"epílogo tras defender la casa")
 			await frames(15)
 			await _tap_key(KEY_ESCAPE)
 			await frames(3)
+			# Si siguen en pisos distintos se reactivan las dos mitades.
+			var rig = main.get_node("CameraRig")
+			check(get_viewport().disable_3d == hud.is_split_screen(), "reactivar el render al cerrar el cómic")
+			if hud.is_split_screen():
+				check(rig._panes.size()==2 and rig._panes[0].visible and rig._panes[1].visible,
+						"recuperar las dos plantas en cooperativo")
 			check(not GameState.in_prologue and hud._results_overlay.visible,"salir del epílogo a los resultados")
 		var p := ProgressionManager
 		var xp := GameState.session_exp
@@ -356,6 +370,7 @@ func _ready() -> void:
 		hud._on_results_retry_pressed()
 	await frames(3)
 	check(GameState.act == 1, "volver al comienzo")
+	check(not get_viewport().disable_3d and not hud.is_split_screen(), "el primer acto vuelve a una sola cámara")
 	EventBus.return_to_menu_requested.emit()
 	hud._select_act(4)
 	hud._on_menu_play_pressed()
