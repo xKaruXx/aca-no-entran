@@ -8,6 +8,7 @@ var checks := 0
 var hands := {}
 var camera: Camera3D
 var output := ""
+var full_loot := "--joyero" in OS.get_cmdline_user_args()
 
 func check(ok: bool, label: String) -> void:
 	checks += 1
@@ -285,9 +286,9 @@ func pack_test(t: ThiefNovato, house: Node3D) -> void:
 	var original := jewel.transform
 	var stool := preload("res://scripts/world/home_furniture.gd").spawn(house,"Banquito",prop.global_position)
 	t.house = house
-	t._stealing = t.PACK_SECONDS-1.38
+	t._stealing = .001 if full_loot else t.PACK_SECONDS-1.38
 	t._state_timer = 0.
-	await frames(48)
+	await frames(roundi(t.PACK_SECONDS*60.)-35 if full_loot else 48)
 	check(t._packing() and not t._hand_flashlight.visible and not t.vision_cone_mesh.visible,"ambas manos en el botín")
 	var overlay := t._retarget_animator.overlay
 	check(touching(overlay,"box") and not jewel.transform.is_equal_approx(original),"el joyero sigue a las dos manos")

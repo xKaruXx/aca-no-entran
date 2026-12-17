@@ -34,6 +34,27 @@ func get_tex(file: String) -> Texture2D:
 	return tex
 
 
+# Comprobar la tabla contra los esqueletos del paquete que se va a jugar.
+# Una reexportación de Blender puede cambiar los nombres de las articulaciones.
+func verify_gloves() -> void:
+	var resource := load("res://assets/models/characters/guantes.res")
+	var profiles: Dictionary = resource.get_meta("models",{}) if resource else {}
+	test(profiles.size()>=7, "perfiles de guantes de los siete ladrones")
+	for id in profiles:
+		var scene := load("res://assets/models/characters/"+id+".glb") as PackedScene
+		test(scene!=null,"modelo para "+id)
+		if not scene:
+			continue
+		var actor := scene.instantiate()
+		var skeleton := actor.find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
+		for side in ["Left","Right"]:
+			var data: Dictionary = profiles[id].get(side,{})
+			var glove = load("res://scripts/characters/glove_surface.gd").new()
+			test(not data.is_empty() and not data.points.is_empty() and glove.bind_to(skeleton,data),
+					"guante "+id+" "+side)
+		actor.free()
+
+
 func verify() -> void:
 	seed(15)
 	var state = root.get_node("GameState")
@@ -49,6 +70,7 @@ func verify() -> void:
 		TranslationServer.set_locale(code)
 		test(tr("GAME_TITLE")!="GAME_TITLE" and tr("DIFF_EASY")!="DIFF_EASY",code)
 	TranslationServer.set_locale(initial)
+	verify_gloves()
 	var dog = get_tex("faces/tiimo")
 	var pencil = get_tex("props/maximo_pencil")
 	var maxi = get_tex("characters/maximo")

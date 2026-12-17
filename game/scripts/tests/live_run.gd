@@ -46,7 +46,9 @@ func _ready() -> void:
 			_abort("Para medir FPS hace falta renderizar.")
 			return
 		frames = preload("res://scripts/tests/live_frames.gd").new()
-		frames.watch(main.get_node("CameraRig"))
+		if not await frames.watch(main.get_node("CameraRig"),main.get_node("PrototypeHUD")):
+			_abort("No se pudo confirmar la resolución de render pedida.")
+			return
 	director = main.get_node("WaveDirector")
 	players.assign([main.get_node("Characters/Maximo"),main.get_node("Characters/Constantino")])
 	InputRouter._pad_source = func(): return ONE if solo else TWO
@@ -170,6 +172,7 @@ func _finish() -> void:
 		"pockets":[str(players[0].pocket_items),str(players[1].pocket_items)],
 		"batteries":[roundi(players[0].battery_level),roundi(players[1].battery_level)]})
 	if frames:
+		report.resolution = frames.resolution
 		report.render = frames.results()
 		if not report.render.has("SIEGE"):
 			_abort("No se registraron fotogramas de la defensa.")

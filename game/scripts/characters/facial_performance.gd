@@ -56,7 +56,7 @@ var _duration := 0.
 var _chewing := Vector4.ZERO
 
 
-func _attach(sk: Skeleton3D, model: Node3D, head: int, rest: Transform3D) -> void:
+static func _load_heads() -> void:
 	if heads.is_empty():
 		var source: Node3D = preload("res://assets/models/faces/humanos.glb").instantiate()
 		var paint := StandardMaterial3D.new()
@@ -68,6 +68,10 @@ func _attach(sk: Skeleton3D, model: Node3D, head: int, rest: Transform3D) -> voi
 			item.mesh.surface_set_material(0,paint)
 			heads[String(item.name)] = [item.mesh,item.get_meta("extras")["boca"]]
 		source.free()
+
+
+func _attach(sk: Skeleton3D, model: Node3D, head: int, rest: Transform3D) -> void:
+	_load_heads()
 	if not heads.has(id):
 		push_error("Falta el rostro de "+id)
 		return
@@ -141,6 +145,30 @@ func bind(sk: Skeleton3D, model: Node3D, key: String, dialogue := false) -> void
 	if not face:
 		skin = null
 		return
+	_prepare_shapes(head,rest,dialogue)
+	blink_time = 1.2+fposmod(float(skin.get_instance_id()),2.6) if skin else 0.
+
+
+# La generación de gestos recorre todos los vértices. Hacerla durante la
+# carga inicial en vez de detener un plano al entrar el primer pasajero.
+func prepare_dialogue(key: String, source: PackedScene) -> void:
+	if cache.has(key+"_dialogue"):
+		return
+	_load_heads()
+	id = key
+	style = ACTING.get(id,style)
+	var model := source.instantiate()
+	var sk := model.find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
+	for candidate in model.find_children("*","MeshInstance3D",true,false):
+		if candidate.skin != null:
+			skin = candidate
+			var head := sk.find_bone("Head")
+			_prepare_shapes(head,sk.get_bone_global_rest(head),true)
+			break
+	model.free()
+
+
+func _prepare_shapes(head: int, rest: Transform3D, dialogue: bool) -> void:
 	var cache_key := id+"_dialogue" if dialogue else id
 	if not cache.has(cache_key):
 		for i in skin.skin.get_bind_count():
@@ -154,7 +182,6 @@ func bind(sk: Skeleton3D, model: Node3D, key: String, dialogue := false) -> void
 		skin = null
 		return
 	skin.mesh = cache[cache_key]
-	blink_time = 1.2+fposmod(float(skin.get_instance_id()),2.6)
 
 
 func _make_shapes(base: ArrayMesh, bind_pose: Transform3D, p: Array, names: Array, head_bind: int) -> ArrayMesh:

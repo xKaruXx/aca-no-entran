@@ -10,6 +10,9 @@ const Face := preload("res://scripts/characters/facial_performance.gd")
 const Speech := preload("res://scripts/characters/speech_track.gd")
 const BLINK := {"mama":1.63,"papa":3.05,"maximo":.89,"constantino":2.37}
 
+# Durante la precarga sólo se construye el mundo. La reproducción y el
+# primer dibujo esperan a que la cámara y todos los actores estén listos.
+var preparing := false
 var panel := 0
 var lens := Camera3D.new()
 var env := Environment.new()
@@ -26,7 +29,7 @@ var tracks: Array[Speech] = [Speech.new(),Speech.new()]
 func _ready() -> void:
 	size = Vector2i(1120,748)
 	own_world_3d = true
-	render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	render_target_update_mode = SubViewport.UPDATE_DISABLED if preparing else SubViewport.UPDATE_ALWAYS
 	msaa_3d = Viewport.MSAA_2X
 	screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	var light := WorldEnvironment.new()
@@ -43,7 +46,8 @@ func _ready() -> void:
 	lens.current = true
 	add_child(dialogue_audio)
 	build()
-	present(0.)
+	if not preparing:
+		present(0.)
 
 
 func build() -> void:

@@ -6,7 +6,7 @@ extends Node3D
 @onready var camera: Camera3D = $Camera3D
 
 var _targets: Array[BaseCharacter] = []
-var _panes: Array[SubViewportContainer] = []
+var _panes: Array[TextureRect] = []
 var _left_camera: Camera3D
 var _other_camera: Camera3D
 var _split := false
@@ -152,9 +152,11 @@ func _compute_desired_size() -> float:
 
 
 func _make_half(right: bool) -> Camera3D:
-	var panel := SubViewportContainer.new()
+	# Con canvas_items, un SubViewportContainer estirado hereda los puntos
+	# del HUD. Mostrar la textura en su mitad sin imponerle esa resolución.
+	var panel := TextureRect.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.stretch = true
+	panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	add_child(panel)
 	_panes.append(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -165,7 +167,9 @@ func _make_half(right: bool) -> Camera3D:
 	var half := SubViewport.new()
 	half.world_3d = get_viewport().world_3d
 	half.msaa_3d = get_viewport().msaa_3d
+	half.size_2d_override_stretch = true
 	panel.add_child(half)
+	panel.texture = half.get_texture()
 	var eye := Camera3D.new()
 	eye.projection = camera.projection
 	eye.near = camera.near
@@ -183,6 +187,19 @@ func _make_half(right: bool) -> Camera3D:
 	return eye
 
 
+func _resize_halves() -> void:
+	# Las cámaras dibujan píxeles reales. La proyección de rótulos y
+	# onomatopeyas sigue en el mismo espacio lógico que la cámara principal.
+	var pixels: Vector2i = get_viewport().size
+	var left := roundi(pixels.x*.5)
+	var canvas := get_viewport().get_visible_rect().size * Vector2(.5,1.)
+	for eye in [_left_camera,_other_camera]:
+		var half: SubViewport = eye.get_viewport()
+		var width := left if eye==_left_camera else pixels.x-left
+		half.size = Vector2i(maxi(2,width),maxi(2,pixels.y))
+		half.size_2d_override = Vector2i(canvas.round())
+
+
 func _exit_tree() -> void:
 	if _covered:
 		get_viewport().disable_3d = _was_disabled
@@ -198,6 +215,8 @@ func _update_coop_view() -> bool:
 	if separate and _panes.is_empty():
 		_left_camera = _make_half(false)
 		_other_camera = _make_half(true)
+		get_viewport().size_changed.connect(_resize_halves)
+		_resize_halves()
 	if separate != _split:
 		_split = separate
 		for panel in _panes:

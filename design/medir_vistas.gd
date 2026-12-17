@@ -36,9 +36,24 @@ func measure(key: String, split: bool) -> void:
 	print("VISTA ",JSON.stringify({"vista":key,"frames":n,
 			"fps":snappedf(n*1e6/(previous-start),.01),"p99_ms":snappedf(frames[ceili(n*.99)-1]*.001,.01),
 			"draws":roundi(float(calls)/n),"primitives":roundi(float(primitives)/n)}))
+	# Leer la salida real fuera del intervalo medido. Con canvas_items el
+	# tamaño lógico de la textura puede diferir de sus píxeles.
+	var image := root.get_texture().get_image()
+	var size := image.get_size()
+	if "--1080p" in OS.get_cmdline_user_args() and size!=Vector2i(1920,1080):
+		failures += 1
+		push_error("La ventana no alcanzó 1920 × 1080")
+	var views: Array[Vector2i] = []
+	if split:
+		for eye in [rig._left_camera,rig._other_camera]:
+			views.append(eye.get_viewport().get_texture().get_image().get_size())
+		if views[0].x+views[1].x!=size.x or views[0].y!=size.y or views[1].y!=size.y:
+			failures += 1
+			push_error("Las dos vistas no alcanzan la resolución de la ventana")
+	print("SALIDA ",key," ",size," cámaras ",views)
 	var folder := OS.get_environment("ANE_VISTAS")
 	if not folder.is_empty():
-		var err := root.get_texture().get_image().save_png(folder.path_join(key+".png"))
+		var err := image.save_png(folder.path_join(key+".png"))
 		if err != OK:
 			failures += 1
 
@@ -49,6 +64,8 @@ func run() -> void:
 		push_error("Esta prueba requiere reloj normal y render activo.")
 		quit(1)
 		return
+	if "--1080p" in OS.get_cmdline_user_args():
+		root.size = Vector2i(1920,1080)
 	seed(7615)
 	var state = root.get_node("GameState")
 	var bus = root.get_node("EventBus")

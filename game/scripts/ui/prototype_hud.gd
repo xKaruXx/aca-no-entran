@@ -137,6 +137,8 @@ var _design_layer: HudDesignLayer = null
 
 
 func _ready() -> void:
+	if DisplayServer.get_name()!="headless":
+		preload("res://scripts/ui/comic_prologue.gd").prepare_resources()
 	_selected_act = GameState.unlocked_act
 	if ConfigLoader.is_valid:
 		var max_cfg: Dictionary = ConfigLoader.get_character_config(InputRouter.CHAR_MAXIMO)

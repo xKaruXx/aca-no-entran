@@ -2,19 +2,11 @@ extends "res://scripts/tests/thief_motion_check.gd"
 ## La prueba base cubre la interacción y las cápsulas. Este ensayo independiente
 ## mide también la piel ya animada, sin habilitar lecturas de malla en el juego.
 const LIMIT := .004
-# Mínimo de muestras, proporción dentro de 4 mm y máximo aislado en metros.
-# Los impactos de la red y la harina no ocurren en todos los personajes.
+# Cobertura mínima por modelo. El piloto también usa harina, red y fiambre
+# en actores concretos. Cada contacto activo se verifica en ambos espacios.
 const REQUIRED := {
-	"linterna": [100, .98, .007],
-	"picaporte": [10, .95, .006],
-	"hoja": [10, .95, .006],
-	"ventana": [100, .85, .012],
-	"alarma": [90, .98, .007],
-	"joyero": [80, .98, .006],
-	"lazada": [45, .90, .009],
-	"bolsa": [4, .90, .006],
-	"silla": [40, .65, .016],
-	"traslado": [140, .75, .012],
+	"linterna":100, "picaporte":10, "hoja":10, "ventana":100, "alarma":90,
+	"joyero":80, "lazada":45, "bolsa":4, "silla":40, "traslado":140,
 }
 var surface = load(get_script().resource_path.get_base_dir().path_join("superficie_manos.gd"))
 var measured := {}
@@ -41,6 +33,7 @@ func _head_vertices(sk: Skeleton3D) -> PackedInt32Array:
 func _action(contact: Dictionary) -> String:
 	match contact.grip:
 		"torch": return "linterna"
+		"pinch": return "pinza"
 		"handle": return "picaporte"
 		"push": return "hoja"
 		"ledge": return "ventana"
@@ -69,6 +62,8 @@ func record_pose(sk: Skeleton3D) -> void:
 		mesh_data = surface.prepare(actor._face.skin,sk,actor._retarget_animator.overlay,check)
 		mesh_data.fingers.Head = _head_vertices(sk)
 		check(not mesh_data.fingers.Head.is_empty(),"vértices de la cabeza "+actor._face.id)
+		for hand in actor._retarget_animator.overlay.hands.values():
+			check(hand.physics.glove!=null,"perfil del guante "+actor._face.id+" "+hand.side)
 		clearance = INF
 		previous_frame = -1
 	if previous_frame==Engine.get_process_frames():
@@ -85,7 +80,12 @@ func record_pose(sk: Skeleton3D) -> void:
 			for obstacle in contact.obstacles:
 				clearance = minf(clearance,surface.distance(mesh_data,sk,"Head",obstacle))
 		var gap: float = absf(surface.distance(mesh_data,sk,side,contact.solid))
-		var row: Dictionary = stats.get_or_add(_action(contact),{"samples":0,"close":0,"maximum":0.})
+		var physics = overlay.hands[side].physics
+		var row: Dictionary = stats.get_or_add(_action(contact),{
+			"samples":0,"close":0,"maximum":0.,"gap":0.,"depth":0.,
+		})
+		row.gap = maxf(row.gap,physics.gap)
+		row.depth = maxf(row.depth,physics.depth)
 		row.samples += 1
 		row.close += int(gap<=LIMIT)
 		row.maximum = maxf(row.maximum,gap) if is_finite(gap) else INF
@@ -97,19 +97,23 @@ func pack_test(t: ThiefNovato, house: Node3D) -> void:
 	check(is_finite(clearance) and clearance>0.,id+" cabeza fuera del joyero")
 	print("SEPARACION %s cabeza y joyero %.2f mm" % [id,clearance*1000.])
 	var stats: Dictionary = measured.get(id,{})
-	for key in REQUIRED:
-		var row: Dictionary = stats.get(key,{})
-		var criteria: Array = REQUIRED[key]
-		var label: String = id+" "+key
-		check(row.get("samples",0)>=criteria[0],label+" cobertura")
-		if row.is_empty():
-			continue
-		# Un apoyo breve dura apenas 15 cuadros. Admitir un único cuadro
-		# de ajuste sin permitir que supere el máximo, incluso en ese cuadro.
-		var allowed := maxi(1, floori((1.-criteria[1])*row.samples))
-		check(row.samples-row.close<=allowed,label+" continuidad")
-		check(row.maximum<=criteria[2],label+" separación o cruce")
+	var coverage := REQUIRED.duplicate()
+	if full_loot:
+		coverage.joyero = 606
+	if id=="ladron_novato_1":
+		coverage.harina = 20
+		coverage.red = 32
+	if id=="ladron_salame_1":
+		coverage.pinza = 10
+	for key in coverage:
+		check(stats.get(key,{}).get("samples",0)>=coverage[key],id+" "+key+" cobertura")
 	for key in stats:
 		var row: Dictionary = stats[key]
-		print("SUPERFICIE %s %s %d/%d dentro de 4 mm, máximo %.3f mm" % [
-			id,key,row.close,row.samples,row.maximum*1000.])
+		var label: String = id+" "+key
+		check(row.close==row.samples,label+" piel fuera del margen")
+		check(row.gap<=.003,label+" falanges sin contacto")
+		check(row.depth<.005,label+" falanges atravesando un sólido")
+		print("SUPERFICIE %s %d/%d dentro de 4 mm, máximo %.3f mm" % [
+			label,row.close,row.samples,row.maximum*1000.])
+		print("FISICA %s separación %.3f mm, penetración %.3f mm" % [
+			label,row.gap*1000.,row.depth*1000.])

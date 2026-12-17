@@ -27,11 +27,23 @@ var font := SystemFont.new()
 var pad := false
 var _street: Node
 var stage: Stage
+var _next: Story
 var shade := GradientTexture2D.new()
 var ending := false
 var hours := HOURS
 var durations := SECONDS
 var speakers := CAST
+
+
+static func prepare_resources() -> void:
+	Story.Street.prepare_materials()
+	for index in [2,3,5]:
+		Story.Sound.prepare(index)
+	for id in Stage.ACTORS:
+		Stage.Face.new().prepare_dialogue(id,Stage.ACTORS[id])
+	for id in ["ladron_novato_1","ladron_novato_2"]:
+		Stage.Face.new().prepare_dialogue(id,Story.Street.CAST[id])
+	_dots()
 
 
 func _ready() -> void:
@@ -57,12 +69,19 @@ func _ready() -> void:
 func _show_panel() -> void:
 	if stage:
 		stage.queue_free()
-	if ending:
+	if _next:
+		# Avanzar manualmente también funciona durante la preparación.
+		_next.finish_build()
+		stage = _next
+		_next = null
+		stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	elif ending:
 		stage = preload("res://scripts/ui/family_reunion.gd").new()
 	else:
 		stage = Family.new() if panel==0 else Story.new()
-	stage.panel = panel
-	add_child(stage)
+	if not stage.is_inside_tree():
+		stage.panel = panel
+		add_child(stage)
 	if ending and is_instance_valid(_street):
 		_street.comic_sound(1 if panel==0 else -1)
 	elif panel > 0 and is_instance_valid(_street):
@@ -72,6 +91,16 @@ func _show_panel() -> void:
 func _process(delta: float) -> void:
 	if closed:
 		return
+	# Mantener como máximo una viñeta futura, sin reproducir sus voces ni
+	# avanzar su reloj. Al omitir el prólogo se libera junto con el cómic.
+	if not ending and panel+1<hours.size() and elapsed>.55:
+		if not _next:
+			_next = Story.new()
+			_next.panel = panel+1
+			_next.preparing = true
+			add_child(_next)
+		elif _next.preparing:
+			_next.prepare_step()
 	delta = stage.dialogue_audio.advance(elapsed,delta)-elapsed
 	if not ending and panel==1 and elapsed<Story.Passenger.DEPART and elapsed+delta>=Story.Passenger.DEPART and is_instance_valid(_street):
 		_street.comic_sound(panel)

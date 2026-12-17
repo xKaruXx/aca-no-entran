@@ -58,7 +58,7 @@ El recorrido de las acciones individuales dio 7.314 de 7.465 muestras visibles d
 
 El recorrido largo del joyero se midió por separado e incluye la llegada al banco. La prueba de la bolsa dio 343 de 343 contactos físicos válidos, con un desvío visible máximo de 4,38 mm. Una medición por vértices no garantiza la separación de todos los triángulos de la palma y de la ropa durante las transiciones.
 
-### Revisión final de la postura y las manos
+### Separación de la cabeza y la tapa
 
 En las primeras capturas las manos se apoyaban bien, pero los siete modelos metían la cabeza en el joyero. Se corrigieron la flexión de las piernas, la inclinación del pecho y el movimiento de las clavículas y el cuello mientras se eleva la caja. Cada novato tiene ahora su propia captura. La prueba de superficie comprueba la separación de los vértices vinculados a la cabeza, incluidos pelo y gorro, contra la base y la tapa. El margen mínimo observado fue de 12,12 mm en el Acróbata.
 
@@ -72,6 +72,32 @@ La prueba reproducible `validar_manos_ladrones.gd` pasó 928 comprobaciones. Rec
 
 En un ensayo aparte desde el inicio del saqueo de 5,5 segundos, con el joyero girado 0,31 radianes y ambos brazos activos, las 4.242 mediciones de la superficie de los dedos quedaron dentro de ±4 mm. En siete cuadros, alguna de las cápsulas de las falanges excedió su tolerancia física de separación o penetración. Las medidas de superficie y colisión son independientes.
 
+### Contactos con el contorno de cada guante
+
+La revisión posterior utiliza muestras de la malla de los guantes en la pose de cada falange. El juego lee una tabla comprimida de 71.394 bytes. La genera `design/hornear_guantes.gd` a partir de los siete GLB y conserva los pesos de las articulaciones contiguas. El solucionador ajusta la muñeca y los dedos sólo cuando hace falta y puede reutilizar un apoyo estable en la linterna. En la prueba, el Jefe necesitó 40 ms más para llevar las manos a los oídos sin cruzar el ala del sombrero. Eso reduce en cuatro las muestras de apoyo activo respecto de la revisión anterior.
+
+La prueba reforzada exige que cada muestra cumpla a la vez el margen visible de ±4 mm y los límites de las cápsulas de falange. Se verificaron 6.727 contactos y se cumplieron las 1.024 comprobaciones. La separación física máxima fue de 2,646 mm (límite de 3 mm) y la penetración máxima de 4,365 mm (límite de 5 mm). Son mediciones de poses ensayadas, no una garantía para cualquier orientación en partida.
+
+| Acción | Muestras válidas / total | Mayor desvío visible |
+|---|---:|---:|
+| Linterna | 1.149 / 1.149 | 3,214 mm |
+| Picaporte y hoja de la puerta | 224 / 224 | 3,393 mm |
+| Ventana | 1.677 / 1.677 | 3,719 mm |
+| Alarma | 822 / 822 | 3,168 mm |
+| Levantar y trasladar al gemelo | 1.134 / 1.134 | 3,523 mm |
+| Pasar la cuerda de la silla | 364 / 364 | 3,390 mm |
+| Levantar el joyero | 882 / 882 | 3,219 mm |
+| Lazada y base de la bolsa | 413 / 413 | 3,389 mm |
+| Red, harina y pinza del fiambre | 62 / 62 | 3,872 mm |
+
+La variante `--joyero` empieza al abrir la caja y recorre los 5,5 segundos del saqueo. Permitió detectar un desvío de 4,29 mm en el pulgar derecho del Fuerte que la entrada corta omitía. Se adelantó el apoyo de su segunda mano y se elevó 1 mm el objetivo de agarre. Las 4.248 muestras del joyero quedaron dentro del margen, con un desvío máximo de 3,183 mm y al menos 11,77 mm entre la cabeza y el joyero. En esta variante pasaron 10.093 de 10.093 contactos del recorrido completo, incluida la bolsa. Ambas variantes comparten acciones y sus totales se solapan.
+
+Si cambian las mallas o los pesos de las manos, importar el proyecto y ejecutar desde la raíz la siguiente orden antes de repetir la validación. El exportador coteja los perfiles de ambas manos con los esqueletos incluidos en el paquete.
+
+```powershell
+godot --headless --path game --script "$PWD/design/hornear_guantes.gd"
+```
+
 Los scripts `ajustar_manos_familia.py` y `ajustar_manos_ladrones.py` regeneran las correcciones desde los GLB anteriores a esta revisión. Verifican las huellas de los originales para impedir un segundo ajuste acumulativo.
 
 Las pruebas de superficie se ejecutan después de la importación. Usan un reloj de animación reproducible a 60 Hz y se mantienen fuera del paquete distribuido.
@@ -79,6 +105,7 @@ Las pruebas de superficie se ejecutan después de la importación. Usan un reloj
 ```powershell
 godot --headless --path game --fixed-fps 60 --script "$PWD/design/validar_manos_familia.gd"
 godot --headless --path game --fixed-fps 60 --script "$PWD/design/validar_manos_ladrones.gd"
+godot --headless --path game --fixed-fps 60 --script "$PWD/design/validar_manos_ladrones.gd" -- --joyero
 ```
 
 ## Comprobaciones

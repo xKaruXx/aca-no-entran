@@ -27,6 +27,30 @@ func hold_lb(i: int, pressed: bool) -> void:
 	await frames(4)
 
 
+func check_cameras(rig, m: BaseCharacter, c: BaseCharacter) -> void:
+	var viewport := get_viewport()
+	var pixels: Vector2i = viewport.size
+	var logical := viewport.get_visible_rect().size * Vector2(.5,1.)
+	var total_width := 0
+	for i in 2:
+		var eye: Camera3D = rig._left_camera if i==0 else rig._other_camera
+		var pane: SubViewport = eye.get_viewport()
+		total_width += pane.size.x
+		check(absf(pane.size.x - pixels.x*.5) <= .5 and pane.size.y==pixels.y,
+				"cada cámara dibuja media pantalla en píxeles reales "+str(pixels))
+		check(pane.world_3d == viewport.world_3d and pane.msaa_3d == viewport.msaa_3d,
+				"las dos mitades comparten la casa y el antialiasing")
+		var rect: Rect2 = rig._panes[i].get_global_rect()
+		check(rect.size.distance_to(logical)<1. and absf(rect.position.x-logical.x*i)<1.,
+				"cada textura ocupa su mitad del lienzo lógico")
+		var focus := (m if i==0 else c).global_position * Vector3(1,0,1)
+		check(eye.unproject_position(focus).distance_to(logical*.5)<1.,
+				"la proyección de cada jugador conserva las coordenadas del HUD")
+	check(total_width==pixels.x,"las dos mitades cubren el ancho incluso en resoluciones impares")
+	check(rig._left_camera.unproject_position(m.global_position).distance_to(
+			rig.camera.unproject_position(m.global_position)) < 1., "proyección de P1 alineada con el HUD")
+
+
 func _ready() -> void:
 	await frames(1)
 	GameState.progress_file = ""
@@ -51,17 +75,14 @@ func _ready() -> void:
 	var viewport := get_viewport()
 	check(viewport.disable_3d and viewport.get_camera_3d() == rig.camera,
 			"al dividir, la cámara principal sólo proyecta el HUD y los controles")
-	var screen := viewport.get_visible_rect().size
 	var left: Camera3D = rig._left_camera
-	var right: Camera3D = rig._other_camera
-	for eye in [left, right]:
-		var pane: SubViewport = eye.get_viewport()
-		check(absf(pane.size.x - screen.x*.5) <= 1 and pane.size.y == roundi(screen.y),
-				"cada cámara dibuja media pantalla")
-		check(pane.world_3d == viewport.world_3d and pane.msaa_3d == viewport.msaa_3d,
-				"las dos mitades comparten la casa y el antialiasing")
-	check(left.unproject_position(m.global_position).distance_to(
-			rig.camera.unproject_position(m.global_position)) < 1., "proyección de P1 alineada con el HUD")
+	check_cameras(rig,m,c)
+	if DisplayServer.get_name()=="headless":
+		var initial: Vector2i = viewport.size
+		for resolution in [Vector2i(1920,1080),Vector2i(1533,900),initial]:
+			viewport.size = resolution
+			await frames(3)
+			check_cameras(rig,m,c)
 	check(not skills.visible and not layer.get_node("Hotbar").visible, "sin lista y barra compartidas")
 	check(not layer._cards.tiimo.root.visible and not hud._dog_label.visible,"sin cortes ni duplicación de Tiimo")
 	var half := layer.size.x*.5

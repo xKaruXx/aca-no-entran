@@ -16,9 +16,38 @@ var dog: Pet
 var poses: Array[Reaction] = []
 var closeup: Node3D
 var sound: Sound
+var _steps: Array[Callable] = []
 
 
 func build() -> void:
+	_steps.append(_script_dialogue)
+	if panel in [1,4]:
+		_steps.append(_start_street)
+	if panel!=4:
+		_steps.append(_interior)
+		_steps.append(_dress)
+	if not preparing:
+		finish_build()
+
+
+func prepare_step() -> void:
+	if not _steps.is_empty():
+		var task: Callable = _steps.pop_front()
+		task.call()
+		return
+	present(0.)
+	render_target_update_mode = SubViewport.UPDATE_ONCE
+	preparing = false
+
+
+func finish_build() -> void:
+	while not _steps.is_empty():
+		prepare_step()
+	if preparing:
+		prepare_step()
+
+
+func _script_dialogue() -> void:
 	var delay := Vector2.ONE*Passenger.DEPART if panel==1 else Vector2.ZERO
 	var cue: float = ANSWER[panel]
 	var reply_end: float = [0.,4.91,3.61,5.3,Passenger.EXIT-.11,4.17][panel]
@@ -27,12 +56,17 @@ func build() -> void:
 	env.tonemap_exposure = .84
 	env.ambient_light_color = Color("#afcafa")
 	env.ambient_light_energy = .26
-	if panel in [1,4]:
-		street = Street.new()
-		street.panel = panel
-		add_child(street)
-		if panel == 4:
-			return
+
+
+func _start_street() -> void:
+	street = Street.new()
+	street.panel = panel
+	street.staged = true
+	add_child(street)
+	_steps = street.build_steps() + _steps
+
+
+func _interior() -> void:
 	room = Room.new()
 	add_child(room)
 	var clip := "familia/Sitting_Idle" if panel==2 else "familia/Idle"
@@ -51,6 +85,9 @@ func build() -> void:
 	if panel != 3:
 		dog = Pet.new()
 		add_child(dog)
+
+
+func _dress() -> void:
 	match panel:
 		1:
 			faces.maximo.blink_time = 1.26

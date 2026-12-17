@@ -16,6 +16,8 @@ const CAST := {
 	"ladron_novato_1": preload("res://assets/models/characters/ladron_novato_1.glb"),
 	"ladron_novato_2": preload("res://assets/models/characters/ladron_novato_2.glb"),
 }
+static var _halos := {}
+var staged := false
 var panel := 1
 var van := false
 var vehicle := Node3D.new()
@@ -33,17 +35,39 @@ var model: Node3D
 var contacts: Array[Node3D] = []
 
 
+static func prepare_materials() -> void:
+	# Solicitar los programas de los materiales durante la carga de la casa.
+	for shader: Shader in [GLASS, preload("res://shaders/prologue_street_road.gdshader"),
+			preload("res://shaders/car_paint.gdshader"),preload("res://shaders/farewell_neighborhood.gdshader"),
+			preload("res://shaders/prologue_pact_sky.gdshader")]:
+		shader.get_rid()
+	_halo(Color(1.,.57,.2,.45)).get_rid()
+	_halo(Color(1.,.14,.08,.39)).get_rid()
+
+
 func _ready() -> void:
 	van = panel == 4
 	var source := STREET.instantiate()
 	facade = source.find_child("Vecino",true,false).mesh
 	source.free()
-	_build_street()
-	_build_vehicle()
+	if not staged:
+		for step in build_steps():
+			step.call()
+
+
+func build_steps() -> Array[Callable]:
+	var steps: Array[Callable] = [_build_street, _build_vehicle]
+	steps.append(_passenger.bind("ladron_novato_1" if van else "mama",false))
+	steps.append(_passenger.bind("ladron_novato_2" if van else "papa",true))
 	if van:
-		entrance = Entrance.new()
-		add_child(entrance)
-		entrance.hide()
+		steps.append(_porch)
+	return steps
+
+
+func _porch() -> void:
+	entrance = Entrance.new()
+	add_child(entrance)
+	entrance.hide()
 
 
 func _house(pos: Vector3) -> MeshInstance3D:
@@ -166,6 +190,14 @@ func _glow(parent: Node3D, pos: Vector3, diameter: float, tint: Color) -> void:
 	sprite.size = Vector2.ONE*diameter
 	halo.position = pos+Vector3.BACK*.225
 	halo.mesh = sprite
+	halo.material_override = _halo(tint)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(halo)
+
+
+static func _halo(tint: Color) -> StandardMaterial3D:
+	if _halos.has(tint):
+		return _halos[tint]
 	var glow := StandardMaterial3D.new()
 	var disk := GradientTexture2D.new()
 	disk.gradient = Gradient.new()
@@ -179,9 +211,8 @@ func _glow(parent: Node3D, pos: Vector3, diameter: float, tint: Color) -> void:
 	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	halo.material_override = glow
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(halo)
+	_halos[tint] = glow
+	return glow
 
 
 func _build_vehicle() -> void:
@@ -221,13 +252,9 @@ func _build_vehicle() -> void:
 		_light(chassis,Vector3(-.12,1.55,1.44),"#ffb472",.36,1.45)
 		for s: float in [-1.,1.]:
 			_light(chassis,Vector3(s*2.76,2.61,.07),"#a8d4ff",.89,3.14)
-		_passenger("ladron_novato_1",false)
-		_passenger("ladron_novato_2",true)
 	else:
 		_light(chassis,Vector3(-.03,1.53,.66),"#ffdfb6",1.09,1.55)
 		_light(chassis,Vector3(.23,1.28,3.51),"#fff1d4",1.17,2.9)
-		_passenger("mama",false)
-		_passenger("papa",true)
 
 
 func _passenger(id: String, driver: bool) -> void:

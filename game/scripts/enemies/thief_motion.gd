@@ -11,7 +11,7 @@ const HEAD_RADIUS := {
 # Inclinación de la palma en la sien según la apertura del pulgar de cada guante.
 const EAR_TILT := {
 	"ladron_novato_1":-.40, "ladron_novato_2":-.14, "ladron_salame_1":-.52,
-	"ladron_fuerte_1":.54, "ladron_acrobata":-.40, "ladron_cerebro":-.52, "ladron_jefe":.16,
+	"ladron_fuerte_1":.54, "ladron_acrobata":-.40, "ladron_cerebro":-.52, "ladron_jefe":.168,
 }
 
 
@@ -100,7 +100,9 @@ static func carry(t: ThiefNovato, cfg: Dictionary) -> void:
 	var grips := {}
 	for arm in ["Left","Right"]:
 		var out := side if arm == "Left" else -side
-		var at := _box_edge(torso,out+normal*.55)
+		# Desplazar el pulgar de Fiambre hacia el costado de la ropa.
+		var inset := .065 if arm=="Left" and t.enemy_id=="chorro_fiambre" else .55
+		var at := _box_edge(torso,out+normal*inset)
 		grips[arm] = _contact(at,reach,"box",torso.pose.basis.y,-torso.normal(at),torso)
 	if t._seating and is_instance_valid(twin._seat):
 		var p := t._seat_progress
@@ -123,7 +125,8 @@ static func carry(t: ThiefNovato, cfg: Dictionary) -> void:
 		var plane := twin._seat.global_basis.orthonormalized().transposed()
 		for arm in grips:
 			var s := 1. if arm == "Left" else -1.
-			var angle := s*(.65-.30*sin(wrap*TAU+s*.42))
+			var sweep := .23 if t.enemy_id=="chorro_novato" and s<0. else .30
+			var angle := s*(.65-sweep*sin(wrap*TAU+s*.42))
 			var radial := normal*cos(angle)+side*sin(angle)
 			var tangent := side*cos(angle)-normal*sin(angle)
 			var center := plane*radial*radius
@@ -340,7 +343,7 @@ static func pack(t: ThiefNovato, cfg: Dictionary) -> void:
 	var grips := {}
 	for arm in ["Left","Right"]:
 		var s := 1. if arm=="Left" else -1.
-		var offset := .018 if s<0. else 0.
+		var offset := .018 if s<0. and not (jewel and t.enemy_id=="chorro_fuerte") else 0.
 		var reach := smoothstep(.01+offset,.08+offset,p)
 		if prop:
 			var search := .21*s*sin(t._work_phase*.66)*(1.-lift)
@@ -367,7 +370,7 @@ static func pack(t: ThiefNovato, cfg: Dictionary) -> void:
 		match t.enemy_id:
 			"chorro_fuerte":
 				cfg.spine_lean_add -= .075
-				grips.Right.target += prop.global_basis*Vector3(0.,-.011,-.006)
+				grips.Right.target += prop.global_basis*Vector3(0.,-.010,-.006)
 			"chorro_acrobata":
 				var transfer := smoothstep(.56,.9,lift)
 				cfg.spine_lean_add += .16*transfer
@@ -485,7 +488,7 @@ static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary
 	var radial := basis.x*s
 	if t._toy_reaction == "harina":
 		var wipe := sin(t._hop_elapsed*7.8+s)
-		radial = (basis.z+basis.x*s*(.54+.33*wipe)+basis.y*(.28+.23*wipe)).normalized()
+		radial = (basis.z+basis.x*s*(.54+.33*wipe)+basis.y*(.44+.23*wipe)).normalized()
 	elif t._toy_reaction == "balde":
 		# De la esquina interior del ojo hacia la sien y la mejilla. Cada
 		# mano barre su propio lado aun cuando se sacude la cabeza.
@@ -497,6 +500,8 @@ static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary
 		radial = center.direction_to(mouth)
 	var at := center+radial*skull.radius
 	var grip := _contact(at,weight,"support",basis.y,-radial,skull)
+	if t._toy_reaction=="harina":
+		grip.axis = (basis.y+basis.x*s*.07).normalized()
 	grip.follow_bone = "Head"
 	grip.follow_offset = at-pose.origin
 	if t._toy_reaction in ["alarma","ruido"]:
@@ -508,6 +513,9 @@ static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary
 static func react(t: ThiefNovato, cfg: Dictionary) -> void:
 	var time := t._hop_elapsed
 	var raise_time := .22 if t._toy_reaction in ["alarma","ruido"] else .12
+	# Darle espacio al ala del sombrero antes de apoyar las palmas.
+	if t.enemy_id=="chorro_jefe" and t._toy_reaction in ["alarma","ruido"]:
+		raise_time = .26
 	var weight := smoothstep(0.,raise_time,time)*float(cfg.reaction_weight)
 	var front := -t.visual_root.global_basis.z
 	var grips := {}
@@ -577,11 +585,11 @@ static func toss(t: ThiefNovato, cfg: Dictionary, delta: float) -> void:
 			return
 		var sweep := smoothstep(.07,.26,time)
 		var hand := Vector3(-.31,.77,.035).lerp(Vector3(-.34,1.02,-.49),sweep)
-		t._slice.scale = Vector3.ONE*maxf(.01,smoothstep(.07,.19,time))
-		t._slice.rotation = Vector3(PI*.45,t.visual_root.rotation.y,0.)
+		t._slice.scale = Vector3.ONE*maxf(.01,smoothstep(.025,.15,time))
+		t._slice.rotation = Vector3(PI*.47,t.visual_root.rotation.y,0.)
 		t._release_point = t.visual_root.to_global(hand)
 		t._slice.global_position = t._release_point
-		var edge := t._slice.to_global(Vector3(-.064,0,0))
+		var edge := t._slice.to_global(Vector3(-.050,0,0))
 		var axis := t._slice.global_basis.orthonormalized()
 		var disk := Solid.box(t._slice.global_transform.translated_local(Vector3.LEFT*.021),Vector3(.132,.016,.114))
 		_hands(t,cfg,{"Left":_contact(edge,smoothstep(0.,.11,time),"pinch",axis.z,axis.y,disk)})
@@ -593,7 +601,7 @@ static func toss(t: ThiefNovato, cfg: Dictionary, delta: float) -> void:
 		var pos := t._release_point.lerp(t._bait_point+Vector3.UP*.022,p)
 		pos.y += .5*9.8*.63*.63*p*(1.-p)
 		t._slice.global_position = pos
-		t._slice.rotation.x = PI*lerpf(.45,2.,p)
+		t._slice.rotation.x = PI*lerpf(.47,2.,p)
 		t._slice.scale = Vector3.ONE*maxf(.01,1.-smoothstep(2.23,2.6,time))
 	else:
 		t._slice.queue_free()

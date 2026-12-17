@@ -1,4 +1,6 @@
-# Rendimiento de las campañas de ¡Acá no entran!
+# Rendimiento de las campañas de ¡Acá no entran! en 720p
+
+Medición histórica. Ver la [revisión del prólogo y las campañas en 1080p](16-pruebas-1080p.md).
 
 ## Recorrido medido
 
@@ -69,7 +71,7 @@ Se ejecutaron las 53 escenas de comprobación del proyecto, con `house_check` ta
 Desde la raíz, con Python 3.9 o posterior y la consola de Godot. El primer comando crea una carpeta nueva para los registros y una copia temporal con los ajustes de textura de distribución. El segundo compara tres vistas controladas del acto 6 en un PCK exportado. Conviene ejecutar la prueba de vistas una vez por paquete a comparar, con el mismo equipo, resolución y controladores.
 
 ```powershell
-python design/medir_campana.py build/partidas --godot "C:/Godot/Godot_v4.7.1-stable_win64_console.exe"
+python design/medir_campana.py build/partidas --resolution 1280x720 --godot "C:/Godot/Godot_v4.7.1-stable_win64_console.exe"
 godot --main-pack build/Aca-no-entran.pck --disable-vsync --audio-driver Dummy --resolution 1280x720 --script "$PWD/design/medir_vistas.gd"
 ```
 

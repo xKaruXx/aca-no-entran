@@ -5,10 +5,14 @@ static var clips := {}
 var cue := 0.
 
 
-func setup(panel: int, start: float) -> void:
-	cue = start
+static func prepare(panel: int) -> void:
 	if not clips.has(panel):
 		clips[panel] = _render(panel)
+
+
+func setup(panel: int, start: float) -> void:
+	cue = start
+	prepare(panel)
 	stream = clips[panel]
 	volume_db = -14. if panel==2 else -17.
 
@@ -19,7 +23,7 @@ func advance(last: float, time: float) -> void:
 			play(time-cue)
 
 
-func _render(panel: int) -> AudioStreamWAV:
+static func _render(panel: int) -> AudioStreamWAV:
 	var sample := AudioStreamWAV.new()
 	sample.format = AudioStreamWAV.FORMAT_16_BITS
 	sample.mix_rate = HZ

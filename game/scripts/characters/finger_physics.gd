@@ -8,6 +8,8 @@ const Solid := preload("res://scripts/characters/grip_solid.gd")
 const PROBE := .012
 const SKIN := .0006
 var capsules: Array[CapsuleShape3D] = []
+const Glove := preload("res://scripts/characters/glove_surface.gd")
+var glove: Glove
 var gap := INF
 var depth := 0.
 var touching := 0
@@ -163,6 +165,8 @@ func resolve(sk: Skeleton3D, hand, solver, data: Dictionary, movable := false) -
 		_shift = _adjust(sk,hand,solver,wrist,start,offset)
 	if wrap and fit>.01 and touching<5:
 		_enclose(sk,hand,solid,obstacles,fit)
+	if glove and _weight>.94:
+		_fit_glove(sk,hand,solver,solid,obstacles,wrist,start)
 	if cache and touching>=2 and depth<.0015:
 		_cached_axis = frame.transposed()*solid.pose.basis.y
 		_cached_shift = frame.transposed()*_shift
@@ -171,6 +175,99 @@ func resolve(sk: Skeleton3D, hand, solver, data: Dictionary, movable := false) -
 			_cached_pose[i] = sk.get_bone_pose_rotation(hand.joints[i])
 	# Con la linterna se mueve el mango libre en vez del brazo que apunta.
 	return -_shift if movable else Vector3.ZERO
+
+
+# La cápsula aproxima una falange desnuda. Comparar la superficie exterior
+# del guante con la pieza real antes de aceptar el apoyo. Reducir juntos
+# el error de la piel y el de las cápsulas, incluida la tapa o la ropa.
+func _fit_glove(sk: Skeleton3D, hand, solver, solid: Solid, obstacles: Array, wrist: Transform3D, start: Vector3) -> void:
+	var frame := _root
+	if _movable:
+		frame.origin += _shift
+	var visible := glove.distance(sk,solid,frame)
+	var cost := _cost(visible)
+	if cost<=.0:
+		return
+	var best := _shift
+	var palm := sk.get_bone_pose_rotation(hand.wrist)
+	for step in 22:
+		var normal := solid.normal(glove.closest)
+		var previous := glove.closest
+		var point := previous
+		var move := -visible
+		var worst := 0
+		for i in range(1,5):
+			if _distance[i]<_distance[worst]:
+				worst = i
+		if depth>.0045 or (gap>.0028 and _distance[worst]>.0):
+			normal = _normal[worst]
+			point = _hit[worst]
+			move = SKIN-_distance[worst]
+		var joint := int(hand.wrist)
+		if step<3:
+			var correction := normal*clampf(move,-.020,.008)
+			if step==1:
+				correction = correction.slide(_normal[worst])
+			elif step==2:
+				correction *= .29
+			_shift = _adjust(sk,hand,solver,wrist,start,best+correction)
+		else:
+			# Un cambio pequeño de ángulo permite apoyar un dedo sin
+			# atravesar el sólido con otro que ya estaba en contacto.
+			if step%2==1 and step<7:
+				var nearest := INF
+				for d in 5:
+					for k in 3:
+						var dist := point.distance_squared_to(_points[d*4+k+1])
+						if dist<nearest:
+							joint = hand.joints[d*3]
+							nearest = dist
+			palm = sk.get_bone_pose_rotation(joint)
+			var lever := point-frame*sk.get_bone_global_pose(joint).origin
+			var axis := lever.cross(normal)
+			var angle := clampf(move/maxf(.015,axis.length()),-.16,.16)
+			if step==5 or step==6:
+				angle *= .4
+			elif step>=7 and step<10:
+				var constrained := axis.slide((_hit[worst]-frame*sk.get_bone_global_pose(joint).origin).cross(_normal[worst]).normalized())
+				axis = constrained
+				angle = clampf(move/maxf(.012,axis.length()),-.17,.17)
+				if step==8:
+					angle *= .44
+				elif step==9:
+					angle *= -.55
+			elif step>=10:
+				# En una arista el apoyo puede cambiar de cara. Buscar una
+				# pequeña rotación de la muñeca sobre sus tres ejes locales.
+				axis = (frame.basis*wrist.basis)[((step-10)/2)%3].normalized()
+				angle = (.065 if step<16 else .018)*(1. if step%2==0 else -1.)
+			if axis.length()<.001:
+				continue
+			solver._rotate_global(sk,joint,Quaternion((frame.basis.inverse()*axis).normalized(),angle))
+		_measure(sk,hand,solid,obstacles)
+		if _movable:
+			frame.origin = _root.origin+_shift
+		var candidate := glove.distance(sk,solid,frame)
+		var score := _cost(candidate)
+		if score<cost:
+			if score<=.0:
+				return
+			cost = score
+			visible = candidate
+			best = _shift
+		else:
+			if step<3:
+				_shift = _adjust(sk,hand,solver,wrist,start,best)
+				if _movable:
+					frame.origin = _root.origin+_shift
+			else:
+				sk.set_bone_pose_rotation(joint,palm)
+			_measure(sk,hand,solid,obstacles)
+			glove.closest = previous
+
+
+func _cost(skin: float) -> float:
+	return maxf(0.,absf(skin)-.0034)+maxf(0.,maxf(gap-.00265,depth-.0045))*12.
 
 
 func _reuse(sk: Skeleton3D, hand, solid: Solid, obstacles: Array, frame: Basis) -> bool:

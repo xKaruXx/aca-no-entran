@@ -99,6 +99,7 @@ func _ready() -> void:
 	hud._select_act(1)
 	hud._on_menu_play_pressed()
 	var comic = hud._comic
+	var prepared: WeakRef
 	var sampled := false
 	var probe := 0
 	await get_tree().physics_frame
@@ -110,9 +111,19 @@ func _ready() -> void:
 			break
 		var p: int = comic.panel
 		var stage = comic.stage
+		if not prepared and p<5 and comic.elapsed>1.5:
+			var pending = comic._next
+			check(pending!=null and not pending.preparing and pending.panel==p+1,"viñeta preparada durante el plano %d"%p)
+			if pending:
+				prepared = weakref(pending)
+				check(pending.last==0. and pending.dialogue_audio.turn==-1 and not pending.dialogue_audio.playing,
+					"la viñeta siguiente espera sin adelantar voces ni animación")
+				check(pending.render_target_update_mode!=SubViewport.UPDATE_ALWAYS,"no dibujar dos viñetas por cuadro")
 		if not visited.has(p):
 			visited.append(p)
 			if previous:
+				check(prepared and prepared.get_ref()==stage and not stage.preparing,"reutilizar el plano preparado")
+				prepared = null
 				check(previous.get_ref()==null,"liberar el plano anterior")
 			previous = weakref(stage)
 			check(GameState.in_prologue and GameState.phase==GameState.PHASE_MENU,"preparación detenida")

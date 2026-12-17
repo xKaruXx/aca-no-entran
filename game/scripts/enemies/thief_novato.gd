@@ -1823,6 +1823,11 @@ func _setup_thief_model(cfg: Dictionary) -> void:
 	_retarget_animator.name = "HumanoidAnimator"
 	add_child(_retarget_animator)
 	if _retarget_animator.setup(_skeleton, model_path.get_file().get_basename()):
+		var profile: Dictionary = preload("res://assets/models/characters/guantes.res").get_meta("models").get(_face.id,{})
+		for side in profile:
+			var glove := preload("res://scripts/characters/glove_surface.gd").new()
+			if glove.bind_to(_skeleton,profile[side]):
+				_retarget_animator.overlay.hands[side].physics.glove = glove
 		var axes: Dictionary = _retarget_animator.get_char_axes()
 		_anim_left_axis = axes.get("left", _anim_left_axis)
 		_anim_up_axis = axes.get("up", _anim_up_axis)
