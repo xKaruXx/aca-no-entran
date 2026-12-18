@@ -10,6 +10,7 @@ const COVER_SECONDS := 5.
 const LURE_SECONDS := 6.
 const Face := preload("res://scripts/characters/tiimo_face.gd")
 var face := Face.new()
+var courage: Node3D
 
 @onready var visual_root: Node3D = $VisualRoot
 @onready var body_mesh: MeshInstance3D = $VisualRoot/Body
@@ -210,6 +211,7 @@ func _physics_process(delta: float) -> void:
 		_watch(delta)
 
 	var desired := Vector3.ZERO
+	var meeting: Vector3 = courage.approach(delta) if courage else Vector3.ZERO
 	_listening = maxf(0.,_listening-delta)
 	if _pending_bark_on_arrival and _has_move_target and is_instance_valid(_caller):
 		# V es compartida en 2P. Si apunta al gemelo atado, ir hacia quien
@@ -222,6 +224,8 @@ func _physics_process(delta: float) -> void:
 		_target_pos = Vector3(_caller.global_position.x,0,_caller.global_position.z)
 	if play.active() and _grip_left <= 0.:
 		desired = play.steer(delta)
+	elif courage and courage.together:
+		desired = meeting
 	elif _has_move_target and _listening <= 0:
 		var to_t: Vector3 = Vector3(_target_pos.x - global_position.x, 0.0, _target_pos.z - global_position.z)
 		var dist: float = to_t.length()
@@ -482,10 +486,12 @@ func _watch(delta: float) -> void:
 		if _calm_in<=0.:
 			_calm_in = .25
 			var radius := 4.2 if _guardian>=3 else 3.2
-			var courage := (2.6 if bond>=3 else 0.)+(1.35 if _guardian>=3 else 0.)
+			if courage and courage.boosted():
+				radius += 1.8
+			var relief := (2.6 if bond>=3 else 0.)+(1.35 if _guardian>=3 else 0.)
 			for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
 				if twin.fear_level>0. and global_position.distance_to(twin.global_position)<radius:
-					twin.relieve_fear(courage)
+					twin.relieve_fear(relief)
 	_cover_cd = maxf(0.,_cover_cd-delta)
 	if _tracking(delta) or play.active() or _cover_rescue(delta):
 		return
@@ -853,7 +859,10 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	var root_q: Quaternion = _pose_dog_bone_chain("Root", Quaternion.IDENTITY, Quaternion(_dog_front_axis,skip*.19-.1*play.paw)*Quaternion(_dog_left_axis, body_pitch))
 	var sp0_q: Quaternion = _pose_dog_bone_chain("Spine_0", root_q, Quaternion(_dog_left_axis, -body_pitch * 0.3-.20*reach))
 	var grip := smoothstep(0.,.2,GRIP_SECONDS-_grip_left)*smoothstep(0.,.24,_grip_left)
-	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion(_dog_left_axis,.18*grip+.14*play.sniff))
+	var timid: float = courage.timid if courage else 0.
+	var joy: float = courage.joy if courage else 0.
+	var sniff: float = courage.sniff if courage else 0.
+	var sp2_q: Quaternion = _pose_dog_bone_chain("Spine_2", sp0_q, Quaternion(_dog_left_axis,.18*grip+.14*play.sniff+.31*sniff))
 	var sp3_q: Quaternion = _pose_dog_bone_chain("Spine_3", sp2_q, Quaternion.IDENTITY)
 	var sp4_q: Quaternion = _pose_dog_bone_chain("Spine_4", sp3_q, Quaternion.IDENTITY)
 
@@ -862,6 +871,8 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	var head_pitch := -bark_pulse * 0.38 + sin(_trot_phase) * 0.05 * trot_weight + sin(_idle_time * 3.8) * 0.035
 	var glance := sin(_idle_time * 2.3) * 0.17 * (1.0 - trot_weight)
 	head_pitch += .48*grip+play.sniff*(.51+.08*sin(_idle_time*16.))-.22*play.sit
+	head_pitch += sniff*(.79+.07*sin(_idle_time*16.))+.18*timid-.29*joy
+	glance += .35*timid*sin(_idle_time*6.)
 	glance = lerpf(glance, sin(_idle_time*14.)*.07, grip)
 	var carrying := play.courier.jaw()
 	head_pitch -= .12*carrying-.085*reach
@@ -870,15 +881,19 @@ func _update_tiimo_skeleton_anim(delta: float, distance: float = 0.0) -> void:
 	var attentive := maxf(sin(PI*_listening/.29),sin(PI*_attention/.65))
 	var chewing := _fiambre_distract_timer>0. and not _has_move_target
 	face.live(delta, _idle_time, .54*trot_weight+.46*_run_weight, bark_pulse, attentive, maxf(grip,carrying), chewing)
+	if timid>0. or joy>0.:
+		face.pose(.34*joy,Face.blink_at(_idle_time),.38*joy,joy-timid,glance)
 	var h1_q: Quaternion = _pose_dog_bone_chain("Head_1", h0_q, Quaternion(_dog_left_axis, head_pitch * 0.55) * Quaternion(_dog_front_axis,.32*attentive))
 
 	var ear_flop: float = sin(_trot_phase) * 0.14 * trot_weight + bark_pulse * 0.25 - attentive*.21
+	ear_flop += .39*timid-.2*joy
 	_pose_dog_bone_chain("bone_17", h1_q, Quaternion(_dog_front_axis, -ear_flop))
 	_pose_dog_bone_chain("bone_19", h1_q, Quaternion(_dog_front_axis, ear_flop))
 
 	# Cascading Tail Wag
 	var wag_amp: float = 0.42 if (GameState != null and GameState.tiimo_bond_level >= 1) else 0.22
 	wag_amp += .29*play.sit
+	wag_amp = wag_amp*(1.-.94*timid)+.35*joy
 	var wag0: float = sin(_tail_phase) * wag_amp * 0.45
 	var wag1: float = sin(_tail_phase - 0.6) * wag_amp * 0.65
 	var wag2: float = sin(_tail_phase - 1.2) * wag_amp * 0.85

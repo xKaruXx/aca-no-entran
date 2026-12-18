@@ -22,6 +22,7 @@ const ACTIONS := {
 	"ONOM_KNOCK": ["knock",-9.], "ONOM_CRACK": ["crack",-9.],
 	"ONOM_SKETCH_START": ["sketch",-15.], "ONOM_SKETCH_DONE": ["team",-17.],
 	"ONOM_NOTEBOOK_SCAN": ["page",-15.], "ONOM_TIIMO_SCENT": ["sniff",-15.],
+	"COURAGE_MOM": ["sniff",-14.], "COURAGE_WOOF": ["bark",-14.],
 	"ONOM_CELLS_LOW": ["cells",-15.], "ONOM_NO_BATTERY": ["switch",-17.],
 	"ONOM_TAUNT": ["tease",-15.], "ONOM_CHAMUYO": ["tease",-15.],
 	"ONOM_FART_CLOUD": ["cloud",-13.], "ONOM_FART_NERVOUS": ["puff",-13.],
@@ -64,6 +65,7 @@ func _ready() -> void:
 	EventBus.onomatopoeia_requested.connect(_action)
 	EventBus.twin_captured.connect(_captured)
 	EventBus.twin_rescued.connect(_rescued)
+	EventBus.loot_rustle.connect(_rustle)
 	EventBus.restart_act_requested.connect(_reset)
 	EventBus.return_to_menu_requested.connect(_reset)
 
@@ -172,15 +174,30 @@ func play_at(id: String, at: Vector3, db: float, pitch := 1., radius := 14.) -> 
 		return
 	var offset := at-ear.global_position
 	var gain := _attenuate(db,offset.length(),radius)
+	_play(id, direction(offset), gain, pitch)
+
+
+func _play(id: String, bus: StringName, gain: float, pitch: float) -> void:
 	var voice := _available(gain)
 	if not voice:
 		return
-	voice.bus = direction(offset)
+	voice.bus = bus
 	voice.stream = clip(id)
 	voice.volume_db = gain
 	voice.pitch_scale = pitch * _variation.randf_range(.972,1.028)
 	voice.stream_paused = false
 	voice.play()
+
+
+func _rustle(_index: int, seconds: float) -> void:
+	if seconds <= 0. or not enabled() or GameState.is_notebook_open:
+		return
+	# La alerta del plano llega a ambos oídos aunque estén en plantas distintas.
+	# Dos saqueos casi simultáneos comparten el golpe de cierre.
+	for voice in _voices:
+		if voice.playing and voice.stream == clip("loot") and voice.get_playback_position() < .15:
+			return
+	_play("loot", &"SFX", -12., 1.)
 
 
 func _used(action: String, _node: String, at: Vector3) -> void:

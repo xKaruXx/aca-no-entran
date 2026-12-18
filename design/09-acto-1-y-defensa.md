@@ -82,7 +82,11 @@ Cada espacio guarda el acto desbloqueado, la dificultad, el tutorial, la EXP, la
 
 **Preparación y asedio.** El tutorial conserva la carga de las linternas. Durante la preparación, usarlas todo el tiempo consume hasta una quinta parte de la batería. En 2P, el tramo válido para soltarse ocupa el 40 % de la barra en Fácil y el 28 % en las demás dificultades. La protección tras zafar dura 3,1 y 2,2 segundos respectivamente. En 1P sumá cinco puntos porcentuales de margen y 0,55 s de protección. Volver a escapar en menos de 7 s da 1,25 s extra en ambos modos sin acumularlos. El rescate tiene un plazo de 32 s en 1P y 28 s en 2P. La preparación individual suma un 10 % redondeado al segundo. El primer acto termina la defensa al ahuyentar a los dos novatos o resistir 105 segundos. Desde el segundo, los ruidos avisan por dónde vienen los ladrones. El intervalo entre llegadas y la anticipación del aviso aumentan al cambiar de planta. En solitario hay más tiempo para cruzar la casa.
 
-**Robos.** Desde el segundo acto, cada intruso busca un objeto y regresa por donde entró. La pérdida cuenta al cruzar hacia afuera. Una trampa efectiva le hace soltar el botín. También podés interrumpir la carga con la nube de cualquiera de los gemelos. Si ya lleva la bolsa, usá la nube y rematá con la burla de Constantino dentro de los tres segundos siguientes, antes de que empiece a cruzar. La tarjeta de Constantino indica el botón cuando está a distancia y su habilidad está lista.
+**Robos.** Desde el segundo acto, cada intruso busca un objeto y regresa por donde entró. La pérdida cuenta al cruzar hacia afuera. Una trampa efectiva le hace soltar el botín. Si te levanta para atarte, tiene que soltar la bolsa para usar las dos manos. También podés interrumpir la carga con la nube de cualquiera de los gemelos. Si ya lleva la bolsa, usá la nube y rematá con la burla de Constantino dentro de los tres segundos siguientes, antes de que empiece a cruzar. La tarjeta de Constantino indica el botón cuando está a distancia y su habilidad está lista.
+
+Desde el acto 4, cuando escuches el cierre de la bolsa buscá el dibujo naranja en el plano. El aro indica cuánto queda de los 5,5 segundos de carga. En otra planta, la flecha junto a la escalera señala hacia dónde ir. El ruido marca el objeto en riesgo y se corta al terminar o interrumpir el saqueo. Si llega un nuevo ladrón mientras tanto, el cartel central avisa la entrada y el plano conserva los dos avisos.
+
+En la final del acto 6 en Fácil y Normal, si el mismo ladrón pierde dos agarres por escapes de los gemelos en menos de 14 segundos, pierde 40 puntos de moral y grita «¡¿Otra vez?!». Constantino tiene tres segundos para rematar con la burla. Cada escape posterior dentro del plazo vuelve a contar. Tras 14 segundos sin escapes se reinicia la cuenta para ese ladrón. Liberar a un cautivo y las interrupciones con trampas se resuelven por sus propias reglas.
 
 En Fácil, los límites de robos para los actos 2 a 6 son 2, 2, 3, 3 y 4. En Normal el tope es 3, en Difícil es 2 y en Caos total es 1. Un ladrón que se va con el botín no da experiencia ni aumenta la racha. Para conseguir S hay que ahuyentar a todos, evitar robos y capturas y limpiar al menos el 85 %. Si aguantás el tiempo del asedio o se van todos sin alcanzar el límite, empieza la limpieza exprés. La limpieza da tiempo adicional para los traslados entre plantas. También siguen vigentes la captura de ambos gemelos y el tiempo de rescate.
 
@@ -93,6 +97,12 @@ En Fácil, los límites de robos para los actos 2 a 6 son 2, 2, 3, 3 y 4. En Nor
 **Alcance del prototipo.** Hay siete modelos de ladrones distintos. La aparición de los arquetipos se rige por el acto. La dificultad y la economía de los señuelos requieren evaluación en partidas completas.
 
 Los diez usos en conjunto están detallados en la [guía de personajes](02-personajes-y-enemigos.md). Las combinaciones futuras se plantean como acciones de cada participante sobre el mismo objetivo o en secuencia. En 1P la orden de quedarse permite posicionar al compañero.
+
+### El guante de mamá
+
+En la preparación del acto 5, reuní a los hermanos en el hall de la planta baja. La huellita dorada en el plano marca el descanso de la escalera. Dejá que Tiimo se acerque solo y esperá junto al guante mientras lo olfatea durante 2,65 segundos. En solitario conviene llevar al compañero en Seguir. Si están controlando a Tiimo, devolvé el mando al gemelo para que el perro investigue. Si se separan pueden volver a intentarlo.
+
+Al reconocer la prenda, Tiimo mueve la cola y ladra. Los dos recuperan hasta 30 puntos de coraje. Durante la defensa su efecto calmante en el sótano gana 1,8 metros de alcance, de 3,2 a 5 metros o de 4,2 a 6 con Guardián al máximo. Es opcional y dura ese intento. El descenso y la resistencia al fiambre del vínculo 3 siguen disponibles aunque se salteen el encuentro.
 
 ## Álbum de la noche
 
@@ -271,6 +281,8 @@ Cada línea `SUMMARY` registra un acto terminado, con los tiempos de preparació
 El piloto usa mandos virtuales, conoce las posiciones de la escena y lee la barra de escape. Sirve para comparar reglas, recorridos y tiempos. Para evaluar la dificultad percibida en oscuridad hacen falta jugadores. La prueba desconecta la escritura del progreso antes de entrar al menú. Las partidas usan el reloj normal incluso si se ejecutan en procesos separados.
 
 Para probar la sombra con el reloj normal, usá `ANE_ACT=6`, `ANE_END=6`, `ANE_SHADOW=1`, `ANE_POLICY=cover`, `ANE_DIFF=banda_del_barrio` y `ANE_SEED=41`. Cambiá `ANE_PLAYERS` entre 1 y 2. Los pilotos caminan hacia los dos puestos, arman la proyección y vuelven a defender. Las escenas `shadow_check.tscn` y `thief_shadow_check.tscn` comprueban por separado el relevo, los mandos, los movimientos y la proyección.
+
+Para contrastar estrategias en 2P, `ANE_POLICY=relay` ahorra pilas al esperar, asigna los avisos de planta según la distancia de cada hermano, intenta interrumpir el saqueo y comprueba si hay una pared en el último tramo. El log muestra `RELAY` para el reparto, `PACK` con los segundos restantes al abrir la bolsa o cero al cerrarla y `THEFT` al perder el objeto. Las escenas `final_defense_check.tscn` y `basement_check.tscn` prueban los tiempos, los avisos, la frustración del ladrón y el encuentro de Tiimo.
 
 ## Pruebas de funciones
 

@@ -213,8 +213,15 @@ func _schedule_next() -> void:
 	var to: Node3D = house.gateways[_approaches[_spawned_count]]
 	var floors := absi(house.floor_number(from.global_position)-house.floor_number(to.global_position))
 	var travel := minf(5.,floors*2.5) if solo else minf(4.,floors*2.)
+	var spacing := 1. if solo else .86
+	# En la final, el relevo va del portón al balcón, al sótano y al
+	# altillo. Dar margen para terminar una defensa antes de tomar la escalera.
+	if GameState.act == 6 and InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL and GameState.selected_difficulty == "banda_del_barrio" and _spawned_count >= 3:
+		spacing = .96
+		travel = minf(5.,floors*2.5)
+		_approach_warning += minf(2.,float(floors))
 	_approach_warning += travel
-	_spawn_timer = gap*(1. if solo else .86)+travel
+	_spawn_timer = gap*spacing+travel
 	# Mantener una ventana para que el último ladrón pueda llegar al botín.
 	var pending := _thieves_to_spawn-_spawned_count
 	_spawn_timer = clampf(_spawn_timer,_spawn_interval,maxf(_spawn_interval,(GameState.siege_remaining-24.)/pending))

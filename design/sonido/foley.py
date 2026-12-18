@@ -4,6 +4,39 @@ import numpy as np
 SR = 32000
 
 
+def loot():
+    """Apertura de la bolsa. Síntesis independiente de las grabaciones."""
+    rng = np.random.default_rng(6143)
+    t = np.arange(round(.78 * SR)) / SR
+    f = np.fft.rfftfreq(len(t), 1/SR)
+
+    def rub(lo, hi):
+        spectrum = np.fft.rfft(rng.standard_normal(len(t)))
+        y = np.fft.irfft(spectrum*(1-np.exp(-(f/lo)**2))/(1+(f/hi)**4))
+        return y/y.std()
+
+    # La mano agarra la tela, tira del cierre y suelta la boca de la bolsa.
+    folds = np.interp(t, [0,.03,.068,.106,.16,.25,.37,.43,.513,.64],
+                        [0,.62,.34,.81,.14,.3,.34,.44,.11,0])
+    folds *= np.interp(t, np.arange(85)*.01, rng.uniform(.44,1.,85))
+    sound = folds*(.26*rub(190,990) + .11*rub(1060,4200))
+    # Cada diente excita la corredera. La mano acelera y frena al llegar al tope.
+    rate = np.interp(t, [.12,.19,.29,.35,.417], [48,124,202,164,66])
+    phase = np.cumsum(rate)/SR
+    tooth = (phase + np.interp(t, np.arange(85)*.01, rng.uniform(-.09,.09,85))) % 1.
+    pull = np.interp(t, [.12,.158,.24,.34,.406,.428],[0,.51,1,.83,.67,0])
+    pressure = np.exp(-4*tooth)*(1-np.exp(-38*tooth))
+    sound += pull*(.34*pressure*rub(940,5200) + .28*pressure + .052*rub(310,1780))
+    # El tirador golpea dos veces el aro de latón y se apaga contra la tela.
+    for start, pitch, gain in [(.121,1052,.12),(.421,1342,.27),(.493,1120,.19)]:
+        u = np.maximum(t-start,0.)
+        hit = .19*rub(1030,5300)*np.exp(-u/.006)
+        for ratio, level, tail in [(1,1,.053),(1.013,.43,.045),(1.71,.44,.027),(2.86,.17,.014)]:
+            hit += level*np.sin(2*np.pi*pitch*ratio*u)*np.exp(-u/tail)
+        sound += gain*hit*(1-np.exp(-u/.0006))
+    return sound
+
+
 def build(source):
     rng = np.random.default_rng(12341)
     bank = {}
@@ -158,4 +191,5 @@ def build(source):
         air = friction(186,1830,dur,1.4,.014)
         level = np.interp(t/dur,[0,.054,.33,.68,.84,.93,1],[0,1,.86,.56,.72,.16,0])
         put(name,dur,(0,level*(.49*reed+.54*air),1.),(.019,'cloth2',.18))
+    bank['loot'] = loot()
     return bank

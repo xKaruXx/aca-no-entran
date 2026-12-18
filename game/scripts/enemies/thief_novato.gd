@@ -75,6 +75,9 @@ var _last_seen := Vector3.ZERO
 var house: Node3D
 var loot: Node3D
 var _stealing := 0.0
+var _rustle_index := -1
+var _frustration_left := 0.
+var _failed_grabs := 0
 var _toy_reaction := ""
 var _shadow_source := Vector3.ZERO
 var _net: Node3D
@@ -617,6 +620,7 @@ func _physics_process(delta: float) -> void:
 			_update_thief_skeleton_anim(delta)
 		return
 	_repath -= delta
+	_frustration_left = maxf(0.,_frustration_left-delta)
 	_distraction_cd -= delta
 	_ambient_cd -= delta
 	_instinct.advance(delta,global_position,-visual_root.global_basis.z,current_moral/maxf(1.,max_moral),_enrage_timer>0.)
@@ -682,6 +686,8 @@ func _physics_process(delta: float) -> void:
 		State.FLEEING:
 			_process_fleeing(delta)
 
+	if _rustle_index >= 0 and not _packing():
+		_stop_rustle()
 	if _taunt_escape:
 		_check_taunt_escape()
 	move_and_slide()
@@ -857,12 +863,23 @@ func _seek_loot(delta: float) -> void:
 	_face_yaw(atan2(-look.x,-look.z),delta)
 	look.y = .0
 	velocity = look.normalized()*clampf((look.length()-Motion.pack_distance(self))*10.,.0,_walk_speed)
+	if _rustle_index < 0 and GameState.act >= 4 and GameState.phase == GameState.PHASE_SIEGE and _stealing < PACK_SECONDS and is_instance_valid(house):
+		var index = house.gateways.find_key(_assigned_entry)
+		if index is int:
+			_rustle_index = index
+			EventBus.loot_rustle.emit(index, PACK_SECONDS - _stealing)
 	_stealing += delta
 	if _stealing >= PACK_SECONDS:
 		_has_loot = true
 		loot.hide()
 		_sack_lift = 0.
 		_bag = preload("res://scripts/world/home_furniture.gd").spawn(visual_root,"Bolsa")
+
+
+func _stop_rustle() -> void:
+	if _rustle_index >= 0:
+		EventBus.loot_rustle.emit(_rustle_index, 0.)
+		_rustle_index = -1
 
 
 func _leave_house(delta: float, speed: float) -> void:
@@ -939,6 +956,10 @@ func _process_chase(delta: float) -> void:
 func _begin_grab_twin(twin: BaseCharacter) -> void:
 	if twin == null or twin.is_captured or twin.is_being_carried or twin.is_grab_immune():
 		return
+	# El agarre usa los dos brazos. Una persecución fallida no basta para
+	# recuperar el objeto, hay que dejar que alcance al gemelo.
+	if _has_loot:
+		drop_loot()
 	_carried_twin = twin
 	_seating = false
 	_seat_progress = 0.0
@@ -1036,6 +1057,22 @@ func _safe_drop_position(twin: BaseCharacter, direction: Vector3, distance: floa
 	return best
 
 
+func _register_escape() -> void:
+	# Sólo cuentan escapes ganados contra el mismo ladrón. Un rescate,
+	# un cambio de planta o perder al perseguido no suman otro fallo.
+	if GameState.act != 6 or GameState.selected_difficulty not in ["chorros_novatos","banda_del_barrio"]:
+		return
+	_failed_grabs = _failed_grabs+1 if _frustration_left>0. else 1
+	_frustration_left = 14.
+	if _failed_grabs < 2:
+		return
+	# Conservar la animación del traspié. _process_trapped lo hace huir
+	# al incorporarse si ya no le queda moral.
+	current_moral = maxf(0.,current_moral-40.)
+	taunt_window_remaining = float(ConfigLoader.get_abilities_config().get("constantino_taunt_window_seconds",3.))
+	taunted_this_hit = false
+
+
 func _succeed_escape_qte() -> void:
 	var freed_twin: BaseCharacter = _carried_twin
 	_carried_twin = null
@@ -1048,6 +1085,7 @@ func _succeed_escape_qte() -> void:
 			EventBus.escape_qte_updated.emit(freed_twin.character_id, false, 0.0, 0.0, 0.0, 0.0)
 			EventBus.twin_carry_freed.emit(freed_twin.character_id, "qte_escaped")
 			EventBus.onomatopoeia_requested.emit("ONOM_ESCAPED", freed_twin.global_position + Vector3(0.0, 1.7, 0.0), Color("#22c55e"))
+		_register_escape()
 
 	_enrage_timer = _escape_enrage_seconds
 	_taunter = null
@@ -1062,8 +1100,9 @@ func _succeed_escape_qte() -> void:
 	state = State.TRAPPED_STUN
 	_set_cone_color(_cone_color_chase)
 	if EventBus != null:
-		_face.say(tr("ONOM_ENRAGED"), .9)
-		EventBus.onomatopoeia_requested.emit("ONOM_ENRAGED", global_position + Vector3(0.0, 2.0, 0.0), Color("#ef4444"))
+		var line := "ONOM_FRUSTRATED" if _failed_grabs>=2 else "ONOM_ENRAGED"
+		_face.say(tr(line), .9)
+		EventBus.onomatopoeia_requested.emit(line, global_position + Vector3(0.0, 2.0, 0.0), Color("#ef4444"))
 
 
 func _begin_carrying_twin() -> void:
@@ -1310,6 +1349,7 @@ func _enter_fleeing() -> void:
 	drop_loot()
 	_drop_carried_twin(true, "fleeing")
 	state = State.FLEEING
+	_repath = 0.
 	if _taunt_escape:
 		_check_taunt_escape()
 	_target_twin = null
@@ -1327,6 +1367,7 @@ func _enter_fleeing() -> void:
 
 
 func _exit_tree() -> void:
+	_stop_rustle()
 	Motion.restore_loot(self)
 	if _crossing and is_instance_valid(_assigned_entry):
 		_assigned_entry.end_passage(self)
@@ -1632,7 +1673,7 @@ func _resolve_nav_waypoint(goal: Vector3) -> Vector3:
 	if house:
 		if _path_goal.distance_to(goal) > 0.7 or _repath <= 0.0:
 			_path_goal = goal
-			_path = house.path(global_position, goal)
+			_path = house.path(global_position,goal,true) if state==State.FLEEING else house.path(global_position,goal)
 			_repath = 0.85
 		while not _path.is_empty() and global_position.distance_to(_path[0]) < 0.32:
 			_path.remove_at(0)

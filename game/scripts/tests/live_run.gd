@@ -69,10 +69,12 @@ func _ready() -> void:
 	EventBus.twin_carry_freed.connect(func(id,why): _record("escapes",[id,why]))
 	EventBus.thief_routed.connect(func(id): _record("fled",[id]))
 	EventBus.approach_heard.connect(func(place): _log("SOUND "+place))
+	EventBus.loot_rustle.connect(func(index,seconds):
+		_log("PACK %d %.2f s"%[index,seconds]))
 	EventBus.entry_warning.connect(func(index,seconds):
 		_log("ENTRY %d %.2f s"%[index,seconds]))
 	EventBus.onomatopoeia_requested.connect(func(key,_pos,_color):
-		if key in ["ONOM_SACK_TAUNT","ONOM_TAUNT","SHADOW_CLICK","SHADOW_TAPE","SHADOW_CALL"]: _log(key))
+		if key in ["ONOM_SACK_TAUNT","ONOM_TAUNT","ONOM_FRUSTRATED","SHADOW_CLICK","SHADOW_TAPE","SHADOW_CALL"]: _log(key))
 	EventBus.power_restored_changed.connect(func(on): _log("POWER "+str(on)))
 	EventBus.phase_changed.connect(_enter)
 	print("LIVE ",Time.get_datetime_string_from_system()," ",difficulty," ",policy," ",Engine.time_scale," seed ",run_seed)
@@ -145,7 +147,7 @@ func _physics_process(_delta: float) -> void:
 		_log("SPAWN "+str(last_spawn))
 	if last_loot!=GameState.stolen:
 		last_loot = GameState.stolen
-		_log("THEFT "+str(last_loot))
+		_log("THEFT %d entries %s"%[last_loot,GameState.stolen_entries])
 	if now-last_log>6000:
 		last_log = now
 		var status := []

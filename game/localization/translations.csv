@@ -387,7 +387,8 @@ ENEMY_FIAMBRE,El del Salame,The Salami Guy,O do Salame,살라미 도둑,腊肠�
 ONOM_FIAMBRE,"¡TOMÁ SALAME, PERRITO!","HERE'S SALAMI, PUP!","TOMA SALAME, CÃOZINHO!","살라미 먹어, 멍멍아!",来块腊肠，小狗！,サラミだぞ、ワンちゃん！
 ONOM_TIIMO_SALAME,¡ÑAM SALAME!,YUM SALAMI!,NHAM SALAME!,냠냠 살라미!,真香腊肠！,モグモグ・サラミ！
 ONOM_GRABBED,¡TE AGARRÉ!,GOTCHA!,TE PEGUEI!,잡았다!,抓到你了！,つかまえた！
-ONOM_ESCAPED,¡SAFÉ!,BROKE FREE!,ESCAPE!,탈출 성공!,挣脱了！,逃げ切った！
+ONOM_ESCAPED,¡ZAFÉ!,BROKE FREE!,ESCAPE!,탈출 성공!,挣脱了！,逃げ切った！
+ONOM_FRUSTRATED,¡¿OTRA VEZ?!,NOT AGAIN!,DE NOVO?!,또?!,又跑了？！,またかよ！
 ONOM_ENRAGED,¡VENÍ PARA ACÁ!,GET BACK HERE!,VOLTA AQUI!,거기 서!,给我站住！,待ちやがれ！
 ONOM_QTE_FAIL,"¡UY, CASI!",SO CLOSE!,QUASE!,아깝다!,差一点！,惜しい！
 HUD_QTE_ESCAPE,¡ESCAPÁ! Apretá [%s] en la zona verde,ESCAPE! Press [%s] in the green zone,ESCAPE! Aperte [%s] na zona verde,탈출! 초록 구간에서 [%s] 누르기,快挣脱！在绿色区域按 [%s],脱出！緑ゾーンで [%s] を押せ
@@ -486,6 +487,7 @@ HOUSE_NEXT,Siguiente acto,Next act,Próximo ato,다음 막,下一幕,次の幕
 HOUSE_WIN,¡Defendieron este sector!,Area defended!,Área defendida!,구역 방어 성공！,区域守住了！,エリアを守った！
 HOUSE_LOOT,Robos %d/%d,Thefts %d/%d,Furtos %d/%d,도난 %d/%d,失窃 %d/%d,盗難 %d/%d
 HOUSE_SOUND,Ruidos · %s,Noise · %s,Barulho · %s,소리 · %s,响声 · %s,物音 · %s
+HOUSE_PACK,¡Frená el robo!  ·  %s  ·  %s  ·  %d s,Stop the theft!  ·  %s  ·  %s  ·  %d s,Impeça o roubo!  ·  %s  ·  %s  ·  %d s,도난 방지  ·  %s  ·  %s  ·  %d초,阻止盗窃  ·  %s  ·  %s  ·  %d 秒,盗みを阻止！  ·  %s  ·  %s  ·  %d秒
 HOUSE_SAVE,Evitá que salgan con el botín,Stop the burglars leaving with loot,Não deixe levarem o saque,도둑의 도주를 막으세요,阻止窃贼携赃物逃跑,盗品を持ち出させない
 RESULTS_LOOT_LOST,Frená al que lleva la bolsa con la nube y rematá con la burla de Constantino.,Stop the bag carrier with a gas cloud and have Constantino taunt him.,Use a nuvem para parar quem leva a sacola e provoque com Constantino.,가방을 든 도둑을 가스 구름으로 멈춘 뒤 콘스탄티노로 놀려 보세요.,用气云拦住拿袋子的小偷，再让康斯坦蒂诺嘲讽他。,袋を持つ泥棒をガスで止めてコンスタンティノで挑発しよう。
 RESULTS_SIEGE_FMT,EXP del acto %d   ·   EXP total %d   ·   Racha ×%.1f   ·   Capturas %s,Act XP %d   ·   Total XP %d   ·   Streak ×%.1f   ·   Caught %s,EXP do ato %d   ·   EXP total %d   ·   Sequência ×%.1f   ·   Capturas %s,이번 막 EXP %d   ·   총 EXP %d   ·   연속 ×%.1f   ·   체포 %s,本幕经验 %d   ·   总经验 %d   ·   连击 ×%.1f   ·   被抓 %s,今回のEXP %d   ·   合計EXP %d   ·   連続 ×%.1f   ·   捕獲 %s
@@ -672,6 +674,12 @@ ONOM_CELLS_LOW,¡Pilas bajas!,Low batteries!,Pilhas fracas!,건전지 부족!,�
 DOG_FETCH,Llevar radio,Carry radio,Levar rádio,무전기 운반,叼起对讲机,無線を運ぶ
 DOG_NEAR_TINO,¡Buscá a Tino!,Find Tino!,Ache o Tino!,티노를 찾아!,去找蒂诺！,ティノを探せ！
 DOG_STAIRS,Escalera,Stairs,Escada,계단,楼梯,階段
+COURAGE_WAIT,Reuní a los gemelos en la escalera del hall,Meet at the hall stairs with both twins,Reúna os gêmeos na escada do hall,쌍둥이를 홀 계단에 모으세요,让双胞胎在大厅楼梯会合,双子でホールの階段に集合
+COURAGE_STAY,Esperen a Tiimo junto al guante,Wait for Tiimo by the mitten,Esperem o Tiimo perto da luva,장갑 옆에서 티모를 기다리세요,在手套旁等蒂莫,手袋のそばでティモを待とう
+COURAGE_WHINE,¿Güíí?,Whine…,Au…,끼잉…,呜…,クゥン…
+COURAGE_MOM,¡Es de mamá!,It's Mom's!,É da mamãe!,엄마 거야!,是妈妈的！,ママのだ！
+COURAGE_WOOF,¡Guau! ♥,Woof! ♥,Au! ♥,멍! ♥,汪！♥,ワン！♥
+COURAGE_READY,¡Tiimo se anima! Más coraje en el sótano,Brave Tiimo! More courage in the basement,Tiimo criou coragem! Mais coragem no porão,티모가 용기를 냈어요! 지하실 용기 증가,蒂莫鼓起勇气了！地下室勇气提升,ティモが奮起！地下室で勇気アップ
 DOG_TUNNEL,Conducto,Chute,Duto,통로,通道,ダクト
 DOG_STAY,Sentarse,Sit,Sentar,앉기,坐下,おすわり
 DOG_BARK,Ladrar,Bark,Latir,짖기,吠叫,ほえる

@@ -1149,12 +1149,16 @@ func _refresh_banner() -> void:
 	elif GameState.act > 1 and phase == GameState.PHASE_SIEGE:
 		pill_text = _fmt_time(GameState.siege_remaining) + "   ·   " + tr("HOUSE_LOOT") % [GameState.stolen,GameState.theft_limit()]
 		objective = _noise if _noise_time > 0 else tr("HOUSE_SAVE")
-		if _map.warning_index>=0:
+		if not _map._rustles.is_empty() and _map.warning_index<0:
+			objective = _map.loot_caption()
+		elif _map.warning_index>=0:
 			objective = _map.warning_caption()
 		elif not message.is_empty() and _noise_time <= 0.:
 			objective = message
 	var alert := _map.warning_index>=0 and phase==GameState.PHASE_SIEGE
 	_banner_objective.modulate = (_map.GOLD if _map.warning_incoming else _map.ALERT) if alert else Color.WHITE
+	if not alert and not _map._rustles.is_empty():
+		_banner_objective.modulate = _map.LOOT_COLOR
 	_banner_pill.text = pill_text
 	_banner_pill_panel.visible = not pill_text.is_empty()
 	_banner_sub.get_parent().visible = not _compact_coop or not _arrival.visible
@@ -1162,8 +1166,13 @@ func _refresh_banner() -> void:
 		if _compact_coop:
 			objective = _banner_title.text
 		var elapsed := GameState.preparation_seconds(GameState.act) - prep_remaining
+		var courage := get_tree().get_first_node_in_group("basement_courage") if GameState.act==5 else null
 		if prep_remaining>6. and not message.is_empty():
 			objective = message
+		elif courage and prep_remaining>4. and not courage.hint.is_empty():
+			objective = tr(courage.hint)
+		elif courage and not courage.complete and elapsed>=10. and elapsed<17.:
+			objective = tr("COURAGE_WAIT")
 		elif shadow and elapsed >= 1.5 and elapsed<10. and shadow.next_post():
 			objective = tr("SHADOW_NEXT" if shadow.next_post().voice else "HINT_SHADOW")
 		elif _hose_hint > 0. and prep_remaining > 10.:

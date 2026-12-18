@@ -30,6 +30,7 @@ const CLIPS := {
 	"howl": preload("res://assets/sfx/howl.ogg"),
 	"knock": preload("res://assets/sfx/knock.wav"),
 	"latch": preload("res://assets/sfx/latch.wav"),
+	"loot": preload("res://assets/sfx/loot.wav"),
 	"minutero": preload("res://assets/sfx/minutero.ogg"),
 	"neighbor": preload("res://assets/sfx/neighbor.wav"),
 	"nido": preload("res://assets/sfx/nido.ogg"),

@@ -22,6 +22,12 @@ var target := [null,null]
 var alarm: InteractiveEntry
 var alarm_until := 0.
 var cover := OS.get_environment("ANE_POLICY")=="cover"
+var relay := false
+var _relay_gate: InteractiveEntry
+var _relay_player := -1
+var _relay_until := 0.
+var _rustle_until := {}
+var _release_rt := [0.,0.]
 var try_bucket := OS.get_environment("ANE_POLICY")=="bucket"
 var try_shadow := OS.get_environment("ANE_SHADOW")=="1"
 var try_hose := OS.get_environment("ANE_HOSE")=="1"
@@ -33,6 +39,10 @@ func setup(scene: Node, actors: Array[BaseCharacter], one: bool) -> void:
 	w = main.get_node("WaveDirector")
 	twins = actors
 	solo = one
+	relay = not solo and OS.get_environment("ANE_POLICY")=="relay"
+	if relay:
+		EventBus.entry_warning.connect(_relay_warning)
+		EventBus.loot_rustle.connect(_relay_rustle)
 	EventBus.escape_qte_updated.connect(_escape)
 	EventBus.approach_heard.connect(_heard)
 	EventBus.trap_placed.connect(func(_id,_at,who): last_drop[int(who=="constantino")] = clock)
@@ -62,6 +72,8 @@ func reset() -> void:
 	qte.clear()
 	blacklist.clear()
 	alarm = null
+	_relay_gate = null
+	_rustle_until.clear()
 	last_drop = [0.,0.]
 	for p in 2:
 		steps[p] = 0
@@ -73,6 +85,9 @@ func reset() -> void:
 
 
 func release() -> void:
+	for p in 2:
+		if _release_rt[p]>0.:
+			_trigger(p,false)
 	for press in queued.values():
 		var event: InputEventJoypadButton = press.duplicate()
 		event.pressed = false
@@ -111,8 +126,21 @@ func _move(p: int, direction: Vector3) -> void:
 	Input.flush_buffered_events()
 
 
+func _trigger(p: int, pressed: bool) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = InputRouter.pad_for(twins[p].character_id)
+	e.axis = JOY_AXIS_TRIGGER_RIGHT
+	e.axis_value = 1. if pressed else 0.
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	_release_rt[p] = clock+.10 if pressed else 0.
+
+
 func tick(delta: float) -> void:
 	clock += delta
+	for p in 2:
+		if _release_rt[p]>0. and clock>=_release_rt[p]:
+			_trigger(p,false)
 	for p in queued.keys():
 		if cooldown[p]-clock<.18:
 			var event: InputEventJoypadButton = queued[p].duplicate()
@@ -165,6 +193,12 @@ func tick(delta: float) -> void:
 			break
 
 
+func _clear_path(actor: BaseCharacter, at: Vector3) -> bool:
+	var eye := Vector3.UP*1.1
+	var ray := PhysicsRayQueryParameters3D.create(actor.global_position+eye, at+eye,1,[actor.get_rid()])
+	return actor.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
 func _walk(p: int, at: Vector3, radius := .22) -> bool:
 	var actor := twins[p]
 	var pos := actor.global_position
@@ -181,10 +215,11 @@ func _walk(p: int, at: Vector3, radius := .22) -> bool:
 		radius = .16
 	var offset := (at-pos)*Vector3(1,0,1)
 	var dist := offset.length()
-	if dist<radius:
+	var blocked := relay and dist<=maxf(1.15,radius) and not _clear_path(actor,at)
+	if dist<radius and not blocked:
 		_move(p,Vector3.ZERO)
 		return true
-	if dist>1.15:
+	if dist>1.15 or blocked:
 		var route: PackedVector3Array = house.path(pos,at)
 		for step in route:
 			if pos.distance_to(step)>.62:
@@ -285,7 +320,10 @@ func _prepare(p: int) -> void:
 	if solo and steps[1-p]<2 and not twins[1-p].pocket_items.is_empty() and clock>switch_at:
 		_switch(p)
 		return
-	_walk(p,Vector3(-1.26,0,-2.18) if p==0 else Vector3(1.68,0,-2.44),.49)
+	var waiting := _walk(p,Vector3(-1.26,0,-2.18) if p==0 else Vector3(1.68,0,-2.44),.49)
+	if relay and waiting and actor._flashlight_requested!=(w._prep_remaining<=6.) and _release_rt[p]==0.:
+		_trigger(p,true)
+		cooldown[p] = clock+.4
 
 
 func _restock(p: int, radius: float) -> bool:
@@ -320,17 +358,57 @@ func _restock(p: int, radius: float) -> bool:
 	return true
 
 
+func _relay_rustle(index: int, seconds: float) -> void:
+	if w.house.gateways.has(index):
+		_rustle_until[w.house.gateways[index]] = clock+seconds
+
+
+func _relay_warning(index: int, seconds: float) -> void:
+	# Repartir una sola vez al oír el aviso, sin cambiar de hermano al
+	# repetirse la señal de llegada o mientras uno cruza la escalera.
+	if seconds<=0. or not w.house.gateways.has(index):
+		return
+	var gate: InteractiveEntry = w.house.gateways[index]
+	var floor_id: int = w.house.floor_number(gate.global_position)
+	if floor_id==0:
+		return
+	_relay_gate = gate
+	_relay_until = clock+seconds+7.
+	var least := INF
+	for p in 2:
+		var actor := twins[p]
+		var pos := actor.global_position
+		var here: int = w.house.floor_number(pos)
+		var route := pos.distance_to(gate.global_position)
+		if here!=floor_id:
+			route = pos.distance_to(w.house.stairways[here].global_position)+5.*absi(floor_id-here)
+		if actor.is_captured or actor.is_being_carried or actor.is_paralyzed:
+			route += 25.
+		var attending: ThiefNovato = target[p] as ThiefNovato if is_instance_valid(target[p]) else null
+		if attending and (attending._packing() or attending._has_loot):
+			route += 12.
+		if route<least:
+			least = route
+			_relay_player = p
+	print("%6.2f RELAY %s entrada %d"%[clock,twins[_relay_player].character_id,index])
+
+
 func _defend(p: int) -> void:
 	var actor := twins[p]
 	var pos := actor.global_position
 	var best: ThiefNovato
 	var nearest := INF
 	var score := INF
+	var advance := relay and _relay_player==p and clock<_relay_until and is_instance_valid(_relay_gate)
+	if relay and p==1 and (actor._ability1_cd<=0. or actor._can_finish_lure) and actor._find_nearest_tauntable_thief(6.65):
+		_move(p,Vector3.ZERO)
+		_tap(p,JOY_BUTTON_Y)
+		return
 	for t: ThiefNovato in main.get_tree().get_nodes_in_group("enemies"):
 		if t.is_fleeing() or t.is_queued_for_deletion():
 			continue
 		var distance := pos.distance_to(t.global_position)
-		if t.can_be_taunted() and p==1 and distance<6.65 and actor._ability1_cd<=0.:
+		if not relay and t.can_be_taunted() and p==1 and distance<6.65 and actor._ability1_cd<=0.:
 			_move(p,Vector3.ZERO)
 			_tap(p,JOY_BUTTON_Y)
 			return
@@ -341,6 +419,14 @@ func _defend(p: int) -> void:
 			cost += 11.
 		if t._has_loot:
 			cost -= 6.
+		if relay:
+			var packing := t._packing() and clock<float(_rustle_until.get(t._assigned_entry,0.))
+			if packing or t._has_loot:
+				cost -= 15.
+			if advance and t._assigned_entry==_relay_gate:
+				cost -= 28.
+			elif advance and not ((packing or t._has_loot) and distance<6.):
+				continue
 		if cost<score:
 			best = t
 			nearest = distance
@@ -355,6 +441,9 @@ func _defend(p: int) -> void:
 			return
 	target[p] = best
 	if best==null:
+		if advance:
+			_walk(p,_relay_gate.get_inside_position(),1.85)
+			return
 		if is_instance_valid(alarm) and clock<alarm_until:
 			_walk(p,alarm.get_inside_position(),2.)
 			return
@@ -364,6 +453,16 @@ func _defend(p: int) -> void:
 		return
 	var close := nearest<2.28 and best.can_trigger_trap()
 	var reserve := GameState.act>1 and best.enemy_id!="chorro_novato" and not best._has_loot and best.current_moral>25.
+	if relay:
+		if best._packing():
+			reserve = false
+			if p==1 and actor._ability1_cd<=0. and nearest<actor._base_chamuyo_radius and best.can_follow_decoy():
+				_move(p,Vector3.ZERO)
+				_tap(p,JOY_BUTTON_Y)
+				return
+		if nearest<2.28 and not _clear_path(actor,best.global_position):
+			_walk(p,best.global_position,1.65)
+			return
 	if close and not reserve and actor._ability2_cd<=0. and (p==0 or actor.fart_charges>0) and not best.can_be_taunted():
 		_move(p,Vector3.ZERO)
 		_tap(p,JOY_BUTTON_RIGHT_SHOULDER)

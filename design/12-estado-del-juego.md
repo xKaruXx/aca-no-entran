@@ -26,7 +26,7 @@ En 1P, el control pasa a Constantino al terminar el dibujo. En 2P, el nombre del
 | [01 · Historia](01-historia-y-mundo.md) | Seis viñetas 3D, salida de los padres, apagón, seis actos, cinco intermedios, tormenta y reunión familiar. | Revisar la continuidad de los diálogos y la puesta en escena al cerrar la campaña. |
 | [02 · Personajes](02-personajes-y-enemigos.md) | Dos gemelos intercambiables, Tiimo jugable desde vínculo 2, dos novatos distintos y cinco incorporaciones. | Medir con jugadores cuándo conviene tomar el control de Tiimo o dejarlo vigilar. |
 | [03 · Modalidades](03-modalidades-y-mecanicas.md) | Solitario con compañero, cooperativo local, pantalla dividida, cuaderno y pausa por jugador. | Tercer jugador, cola de órdenes y sesión de red completa. La LAN actual interpola posiciones de gemelos. Faltan enemigos, inventario, eventos, trampas y resultados sincronizados. |
-| [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. El balde funciona en la puerta del lavadero y la manguera jabonosa en la galería desde el acto 3. El acto 6 incorpora [la sombra de Papá](09-acto-1-y-defensa.md#la-sombra-de-papá). | Falta la variante de escalera del balde. Quedan pendientes el orden narrativo, el auto manejable y el susto del sótano. El auto a control remoto actual es botín. |
+| [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. El balde funciona en la puerta del lavadero y la manguera jabonosa en la galería desde el acto 3. En el acto 5 los hermanos pueden animar a Tiimo con [el guante de mamá](09-acto-1-y-defensa.md#el-guante-de-mamá). El acto 6 incorpora [la sombra de Papá](09-acto-1-y-defensa.md#la-sombra-de-papá). | Falta la variante de escalera del balde. Quedan pendientes el orden narrativo y el auto manejable. El auto a control remoto actual es botín. El encuentro de Tiimo amplía el alcance de su aura. El vínculo 3 conserva el acceso al sótano y la inmunidad al fiambre desde el inicio del acto. |
 | [05 · Progresión](05-progresion-y-habilidades.md) | Compras por personaje, cuatro archivos de campaña, vínculo, piezas y recetas habilitadas por acto. El manual de papá habilita la polea y la manguera por partida. | Faltan otras recetas, recuerdos, aprendizaje por fallos y recompensas específicas. Revisar el tope de puntos antes de agregar más EXP. El vínculo mínimo depende del acto desbloqueado. |
 | [06 · Economía y eventos](06-economia-eventos-y-ux.md) | Falsa alarma de auto, regreso breve de luz, visitas, pilas bajas, limpieza, nota y controles por dispositivo. El mapa indica repuestos y Tiimo puede llevar una recarga. | Las [diez figuritas](09-acto-1-y-defensa.md#álbum-de-la-noche) se guardan por partida local. Para el repartidor se usa el ventanal. La nota S usa limpieza, robos, capturas y expulsiones. Falta integración con Steam. |
 | [07 · Arquitectura](07-arquitectura-tecnica.md) | Godot 4.7, configuración en JSON, escenas separadas, navegación con AStarGrid2D por planta. | Validar red y publicación. Quedan pendientes salas, plataformas y pruebas con otras máquinas. |
@@ -86,6 +86,37 @@ Dos defensas en Normal, con el perfil `cover`, semilla 41 y mandos simulados a v
 | Cooperativo local | 5,63 s | 5,55 s | 3 | Derrota C por robos en balcón, puerta al jardín y ventana de cocina |
 
 El piloto salió de 15 agarres en solitario y 14 en cooperativo. Máximo agotó la linterna en ambas defensas. La próxima comparación debería probar una recarga de Tiimo y el reparto de los pisos entre jugadores. Una partida por modo no permite atribuir la diferencia al coste de la trampa.
+
+### Repeticiones del asedio final
+
+Partidas del 18 de diciembre con Godot 4.7.1 en Normal, reloj a 1×, inicio del acto sin compras, sin reintentos y con la sombra armada. Se mantuvieron 95 segundos de preparación en 2P, 105 en 1P, 145 de asedio, siete ladrones y derrota al tercer robo. Cada fila corresponde a una tanda de partidas nuevas. Las semillas comunes fueron 41, 1307, 1703, 3091, 5767 y 7615.
+
+| Prueba | Piloto | Victorias | Total de robos | Escapes |
+| --- | --- | ---: | ---: | ---: |
+| Referencia con las seis semillas comunes | 2P cover | 0/6 | 18 | 62 |
+| Más espacio, avisos de planta y soltar la bolsa al agarrar | 2P cover | 0/6 | 18 | 84 |
+| Mismas reglas, semillas 252, 868, 5571 y 9217 | 2P relay | 0/4 | 12 | 43 |
+| También pierden moral al fallar agarres repetidos | 2P cover | 4/6 | 10 | 76 |
+| Control con 72, 697, 3015, 9931, 51736 y 55343 | 2P cover | 3/6 | 12 | 69 |
+| Control con 72, 697, 1123 y 3015 | 2P relay | 2/4 | 8 | 53 |
+| Control con 41, 1307 y 1703 | 1P cover | 3/3 | 0 | 54 |
+| Retirada corregida, seis semillas comunes | 2P cover | 6/6 | 8 | 83 |
+| Retirada corregida, semilla 41 | 1P cover | 1/1 | 0 | 15 |
+| Retirada corregida, seis semillas de control | 2P cover | 5/6 | 12 | 80 |
+
+Con las reglas finales, los pilotos ganaron 11 de 12 defensas cooperativas y perdieron 20 objetos. En la única derrota, con la semilla 72, los robos ocurrieron por el garaje, la ventana de los gemelos y el respiradero. El portón lateral concentró 7 de los 20 robos. Para comparar con la primera versión se usan sólo las seis semillas comunes, que pasaron de 0 a 6 victorias y de 18 a 8 robos. Las otras seis sirven para comprobar que el ajuste también funciona cuando cambia la entrada de la planta alta.
+
+La columna Escapes cuenta sólo los aciertos de los jugadores en la barra de escape. Se excluyen las liberaciones por una nube y el retiro de los enemigos al cerrar la escena. Las repeticiones usan los [ajustes de la prueba completa](09-acto-1-y-defensa.md#partidas-completas-con-reloj-normal) con `ANE_GUIDE=0`, `ANE_ACT=6`, `ANE_END=6`, `ANE_SHADOW=1` y `ANE_DIFF=banda_del_barrio`.
+
+El par del frente y la llegada del Fiambre conservan su ritmo. En 2P Normal, los intervalos siguientes pasaron de 12,9 / 14,9 / 16,9 / 16,9 a 14,4 / 16,9 / 19,4 / 19,4 segundos. El aviso de planta alta ocurre 7,5 segundos antes de la entrada y el del sótano y el altillo, 11 segundos antes. El Jefe aparece cerca del segundo 89 frente al 80 anterior. Las pruebas de la primera tanda encontraron el balcón en las seis partidas, con cinco robos del joyero. La tanda de control también cubrió la ventana de los gemelos.
+
+La separación por sí sola alargó el asedio y dejó a varios ladrones repitiendo capturas. En Fácil y Normal del acto 6, a partir del segundo escape contra el mismo ladrón en 14 segundos se pierden 40 de moral y se abre una oportunidad de burla. El piloto aprovecha los escapes mucho mejor de lo que cabe suponer en una primera partida humana. En particular, la pareja que cubre pisos consume todas sus trampas muy pronto y rara vez recoge pilas. Conviene probar el tiempo de reacción al cierre de la bolsa con una pareja jugando en oscuridad antes de retocar la dificultad de nuevo.
+
+En la prueba solitaria 41, un gemelo obstruía al Jefe junto al mueble del altillo. Se probó la retirada desde siete posiciones. Al principio, cinco quedaron bloqueadas. Con el rodeo temporal de las posiciones de los hermanos, el Jefe cruzó la claraboya en las siete, sin agotar el plazo de emergencia de 18 segundos. La prueba `final_defense_check` comprueba también que el cambio deja intacta la grilla para los demás.
+
+### Tiimo en la escalera
+
+La escena `basement_check` recorre el trayecto desde el living hasta el guante con entradas de mando. Desde el primer movimiento hasta el festejo pasaron 7,7 segundos simulados con dos mandos y 8,2 con un mando y el compañero en Seguir. Es una prueba de movimiento con pasos de física a 60 Hz, separada de las partidas completas del acto 6. También se verificaron el control directo de Tiimo, la interrupción al separarse, la pausa, el reinicio, las dos ramas de alcance y el cambio al acto siguiente. En el paquete exportado se comprobó la huella del plano y el aviso final a 1280 × 720.
 
 ## Prioridades para la próxima prueba con jugadores
 

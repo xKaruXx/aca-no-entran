@@ -102,6 +102,12 @@ func _listeners() -> void:
 	var before := _voices().size()
 	EventBus.trap_placed.emit("bolitas", p2, "constantino")
 	check(_voices().size() == before + 1, "colocar una trampa genera un solo efecto")
+	EventBus.loot_rustle.emit(6, 0.)
+	check(_voices("loot").is_empty(), "el fin del saqueo es silencioso")
+	EventBus.loot_rustle.emit(6, 5.5)
+	EventBus.loot_rustle.emit(8, 5.5)
+	var alert := _voices("loot")
+	check(alert.size() == 1 and alert[0].bus == &"SFX", "un aviso central para dos plantas y dos saqueos simultáneos")
 	for player in _voices():
 		var index := AudioServer.get_bus_index(player.bus)
 		check(player.bus == &"SFX" or (index > 0 and AudioServer.get_bus_send(index) == &"SFX"),
@@ -115,10 +121,12 @@ func _pause_and_limit() -> void:
 	var remaining := radio._active_remaining
 	Sfx.play_at("harina", Vector3.ZERO, -10.)
 	var world := _voices("harina")
+	var alert := _voices("loot")
 	GameState.set_notebook_open(true)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(world.size() == 1 and world[0].stream_paused, "el cuaderno pausa el mundo")
+	check(alert.size() == 1 and alert[0].stream_paused, "el cuaderno pausa también el cierre de la bolsa")
 	check(radio._speaker.stream_paused and radio._active_remaining == remaining,"se pausan la radio y su distracción")
 	Sfx.ui("page")
 	var pages := _voices("page")

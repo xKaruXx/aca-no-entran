@@ -28,6 +28,8 @@ var _route := PackedVector3Array()
 var _from := Vector3.INF
 var _goal := Vector3.INF
 var _cells := {}
+var _rustles := {}
+const LOOT_COLOR := Color("#ffb196")
 
 
 func _ready() -> void:
@@ -36,6 +38,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_font = get_parent()._font
 	EventBus.entry_warning.connect(_warn)
+	EventBus.loot_rustle.connect(_rustle)
+	EventBus.phase_changed.connect(func(_phase: String): _rustles.clear())
 	EventBus.phase_changed.connect(_forget_warning)
 	EventBus.phase_changed.connect(_clear_route.unbind(1))
 	EventBus.twin_captured.connect(_clear_route.unbind(2))
@@ -315,7 +319,42 @@ func warning_caption() -> String:
 	return tr("HOUSE_SOUND")%where
 
 
+func _rustle(index: int, seconds: float) -> void:
+	_cooldown = 0.
+	if seconds <= 0.:
+		_rustles.erase(index)
+		return
+	if GameState.phase != GameState.PHASE_SIEGE or GameState.act < 4:
+		return
+	var director = get_tree().get_first_node_in_group("wave_director")
+	if not director or not is_instance_valid(director.house):
+		return
+	# El ruido queda en el mueble, nunca sigue al ladrón con la bolsa.
+	var item: Node3D = director.house.items.get(index)
+	if is_instance_valid(item):
+		var at := item.global_position
+		var room: Dictionary = director.house.room_at(at)
+		_rustles[index] = {"left":seconds, "at":at, "floor":director.house.floor_number(at),
+			"room":room.get("id",GameState.plan.entries[index].room)}
+
+
+func loot_caption() -> String:
+	if _rustles.is_empty():
+		return ""
+	var first: int = _rustles.keys()[0]
+	for i: int in _rustles:
+		if _rustles[i].left < _rustles[first].left:
+			first = i
+	var hint: Dictionary = _rustles[first]
+	return tr("HOUSE_PACK") % [tr(FLOORS[hint.floor+1]), tr("ROOM_"+str(hint.room).to_upper()), ceili(hint.left)]
+
+
 func _process(delta: float) -> void:
+	if not GameState.is_notebook_open and not _rustles.is_empty():
+		for i: int in _rustles.keys():
+			_rustles[i].left -= delta
+			if _rustles[i].left <= 0.:
+				_rustles.erase(i)
 	if warning_index>=0 and not GameState.is_notebook_open:
 		warning_left = maxf(0.,warning_left-delta)
 		if warning_left<=0.:
@@ -442,6 +481,19 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 		steps = Transform2D(0,Vector2(k,k),0,at)*steps
 		draw_polyline(steps,INK,4,true)
 		draw_polyline(steps,Color.WHITE,1.6,true)
+		if GameState.act == 5 and f == 0 and GameState.phase == GameState.PHASE_PREP:
+			var story := get_tree().get_first_node_in_group("basement_courage")
+			if story and not story.complete:
+				var paw := _projection*Vector2(story.global_position.x,story.global_position.z)
+				var badge := at+Vector2(1.,1.)*(24. if large else 16.)
+				draw_line(paw,badge,INK,4.,true)
+				draw_line(paw,badge,GOLD,1.5,true)
+				draw_circle(badge,11.,INK,true,-1,true)
+				draw_circle(badge+Vector2(0,2),4.8,GOLD,true,-1,true)
+				for toe in [-1,0,1]:
+					draw_circle(badge+Vector2(toe*5,-5+absi(toe)*2),2.,GOLD,true,-1,true)
+				if story.elapsed>0.:
+					draw_arc(badge,10.,-PI*.5,TAU*story.elapsed/story.DURATION-PI*.5,32,Color.WHITE,2.,true)
 		if not rescue.is_empty() and rescue.direction:
 			var helper: Vector3 = twins[1-rescue.index].global_position
 			var helper_at := _projection*Vector2(helper.x-house.STRIDE*f,helper.z)
@@ -455,6 +507,8 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 		_draw_warning(focus,_warning_floor-f,large)
 	if not _cells.is_empty() and not twins[0].is_captured and not twins[1].is_captured:
 		_draw_cells(_cell_pins(player,shared),twins,house.STRIDE*f,focus,large)
+	if not _rustles.is_empty() and rescue.is_empty():
+		_draw_rustles(house,f,actor,focus,large)
 	var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
 	if dog and GameState.tiimo_bond_level>=2 and house.floor_number(dog.global_position)==f:
 		var pos := _projection*Vector2(dog.global_position.x-house.STRIDE*f,dog.global_position.z)
@@ -482,6 +536,31 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 		draw_circle(point,6.5,INK,true,-1,true)
 		draw_circle(point,5.5,COLORS[i],true,-1,true)
 		draw_string(_font,point+Vector2(-6,4),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,12,11,INK)
+
+
+func _draw_rustles(house, f: int, actor: Vector3, focus: Vector2, large: bool) -> void:
+	var player := _projection*Vector2(actor.x-house.STRIDE*f,actor.z)
+	var directions := {}
+	for hint: Dictionary in _rustles.values():
+		var dir := signi(hint.floor-f)
+		var at: Vector3 = hint.at
+		if dir:
+			if not house.stairways.has(f) or directions.has(dir):
+				continue
+			directions[dir] = true
+			at = house.stairways[f].global_position
+		var point := _projection*Vector2(at.x-house.STRIDE*f,at.z)
+		if dir:
+			point += Vector2((30. if large else 21.)*dir,0)
+		var p := _clear_position(point,player,focus,large)
+		var k := 1.35 if large else 1.
+		draw_circle(p,10.*k,INK,true,-1,true)
+		draw_arc(p,9.*k,-PI*.5,TAU*clampf(hint.left/ThiefNovato.PACK_SECONDS,0.,1.)-PI*.5,24,LOOT_COLOR,2.,true)
+		var sack := PackedVector2Array([Vector2(-4,-6),Vector2(4,-6),Vector2(2,-2),Vector2(5,2),Vector2(4,5),Vector2(-4,5),Vector2(-5,2),Vector2(-2,-2)])
+		draw_colored_polygon(Transform2D(0.,Vector2.ONE*k,0.,p)*sack,LOOT_COLOR)
+		draw_line(p+Vector2(-3,-2)*k,p+Vector2(3,-2)*k,INK,1.7*k,true)
+		if dir:
+			_draw_direction(p,dir,LOOT_COLOR)
 
 
 func _shadow_pin(twins: Array, large: bool, frame: Rect2) -> void:

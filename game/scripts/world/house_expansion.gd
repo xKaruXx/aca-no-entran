@@ -81,6 +81,10 @@ func build(level: Node, act: int) -> void:
 		var b := int(rooms[pair[1]].floor)
 		_connect_floors(a,b)
 		_connect_floors(b,a)
+	if act == 5:
+		var mitten := preload("res://scripts/world/basement_courage.gd").new()
+		mitten.position = stairways[0].position + Vector3(-.54,.006,-.25)
+		layers[0].add_child(mitten)
 	for s in plan.shortcuts:
 		if s.act <= act:
 			var p := Vector3(s.xz[0],0,s.xz[1])
@@ -714,15 +718,35 @@ func _nearest(grid: AStarGrid2D, p: Vector3) -> Vector2i:
 	return best
 
 
-func path(from: Vector3, goal: Vector3) -> PackedVector3Array:
+func path(from: Vector3, goal: Vector3, avoid_twins := false) -> PackedVector3Array:
 	var f := floor_number(from)
 	var points := PackedVector3Array()
 	if not grids.has(f) or f != floor_number(goal):
 		return points
 	var grid: AStarGrid2D = grids[f]
+	var occupied: Array[Vector2i] = []
+	if avoid_twins:
+		# Al escapar sin botín, rodear a los chicos con el mismo margen
+		# que un mueble. Las reservas sólo duran esta consulta síncrona.
+		for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
+			var at := twin.global_position
+			if floor_number(at) != f or twin.is_hidden or twin.is_being_carried:
+				continue
+			var center := Vector2(at.x-STRIDE*f,at.z)
+			var cell := Vector2i((center*2.).round())
+			for dx in range(-2,3):
+				for dz in range(-2,3):
+					var p := cell+Vector2i(dx,dz)
+					if grid.is_in_boundsv(p) and not grid.is_point_solid(p) and center.distance_squared_to(Vector2(p)*.5)<.95*.95:
+						occupied.append(p)
+						grid.set_point_solid(p)
 	var a := _nearest(grid,from)
 	var b := _nearest(grid,goal)
 	if grid.is_in_boundsv(a) and grid.is_in_boundsv(b):
 		for p in grid.get_point_path(a,b):
 			points.append(Vector3(p.x + STRIDE*f,0,p.y))
+	for cell in occupied:
+		grid.set_point_solid(cell,false)
+	if points.is_empty() and not occupied.is_empty():
+		return path(from,goal)
 	return points

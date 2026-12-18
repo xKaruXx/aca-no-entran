@@ -1,6 +1,6 @@
 # Efectos de ¡Acá no entran!
 
-El juego trae 73 efectos a 32 kHz en [assets/sfx](../../game/assets/sfx). Godot importa los WAV breves y los efectos largos ya codificados en Ogg Vorbis. La lluvia es la única pista en bucle. Los diálogos conservan los archivos originales y su sincronización facial.
+El juego trae 74 efectos a 32 kHz en [assets/sfx](../../game/assets/sfx). Godot importa los WAV breves y los efectos largos ya codificados en Ogg Vorbis. La lluvia es la única pista en bucle. Los diálogos conservan los archivos originales y su sincronización facial.
 
 ## Procedencia
 
@@ -19,6 +19,8 @@ La sintonía de la radio se compuso para el juego. [papa.py](papa.py) combina el
 La calle usa el canal Ambiente. Este canal y las posiciones estéreo desembocan en SFX, con compresor y limitador. El ajuste de volumen y silencio de SFX se guarda en la sección audio de user://settings.cfg. Voces va directamente a Master. Las páginas del cuaderno disponen de un reproductor propio que sigue funcionando durante la pausa.
 
 La distracción de la radio dura 5,5 s con el balance actual. El balde impacta a los 385 ms y la manguera a los 85 ms. La descarga acompaña la aparición del esqueleto desde los 85 ms hasta los 850 ms. Reproducir un sonido no emite eventos adicionales para la IA.
+
+Desde el acto 4, al empezar un saqueo se oye la bolsa en el centro de la mezcla incluso entre plantas. [loot.wav](../../game/assets/sfx/loot.wav) dura 780 ms. La función `loot()` de [foley.py](foley.py) sintetiza el roce de la tela, los dientes del cierre y dos golpecitos del tirador de latón. Dos avisos separados por menos de 150 ms comparten el sonido. El cuaderno lo pausa y las interrupciones del saqueo no lo vuelven a disparar.
 
 ## Regeneración y prueba
 
