@@ -104,6 +104,10 @@ func verify() -> void:
 			test(waves.house.rooms.size()==[2,6,9,15,18,21][act-1], "habitaciones %d"%act)
 			test(waves.house.gateways.size()==mini(2*act,11), "accesos %d"%act)
 			test(state.total_thieves == act+1, "ladrones %d"%act)
+			test(get_node_count_in_group("shadow_controls")== (2 if act==6 else 0), "puestos de la sombra %d"%act)
+			if act==6:
+				var shadow = get_first_node_in_group("father_shadow")
+				test(shadow != null and shadow.next_post() == shadow.rack and not shadow.art.visible, "proyector listo")
 			print("INICIO ",mode, " ",act, " ",waves.house.rooms.size(), " espacios")
 			if render and (act == 1 or act == 6):
 				bus.power_restored_changed.emit(true)

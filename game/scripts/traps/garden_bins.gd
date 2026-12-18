@@ -1,7 +1,7 @@
 extends Node3D
 ## Chapa acanalada. La caída usa el reloj de la trampa y sólo afecta al
 ## decorado, sin agregar cuerpos que puedan bloquear el portón.
-const Casting := preload("res://scripts/traps/hose_art.gd").Casting
+const Casting := preload("res://scripts/traps/tool_mesh.gd")
 const SITES := [Vector3(2.27,0,.58),Vector3(2.96,0,.79)]
 const H := .36
 const R := .25

@@ -23,6 +23,7 @@ var alarm: InteractiveEntry
 var alarm_until := 0.
 var cover := OS.get_environment("ANE_POLICY")=="cover"
 var try_bucket := OS.get_environment("ANE_POLICY")=="bucket"
+var try_shadow := OS.get_environment("ANE_SHADOW")=="1"
 var try_hose := OS.get_environment("ANE_HOSE")=="1"
 var last_drop := [0.,0.]
 
@@ -231,8 +232,23 @@ func _prepare_hose(p: int) -> bool:
 	return true
 
 
+func _prepare_shadow(p: int) -> bool:
+	var shadow := main.get_tree().get_first_node_in_group("father_shadow")
+	if not shadow or not shadow.next_post():
+		return false
+	var post: InteractableBase = shadow.rack if p==0 else shadow.mic
+	if post != shadow.next_post() and solo:
+		_switch(p)
+		return true
+	if _walk(p,post.use_stance(),.23) and post==shadow.next_post() and twins[p]._find_nearest_interactable()==post:
+		_tap(p,JOY_BUTTON_A)
+	return true
+
+
 func _prepare(p: int) -> void:
 	var actor := twins[p]
+	if try_shadow and GameState.act==6 and w._prep_remaining > 20. and _prepare_shadow(p):
+		return
 	if try_hose and GameState.act == 3 and w._prep_remaining > 28. and _prepare_hose(p):
 		return
 	# Proteger el frente y preparar un segundo obstáculo en la ruta del botín.

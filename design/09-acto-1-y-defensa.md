@@ -200,6 +200,16 @@ En el **acto 3** el Grandote entra por el portón lateral de la galería. Desde 
 3. **El otro hermano** abre la canilla del piloto ámbar, con la misma acción de interactuar. En solitario, dejalo en **Seguir** y quedate cerca mientras se acerca a la canilla. Si está lejos, cambialo con **LB** y abrila vos. Si interrumpen este paso podés reintentarlo sin gastar otro detergente.
 4. Con los dos pilotos verdes, el primer ladrón que termine de entrar recibe el chorro. Si se desliza hasta los tachos, los hace volcar. Quedan **18 segundos** de espuma para otros ladrones. Cada uno puede patinar una vez. El golpe principal reparte entre los dos hermanos un único premio de 120 EXP base.
 
+## La sombra de Papá
+
+En el **acto 6** podés defender la puerta de entrada y el ventanal con una sola proyección. La percha celeste del mapa indica dónde empezar. El walkie amarillo indica el segundo paso.
+
+1. Con **Máximo**, buscá el perchero detrás de la mochila, junto a la puerta principal. Usá **A** o **E** para orientar la luz. Tarda 2,05 s y cuesta 20 puntos de batería al terminar. Si interrumpís el ajuste conservás la carga.
+2. Con **Constantino**, acercate a la derecha del ventanal del comedor y grabá la imitación de Papá. Usá **A**, **E** en solitario o **L** como P2 en teclado compartido. Lleva 1,64 s. Si te interrumpen, podés volver a grabar sin gastar batería extra.
+3. En solitario el control pasa a Tino al terminar el primer paso durante la preparación. Si ya empezó el asedio, usá **LB** para cambiar cuando te convenga.
+
+Cuando el primer ladrón pisa el corredor del frente, la cortina se cierra y suena la grabación. La proyección dura cuatro segundos. Los que entren en la zona durante los primeros 2,75 s también se asustan. Cada ladrón afectado suelta el botín, retrocede 2,65 s y pierde 26 de moral base. Los dos hermanos se reparten **250 EXP base** una sola vez. Hay una proyección por intento. No alcanza la calle, el fondo de la casa ni las otras plantas.
+
 ## El taller de Máximo
 
 Al agotarse la última carga de una de las seis trampas portátiles, queda un mecanismo con un destello turquesa. Puede ser de cualquiera de los dos hermanos. Máximo se acerca y elige con **Z**, la rueda o **X** del mando. **E** o **A** inicia la acción. El rescate de un hermano sigue teniendo prioridad.
@@ -259,6 +269,8 @@ Para probar la manguera desde el inicio del acto 3, configurá `ANE_ACT=3`, `ANE
 Cada línea `SUMMARY` registra un acto terminado, con los tiempos de preparación, defensa y limpieza, entradas, robos, capturas, escapes y resultado. En el primer acto, la preparación incluye el tutorial. Para repetir un acto puntual, poné el mismo número en `ANE_ACT` y `ANE_END`. Los actos iniciados así arrancan con los hitos de nivel y sin compras. Usá `ANE_POLICY=idle` para medir la presión sin intervención. Con `ANE_POLICY=cover` en 2P, Constantino intenta adelantarse al aviso de otra planta si Máximo ya se ocupa del mismo ladrón y ese ladrón todavía no lleva la bolsa.
 
 El piloto usa mandos virtuales, conoce las posiciones de la escena y lee la barra de escape. Sirve para comparar reglas, recorridos y tiempos. Para evaluar la dificultad percibida en oscuridad hacen falta jugadores. La prueba desconecta la escritura del progreso antes de entrar al menú. Las partidas usan el reloj normal incluso si se ejecutan en procesos separados.
+
+Para probar la sombra con el reloj normal, usá `ANE_ACT=6`, `ANE_END=6`, `ANE_SHADOW=1`, `ANE_POLICY=cover`, `ANE_DIFF=banda_del_barrio` y `ANE_SEED=41`. Cambiá `ANE_PLAYERS` entre 1 y 2. Los pilotos caminan hacia los dos puestos, arman la proyección y vuelven a defender. Las escenas `shadow_check.tscn` y `thief_shadow_check.tscn` comprueban por separado el relevo, los mandos, los movimientos y la proyección.
 
 ## Pruebas de funciones
 

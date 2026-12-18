@@ -55,6 +55,10 @@ func build(level: Node, act: int) -> void:
 	# El tutorial mantiene sólo su radio. El resto de los actos suma el
 	# gramófono del living y el minutero del comedor.
 	details.primary_rooms(layers[0])
+	if act >= 6:
+		var shadow := preload("res://scripts/traps/father_shadow.gd").new()
+		layers[0].add_child(shadow)
+		shadow.setup(art.get_node("Furniture/CoatRack").position,art.get_node("Structure/FrontBayWindow").transform)
 	for d in plan.doors:
 		if rooms.has(d.a) and rooms.has(d.b):
 			_gap(rooms[d.a], d, 1.6)

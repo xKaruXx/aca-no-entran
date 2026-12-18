@@ -1,4 +1,18 @@
 keys,es,en,pt_BR,ko,zh_CN,ja
+HINT_SHADOW,Máximo · Perchero de la entrada,Maximo · Coat rack by the door,Máximo · Cabideiro da entrada,막시모 · 현관 옷걸이,马克西莫 · 门边的衣架,マキシモ · 玄関のコート掛け
+SHADOW_NEXT,Tino · Walkie de la ventana,Tino · Radio by the window,Tino · Rádio na janela,티노 · 창가의 무전기,蒂诺 · 窗边的对讲机,ティノ · 窓辺の無線機
+SHADOW_NEED_MAX,Máximo prepara la sombra,Maximo sets up the shadow,Máximo prepara a sombra,막시모가 그림자를 준비해요,让马克西莫准备影子,マキシモが影を準備するよ
+SHADOW_NEED_TINO,Tino graba la voz de Papá,Tino records Dad's voice,Tino grava a voz do papai,티노가 아빠 목소리를 녹음해요,让蒂诺录制爸爸的声音,ティノがパパの声を録音するよ
+SHADOW_MOUNT,[E] Sombra de Papá (−20% de pila),[E] Dad's shadow (−20% battery),[E] Sombra do papai (−20% de pilha),[E] 아빠 그림자 (배터리 −20%),[E] 爸爸的影子（电量 −20%）,[E] パパの影（電池−20%）
+SHADOW_LOW_CELL,Sombra · Necesitás 20% de pila,Shadow · Needs 20% battery,Sombra · Precisa de 20% de pilha,그림자 · 배터리 20% 필요,影子 · 需要20%电量,影 · 電池20%必要
+SHADOW_MOUNTING,Ajustando el foco %d%%,Adjusting lamp %d%%,Ajustando a luz %d%%,조명 조절 중 %d%%,调节灯光 %d%%,ライト調整中 %d%%
+SHADOW_RECORD,[E] Imitar a Papá en el walkie,[E] Do Dad's voice on the radio,[E] Imitar o papai no rádio,[E] 무전기에 아빠 목소리 녹음,[E] 对着对讲机模仿爸爸,[E] 無線機でパパの声まね
+SHADOW_RECORDING,Grabando voz grave %d%%,Recording deep voice %d%%,Gravando voz grave %d%%,굵은 목소리 녹음 중 %d%%,录制低沉嗓音 %d%%,低い声を録音中 %d%%
+SHADOW_READY,¡Sombra lista en el frente!,Shadow ready at the front!,Sombra pronta na entrada!,현관 그림자 준비 완료!,正门的影子准备好了！,玄関の影が準備できた！
+SHADOW_SCORE,Sombra de Papá · Sustos ×%d,Shadow prank · Scares ×%d,Sombra do papai · Sustos ×%d,아빠 그림자 · 깜짝 ×%d,爸爸的影子 · 吓退 ×%d,パパの影 · びっくり ×%d
+SHADOW_CLICK,¡CLAC!,CLICK!,CLAC!,철컥!,咔哒！,カチッ！
+SHADOW_TAPE,¡Grabado!,Recorded!,Gravado!,녹음 완료!,录好了！,録音完了！
+SHADOW_CALL,¡EJEM!,AHEM!,AHAM!,크흠!,咳咳！,ゴホン！
 HINT_SERVICE_DOOR,Buscá el balde en el lavadero,Find the bucket in the laundry room,Procure o balde na lavanderia,세탁실에서 양동이 찾기,去洗衣房找水桶,洗濯室のバケツを探そう
 HINT_WORKSHOP_MANUAL,Máximo puede leer el manual en el garaje,Máximo can read the manual in the garage,Máximo pode ler o manual na garagem,막시모는 차고에서 설명서를 읽을 수 있어요,马克西莫可以去车库读手册,マキシモはガレージで手引きを読めるよ
 HINT_TIMED_BUCKET,El balde del lavadero ya tiene modo manual,The laundry bucket now has a manual mode,O balde da lavanderia já tem modo manual,세탁실 양동이를 직접 작동할 수 있어요,洗衣房的水桶现在可以手动控制了,洗濯室のバケツが手動で使えるよ

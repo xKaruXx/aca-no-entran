@@ -92,6 +92,19 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 		}
 		cfg.contacts.Right.precision = true
 		cfg.spine_lean_add = .047*steady + .045*turn*sin(TAU*smoothstep(.33,.84,p))
+	elif item and item.is_in_group("shadow_controls"):
+		var at: Vector3 = item.grip_position()
+		var axis: Vector3 = item._lever.global_basis.x
+		var near := 1.-smoothstep(.06,.27,actor.global_position.distance_to(item.use_stance()))
+		var turn := near*smoothstep(.1,.30,p)*(1.-smoothstep(.84,.985,p))
+		var rest: Vector3 = item.brace_position()
+		var pin := Solid.capsule(at-axis*.072,at+axis*.072,.021)
+		cfg.contacts = {
+			"Right":_touch(at,"hold",turn,axis,pin),
+			"Left":_touch(rest,"support",turn,item.global_basis.x,Solid.ball(rest,.044),-item.global_basis.z)
+		}
+		cfg.contacts.Right.precision = true
+		cfg.spine_lean_add = turn*(.095 if item.voice else .052)
 	elif item and item.is_in_group("bucket_controls"):
 		var axis := item.global_basis.x
 		var at: Vector3 = item.grip_position()

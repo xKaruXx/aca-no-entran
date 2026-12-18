@@ -1,6 +1,6 @@
 # Efectos de ¡Acá no entran!
 
-El juego trae 71 efectos a 32 kHz en [assets/sfx](../../game/assets/sfx). Godot importa los WAV breves y los efectos largos ya codificados en Ogg Vorbis. La lluvia es la única pista en bucle. Los diálogos conservan los archivos originales y su sincronización facial.
+El juego trae 73 efectos a 32 kHz en [assets/sfx](../../game/assets/sfx). Godot importa los WAV breves y los efectos largos ya codificados en Ogg Vorbis. La lluvia es la única pista en bucle. Los diálogos conservan los archivos originales y su sincronización facial.
 
 ## Procedencia
 
@@ -10,7 +10,7 @@ Se usaron 63 tomas con licencia [CC0 1.0](https://creativecommons.org/publicdoma
 - El ladrido corto y el aviso doble de Tiimo combinan [Tiny Dog Bark de qubodup](https://freesound.org/people/qubodup/sounds/813120/) y [el ladrido de kwahmah_02](https://freesound.org/people/kwahmah_02/sounds/277058/). El aullido del prólogo parte de [Dog Howl de Latranz](https://freesound.org/people/Latranz/sounds/518566/).
 - [fuentes.json](fuentes.json) conserva el enlace de origen, la URL de cada archivo utilizado, su licencia y el hash SHA-256. Las tres tomas caninas corresponden a las preescuchas HQ de Freesound.
 
-La sintonía de la radio se compuso para el juego. El resto del banco combina síntesis propia de agua, electricidad, los nueve señuelos, ambiente y gestos con el trabajo de sala de [foley.py](foley.py).
+La sintonía de la radio se compuso para el juego. [papa.py](papa.py) combina el cierre del perchero, el walkie y una voz caricaturesca sintetizada para la imitación de Constantino. No requiere modelos de voz ni grabaciones de actores adicionales. El resto del banco combina síntesis propia de agua, electricidad, los nueve señuelos, ambiente y gestos con el trabajo de sala de [foley.py](foley.py).
 
 ## Escucha
 

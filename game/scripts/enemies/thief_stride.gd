@@ -7,6 +7,7 @@ var cadence := 0.
 var weight := 0.
 var settled := 0.
 var brace := 0.
+var backpedal := 0.
 var speed := 0.
 var model_scale := 1.
 var legs: Array[Dictionary] = []
@@ -201,6 +202,9 @@ func _step(leg: Dictionary, run: float) -> void:
 		lift = arc*lerpf(.064,.158,run)*(1.22-.57*f)
 		pitch = arc*(.32+.63*run)*(1.25-f)
 	var ankle: Transform3D = leg.foot
+	# Al retroceder, el pie plantado viaja hacia delante respecto de la cadera.
+	forward *= 1.-2.*backpedal
+	pitch *= 1.-1.32*backpedal
 	leg.target = Vector3(ankle.origin.x*.87,ankle.origin.y+lift,hip_rest.z+forward)
 	leg.basis = Basis(Vector3.RIGHT,pitch)*ankle.basis
 

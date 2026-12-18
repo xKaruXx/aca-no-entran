@@ -433,6 +433,8 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 			draw_rect(Rect2(pt-Vector2.ONE*radius,Vector2.ONE*2*radius),Color("#70efd6"))
 		else:
 			draw_circle(pt,radius,GOLD,true,-1,true)
+	if f==0 and GameState.act==6 and rescue.is_empty() and warning_index < 0:
+		_shadow_pin(twins,large,frame)
 	if GameState.act >= 4:
 		var at := _projection*Vector2(GameState.plan.stairsXZ[0],GameState.plan.stairsXZ[1])
 		var k := 1.5 if large else 1.
@@ -480,6 +482,42 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 		draw_circle(point,6.5,INK,true,-1,true)
 		draw_circle(point,5.5,COLORS[i],true,-1,true)
 		draw_string(_font,point+Vector2(-6,4),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,12,11,INK)
+
+
+func _shadow_pin(twins: Array, large: bool, frame: Rect2) -> void:
+	if GameState.phase != GameState.PHASE_PREP and not (large and GameState.phase == GameState.PHASE_SIEGE):
+		return
+	var shadow := get_tree().get_first_node_in_group("father_shadow")
+	if not shadow or not shadow.next_post():
+		return
+	var station: Node3D = shadow.next_post()
+	var pos := station.global_position
+	var origin := _projection*Vector2(pos.x,pos.z)
+	var first := _focus(twins[0])
+	var second := _focus(twins[1])
+	var a := _projection*Vector2(first.x,first.z)
+	var b := _projection*Vector2(second.x,second.z)
+	var size := 1. if large else .77
+	# Apartar la insignia de la entrada y conservar el extremo de la línea
+	# sobre el puesto aunque el jugador esté parado en el mismo lugar.
+	var step := Vector2(20.,-12.) if large else Vector2(22. if station.voice else -22.,3.)
+	var p := _clear_position(origin+step,a,b,large)
+	# La primera punta del plano en diagonal queda junto al título.
+	p.y = maxf(p.y,frame.position.y+(50. if large else 34.))
+	var tint := GOLD if station.voice else Color("#77e0ff")
+	draw_line(origin,p,INK,3.5,true)
+	draw_line(origin,p,tint,1.5,true)
+	draw_set_transform(p,0.,Vector2.ONE*size)
+	draw_circle(Vector2.ZERO,11.,INK,true,-1,true)
+	if station.voice:
+		draw_rect(Rect2(-5,-5,10,12),tint)
+		draw_line(Vector2(-3,-4),Vector2(-3,-9),tint,2.,true)
+		for i in [-2,1,4]:
+			draw_line(Vector2(-3,i),Vector2(3,i),INK,1.5,true)
+	else:
+		draw_arc(Vector2(0,-4),2.5,PI,TAU*1.25,15,tint,1.9,true)
+		draw_polyline(PackedVector2Array([Vector2(0,-2),Vector2(-7,4),Vector2(7,4),Vector2(0,-2)]),tint,2.,true)
+	draw_set_transform(Vector2.ZERO)
 
 
 # En el plano grande sólo se marcan objetos disponibles. Los avisos

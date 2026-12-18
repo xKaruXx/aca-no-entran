@@ -604,7 +604,7 @@ func _hands_busy(actor: BaseCharacter) -> bool:
 	if is_instance_valid(actor._manual):
 		return true
 	var item := actor._busy_item
-	return item and (item.is_in_group("team_lifts") or item.is_in_group("twin_handoffs") or item.is_in_group("bucket_controls") or item.is_in_group("hose_controls"))
+	return item and (item.is_in_group("team_lifts") or item.is_in_group("twin_handoffs") or item.is_in_group("bucket_controls") or item.is_in_group("hose_controls") or item.is_in_group("shadow_controls"))
 
 
 func _lift_hint(actor: BaseCharacter) -> String:
@@ -1124,6 +1124,8 @@ func _refresh_banner() -> void:
 	_refresh_arrival()
 	var pill_text: String = ""
 	var objective: String = ""
+	var shadow := get_tree().get_first_node_in_group("father_shadow") if GameState.act==6 else null
+	var message: String = shadow.hint() if shadow else ""
 	match phase:
 		GameState.PHASE_PREP:
 			if GameState.tutorial_active:
@@ -1149,6 +1151,8 @@ func _refresh_banner() -> void:
 		objective = _noise if _noise_time > 0 else tr("HOUSE_SAVE")
 		if _map.warning_index>=0:
 			objective = _map.warning_caption()
+		elif not message.is_empty() and _noise_time <= 0.:
+			objective = message
 	var alert := _map.warning_index>=0 and phase==GameState.PHASE_SIEGE
 	_banner_objective.modulate = (_map.GOLD if _map.warning_incoming else _map.ALERT) if alert else Color.WHITE
 	_banner_pill.text = pill_text
@@ -1158,7 +1162,11 @@ func _refresh_banner() -> void:
 		if _compact_coop:
 			objective = _banner_title.text
 		var elapsed := GameState.preparation_seconds(GameState.act) - prep_remaining
-		if _hose_hint > 0. and prep_remaining > 10.:
+		if prep_remaining>6. and not message.is_empty():
+			objective = message
+		elif shadow and elapsed >= 1.5 and elapsed<10. and shadow.next_post():
+			objective = tr("SHADOW_NEXT" if shadow.next_post().voice else "HINT_SHADOW")
+		elif _hose_hint > 0. and prep_remaining > 10.:
 			objective = tr("HINT_HOSE")
 		elif elapsed >= 1.5 and elapsed < 10.:
 			if GameState.act == 2:

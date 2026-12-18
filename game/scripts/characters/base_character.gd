@@ -1164,7 +1164,7 @@ func _small_pickup() -> bool:
 
 
 func _busy_clip_for(target: InteractableBase) -> String:
-	if target is InteractiveEntry or target.is_in_group("bucket_controls") or target.is_in_group("hose_controls"):
+	if target is InteractiveEntry or target.is_in_group("bucket_controls") or target.is_in_group("hose_controls") or target.is_in_group("shadow_controls"):
 		return "Idle"
 	if (target is InteractiveRug or target.is_in_group("rain_puddles")) and character_id == InputRouter.CHAR_CONSTANTINO:
 		return "Crouch_Idle"
@@ -1281,6 +1281,7 @@ func _process_timed_action(delta: float) -> void:
 	velocity.z = 0.0
 	var on_stair := focus != null and focus.is_in_group("stairs")
 	var using_hose := focus != null and focus.is_in_group("hose_controls")
+	var using_shadow := focus != null and focus.is_in_group("shadow_controls")
 	var using_leaf: bool = focus is InteractiveEntry and (not focus.is_door or focus.is_open)
 	if focus != null and not on_stair:
 		var to_target := focus.global_position - global_position
@@ -1311,11 +1312,11 @@ func _process_timed_action(delta: float) -> void:
 					var yaw := to_target.signed_angle_to(to_grip.normalized(),Vector3.UP)
 					to_target = to_target.rotated(Vector3.UP,yaw*approach)
 			velocity = (to_grip*rate).limit_length(_walk_speed)
-		if using_hose or focus.is_in_group("bucket_controls"):
+		if using_hose or using_shadow or focus.is_in_group("bucket_controls"):
 			to_target = -focus.global_basis.x if using_hose else -focus.global_basis.z
 			var offset: Vector3 = focus.use_stance() - global_position
 			velocity = (offset.slide(Vector3.UP) * 19.).limit_length(_walk_speed)
-			if using_hose and offset.length() > .08:
+			if (using_hose or using_shadow) and offset.length() > .08:
 				var yaw := to_target.signed_angle_to(offset.slide(Vector3.UP).normalized(),Vector3.UP)
 				to_target = to_target.rotated(Vector3.UP,yaw*smoothstep(.08,.53,offset.length()))
 		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
@@ -1353,7 +1354,7 @@ func _process_timed_action(delta: float) -> void:
 	if not is_hidden and not on_stair:
 		move_and_slide()
 	# Si le bloquearon el paso, soltar antes de mover la lanza o la llave.
-	if using_hose and progress >= .32 and global_position.distance_to(focus.use_stance()) > .14:
+	if (using_hose or using_shadow) and progress >= .32 and global_position.distance_to(focus.use_stance()) > .14:
 		cancel_timed_action()
 		return
 	if _busy_item is InteractiveChair and progress > .36 and global_position.distance_to(_busy_item.global_position) > .88:
@@ -1421,7 +1422,7 @@ func _find_nearest_interactable() -> InteractableBase:
 		if not item.can_interact(self):
 			continue
 		var dist_xz: float = Vector2(item.global_position.x - global_position.x, item.global_position.z - global_position.z).length()
-		if item is InteractiveHideSpot or item is InteractiveSnack:
+		if item is InteractiveHideSpot or item is InteractiveSnack or item.is_in_group("shadow_controls"):
 			dist_xz = item.approach_distance(self)
 		if GameState.phase==GameState.PHASE_CLEANUP and item is InteractiveCleanupMess and dist_xz<=item.interact_radius:
 			return item
@@ -2244,6 +2245,9 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 				_retarget_animator.set_locomotion(minf(h_speed,1.45),0.,.1)
 			elif _busy_item is InteractiveTiimoItem:
 				_retarget_animator.play_clip("Fixing_Kneeling",.09,1.35)
+			elif _busy_item and _busy_item.is_in_group("shadow_controls"):
+				var reach := smoothstep(.08,.28,progress)*(1.-smoothstep(.86,.99,progress))
+				_retarget_animator.set_locomotion(h_speed,.08*reach,.09)
 			elif _busy_item and _busy_item.is_in_group("hose_controls"):
 				var reach := smoothstep(.08,.34,progress)*(1.-smoothstep(.82,.99,progress))
 				_retarget_animator.set_locomotion(h_speed,(.115 if _busy_item.is_tap else .16)*reach,.09)

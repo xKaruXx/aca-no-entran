@@ -76,6 +76,7 @@ var house: Node3D
 var loot: Node3D
 var _stealing := 0.0
 var _toy_reaction := ""
+var _shadow_source := Vector3.ZERO
 var _net: Node3D
 var _wet_coat: WetCoat
 var _hop_elapsed := 0.0
@@ -324,16 +325,18 @@ func is_fleeing() -> bool:
 	return state == State.FLEEING
 
 
-func can_get_soaked() -> bool:
+func _exposed_inside() -> bool:
 	if not _is_initialized or is_queued_for_deletion() or GameState.phase != GameState.PHASE_SIEGE or GameState.is_notebook_open:
 		return false
 	# La hoja reserva el cruce hasta que ambos pies se apoyan del lado interior.
 	# Esperar también si lo detuvo otra trampa o si está abriendo para salir.
 	if _crossing or _is_at_entry_breaching or _net:
 		return false
-	if state not in [State.ENTERING,State.PATROL,State.INVESTIGATE,State.CHASE,State.GRABBING_TWIN,State.CARRYING_TWIN]:
-		return false
 	return is_instance_valid(house) and not house.room_at(global_position).is_empty()
+
+
+func can_get_soaked() -> bool:
+	return state in [State.ENTERING,State.PATROL,State.INVESTIGATE,State.CHASE,State.GRABBING_TWIN,State.CARRYING_TWIN] and _exposed_inside()
 
 
 func bucket_damage() -> float:
@@ -360,6 +363,28 @@ func get_soaked() -> bool:
 	if state != State.FLEEING:
 		_target_twin = null
 		_set_cone_color(_cone_color_alert)
+	return true
+
+
+func fear_shadow(source: Vector3) -> bool:
+	# Como el baldazo, el susto necesita los dos pies del lado interior.
+	# Un gemelo en brazos, su QTE y la transición de salida siguen intactos.
+	if state not in [State.ENTERING,State.PATROL,State.INVESTIGATE,State.CHASE]:
+		return false
+	if not _exposed_inside() or is_instance_valid(_carried_twin) or _seating:
+		return false
+	if house.floor_number(source) != house.floor_number(global_position):
+		return false
+	_shadow_source = source
+	_target_twin = null
+	_taunter = null
+	_enrage_timer = 0.
+	_enrage_speed_mult = 1.
+	_lured_by = ""
+	_path_goal = Vector3.INF
+	drop_loot()
+	apply_trap_hit("sombra",{"moral_damage":26.,"block_seconds":2.65},source)
+	_set_cone_color(_cone_color_alert)
 	return true
 
 
@@ -403,7 +428,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 	current_moral = maxf(0.0, current_moral - dmg)
 	_update_moral_label()
 
-	if current_moral <= 0.0 and trap_id not in ["chispa","manguera"]:
+	if current_moral <= 0.0 and trap_id not in ["chispa","manguera","sombra"]:
 		_enter_fleeing()
 		return
 
@@ -440,7 +465,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 			_slide_velocity = away_dir * float(trap_cfg.get("slide_impulse", 4.2))
 			if visual_root != null and _skeleton == null:
 				visual_root.rotation.x = deg_to_rad(-35.0)
-		"bloques", "red", "alarma", "harina", "balde", "chispa":
+		"bloques", "red", "alarma", "harina", "balde", "chispa", "sombra":
 			if trap_id == "chispa":
 				_shock = Shock.new()
 				add_child(_shock)
@@ -1190,6 +1215,22 @@ func bump_bins() -> void:
 	_slide_velocity *= .7
 
 
+func _back_away(delta: float) -> void:
+	# Se gira hacia la cortina, da dos ráfagas de pasos y recupera el equilibrio.
+	# La cápsula se mueve por move_and_slide y la marcha usa el recorrido real.
+	var away := global_position-_shadow_source
+	away.y = 0.
+	away = away.normalized() if not away.is_zero_approx() else visual_root.global_basis.z
+	_face_yaw(atan2(away.x,away.z),delta)
+	var speed := 1.85*smoothstep(.26,.56,_hop_elapsed)*smoothstep(.56,1.06,_state_timer)
+	speed *= smoothstep(.45,.96,away.dot(visual_root.global_basis.z))
+	speed *= 1.-.49*exp(-pow((_hop_elapsed-1.05)*6.,2.))
+	if house.room_at(global_position+away*(speed*delta+.11)).is_empty():
+		speed = 0.
+	velocity.x = away.x*speed
+	velocity.z = away.z*speed
+
+
 func _process_trapped(delta: float) -> void:
 	_hop_elapsed += delta
 	if _shock:
@@ -1197,7 +1238,9 @@ func _process_trapped(delta: float) -> void:
 	if _net and _state_timer < .38 and not _net.dropped:
 		_net.release()
 	_state_timer -= delta
-	if state == State.TRAPPED_STUN or state == State.TRAPPED_SLIP:
+	if _toy_reaction == "sombra":
+		_back_away(delta)
+	elif state == State.TRAPPED_STUN or state == State.TRAPPED_SLIP:
 		velocity.x = _slide_velocity.x
 		velocity.z = _slide_velocity.z
 		_slide_velocity = _slide_velocity.move_toward(Vector3.ZERO, 3.2 * delta)
@@ -1949,6 +1992,8 @@ func _trap_expression(delta: float) -> void:
 	var t := _hop_elapsed
 	var anger := 1. if _enrage_timer > 0. else clampf(.68 * _instinct.temper, .45, 1.)
 	match _toy_reaction:
+		"sombra":
+			_face.update(delta,0,.48+.52*smoothstep(.0,.7,_state_timer))
 		"chispa":
 			_face.update(delta,0 if t<1.12 else 3)
 		"detergente", "alfombra", "manguera":
@@ -2007,7 +2052,9 @@ func _direct_attention(dt: float, cfg: Dictionary, speed: float, working: bool, 
 	elif is_instance_valid(_carried_twin):
 		focus = _carried_twin.global_position+Vector3.UP*.9
 	elif trapped:
-		if _toy_reaction in ["alfombra","bolitas","detergente","manguera","silla","bloques","tiimo"]:
+		if _toy_reaction == "sombra":
+			focus = _shadow_source+Vector3.UP*2.
+		elif _toy_reaction in ["alfombra","bolitas","detergente","manguera","silla","bloques","tiimo"]:
 			var fell_left := _toy_reaction in ["alfombra","bloques","tiimo"]
 			var side := -1. if fell_left else 1.
 			# Primero mira el suelo, luego planta el pie de apoyo y se incorpora.
@@ -2058,9 +2105,11 @@ func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 		var packing := _packing()
 		var working := _is_at_entry_breaching or packing or (_seating and _seat_progress > 0.32)
 		var gait := _retarget_animator.overlay.gait
+		var startled := _toy_reaction == "sombra"
 		if gait:
+			gait.backpedal = move_toward(gait.backpedal,1. if startled else 0.,delta*7.)
 			gait.brace = move_toward(gait.brace,1. if _is_at_entry_breaching else 0.,delta*9.)
-			if not working and not _crossing and state in [State.PATROL,State.ENTERING,State.BREACHING,State.CHASE,State.INVESTIGATE,State.FLEEING,State.CARRYING_TWIN]:
+			if startled or (not working and not _crossing and state in [State.PATROL,State.ENTERING,State.BREACHING,State.CHASE,State.INVESTIGATE,State.FLEEING,State.CARRYING_TWIN]):
 				_cues.step(self,gait.phase,hs,gait.weight,enemy_id in ["chorro_fuerte","chorro_jefe"],enemy_id=="chorro_acrobata")
 		_gesture_time += delta
 		_step_phase += delta * hs * 4.9
@@ -2098,6 +2147,7 @@ func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 			_retarget_animator.set_locomotion(0.0, crouch * 0.72, 0.10)
 		elif state == State.TRAPPED_BLOCKED:
 			match _toy_reaction:
+				"sombra": _retarget_animator.set_locomotion(hs,.21*sin(PI*minf(1.,_hop_elapsed/.35)),.1)
 				"bloques": _retarget_animator.set_locomotion(0.,.16,.08)
 				"chispa": _retarget_animator.set_locomotion(0.,.59*smoothstep(.38,.62,_hop_elapsed)*smoothstep(.0,.68,_state_timer),.08)
 				"harina": _retarget_animator.set_locomotion(0.0,.5+.26*sin(_hop_elapsed*13.),.12)
@@ -2132,6 +2182,13 @@ func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 		var patrolling := state in [State.PATROL,State.INVESTIGATE,State.BREACHING,State.ENTERING] and not working and not _crossing
 		if _crossing or _is_at_entry_breaching:
 			Motion.entry(self,overlay_cfg)
+		elif startled:
+			var scare := smoothstep(.04,.27,_hop_elapsed)*smoothstep(.08,.63,_state_timer)
+			overlay_cfg.reaction = ""
+			overlay_cfg.panic_arms_blend = scare
+			overlay_cfg.spine_lean_add = -.19*scare
+			overlay_cfg.head_pitch_add = -.14*scare
+			overlay_cfg.chest_turn = .09*scare*sin(10.*_hop_elapsed)
 		elif reacting or state == State.TRAPPED_SLIP:
 			Motion.react(self,overlay_cfg)
 			_instinct.react(overlay_cfg,_toy_reaction,_hop_elapsed,overlay_cfg.reaction_weight)

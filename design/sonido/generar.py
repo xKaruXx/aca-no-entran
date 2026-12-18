@@ -14,6 +14,7 @@ import numpy as np
 import agua
 import exteriores
 import foley
+import papa
 import senuelos
 
 SR = foley.SR
@@ -117,7 +118,7 @@ def main():
     folder = GAME / 'assets' / 'sfx'
     folder.mkdir(parents=True, exist_ok=True)
     indoor = foley.build(source)
-    bank = indoor | exteriores.build() | agua.build() | senuelos.build() | {'radio': radio()}
+    bank = indoor | papa.build(source) | exteriores.build() | agua.build() | senuelos.build() | {'radio': radio()}
     lines = ['extends RefCounted', '## Generado por design/sonido/generar.py.', 'const CLIPS := {']
     for name, clip in sorted(bank.items()):
         x = clip * .72 if name == 'rain' else master(clip, name in indoor)
