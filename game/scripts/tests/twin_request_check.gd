@@ -26,6 +26,13 @@ func frames(n := 3) -> void:
 		await get_tree().physics_frame
 
 
+func shot(label: String) -> void:
+	var folder := OS.get_environment("ANE_DEMO")
+	if not folder.is_empty() and DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(folder.path_join(label+".png"))
+
+
 func tap(p: int, button := JOY_BUTTON_DPAD_LEFT) -> void:
 	driver._tap(p,button)
 	await frames(3)
@@ -90,6 +97,13 @@ func keyboard_timeout() -> void:
 	for box in get_tree().get_nodes_in_group("interactables"):
 		if box is InteractiveContainer and box.reward_trap_id=="alarma":
 			check(await walk(box),"llegar a la alacena para tomar una muestra con el teclado")
+			# walk() usó el stick de P2. Volver al teclado sin tomar la muestra.
+			c.add_pocket_item("detergente",c.get_free_pocket_slots())
+			await key(KEY_M)
+			check("[9]" in note.prompt.text and "[L]" not in note.prompt.text and box.get_prompt_text(c)==tr("ONOM_POCKETS_FULL"),"se puede tomar la muestra con los dos bolsillos ocupados")
+			c.consume_pocket_item(c.pocket_items.back())
+			await frames()
+			check("[9]" in note.prompt.text and "[L]" in note.prompt.text,"9 toma la muestra y L guarda provisiones")
 			await key(KEY_9)
 			await get_tree().create_timer(1.4).timeout
 			break
@@ -141,6 +155,9 @@ func play(act: int, solo: bool, miss: bool) -> void:
 		if solo:
 			check(InputRouter.active_character_id=="constantino","tras dibujar se controla a Constantino")
 		if act==2:
+			check(note.prompt.text==tr("TWINS_LENSES") or order.nearby!=null,"presenta la pista de búsqueda")
+			if not solo:
+				await shot("lupas")
 			await pause_check()
 		if miss and await deliver("bolitas"):
 			check(order.step==Request.Step.SEARCH and order.message=="TWINS_MISS" and m.spare_parts==0,"la muestra incorrecta permite volver a buscar")
@@ -209,6 +226,16 @@ func deliver(material: String) -> bool:
 	var stock := wanted.is_searched
 	check("Left" in note.prompt.get_node("ControlGlyphs").icons,"cruceta izquierda al tomar la muestra")
 	if not driver.solo and GameState.act==2:
+		var glyphs = note.prompt.get_node("ControlGlyphs")
+		var capacity := c.max_pocket_slots
+		c.max_pocket_slots = c.pocket_items.size()
+		await frames()
+		check("A" not in glyphs.icons and tr("TWINS_NO_SLOT") in note.prompt.text,"con mochila llena sólo se ofrece la muestra")
+		c.max_pocket_slots += 1
+		await frames()
+		check("A" in glyphs.icons and "Left" in glyphs.icons,"distingue la mochila y el pedido")
+		await shot("muestra")
+		c.max_pocket_slots = capacity
 		await tap(0)
 		check(not c.is_busy and order.step==Request.Step.SEARCH,"el mando de Máximo no recoge la muestra")
 	await tap(1)
@@ -222,6 +249,9 @@ func deliver(material: String) -> bool:
 	if order.step != Request.Step.RETURN:
 		return false
 	if not order.together:
+		if not driver.solo and GameState.act==2:
+			await frames(7)
+			await shot("regreso")
 		await tap(1)
 		check(order.step==Request.Step.RETURN,"no se entrega a distancia")
 	if not await walk(null):

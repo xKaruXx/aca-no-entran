@@ -26,7 +26,7 @@ En 1P, el control pasa a Constantino al terminar el dibujo. En 2P, el nombre del
 | [01 · Historia](01-historia-y-mundo.md) | Seis viñetas 3D, salida de los padres, apagón, seis actos, cinco intermedios, tormenta y reunión familiar. | Revisar la continuidad de los diálogos y la puesta en escena al cerrar la campaña. |
 | [02 · Personajes](02-personajes-y-enemigos.md) | Dos gemelos intercambiables, Tiimo jugable desde vínculo 2, dos novatos distintos y cinco incorporaciones. | Medir con jugadores cuándo conviene tomar el control de Tiimo o dejarlo vigilar. |
 | [03 · Modalidades](03-modalidades-y-mecanicas.md) | Solitario con compañero, cooperativo local, pantalla dividida, cuaderno y pausa por jugador. | Tercer jugador, cola de órdenes y sesión de red completa. La LAN actual interpola posiciones de gemelos. Faltan enemigos, inventario, eventos, trampas y resultados sincronizados. |
-| [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. El balde funciona en la puerta del lavadero y la manguera jabonosa en la galería desde el acto 3. En el acto 5 los hermanos pueden animar a Tiimo con [el guante de mamá](09-acto-1-y-defensa.md#el-guante-de-mamá). El acto 6 incorpora [la sombra de Papá](09-acto-1-y-defensa.md#la-sombra-de-papá). | Falta la variante de escalera del balde. Quedan pendientes el orden narrativo y el auto manejable. El auto a control remoto actual es botín. El encuentro de Tiimo amplía el alcance de su aura. El vínculo 3 conserva el acceso al sótano y la inmunidad al fiambre desde el inicio del acto. |
+| [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. El balde funciona en la puerta del lavadero y la manguera jabonosa en la galería desde el acto 3. En el acto 5 los hermanos pueden animar a Tiimo con [el guante de mamá](09-acto-1-y-defensa.md#el-guante-de-mamá) y preparar [el auto RC](09-acto-1-y-defensa.md#el-auto-rc) que también está en el sexto. El acto 6 incorpora [la sombra de Papá](09-acto-1-y-defensa.md#la-sombra-de-papá). | Faltan la variante de escalera del balde y revisar el orden narrativo. El mando del auto se conecta en el hall y usa pila de Máximo. El auto del sótano sigue siendo botín. El encuentro de Tiimo amplía el alcance de su aura. El vínculo 3 conserva el acceso al sótano y la inmunidad al fiambre desde el inicio del acto. |
 | [05 · Progresión](05-progresion-y-habilidades.md) | Compras por personaje, cuatro archivos de campaña, vínculo, piezas y recetas habilitadas por acto. El manual de papá habilita la polea y la manguera por partida. | Faltan otras recetas, recuerdos, aprendizaje por fallos y recompensas específicas. Revisar el tope de puntos antes de agregar más EXP. El vínculo mínimo depende del acto desbloqueado. |
 | [06 · Economía y eventos](06-economia-eventos-y-ux.md) | Falsa alarma de auto, regreso breve de luz, visitas, pilas bajas, limpieza, nota y controles por dispositivo. El mapa indica repuestos y Tiimo puede llevar una recarga. | Las [diez figuritas](09-acto-1-y-defensa.md#álbum-de-la-noche) se guardan por partida local. Para el repartidor se usa el ventanal. La nota S usa limpieza, robos, capturas y expulsiones. Falta integración con Steam. |
 | [07 · Arquitectura](07-arquitectura-tecnica.md) | Godot 4.7, configuración en JSON, escenas separadas, navegación con AStarGrid2D por planta. | Validar red y publicación. Quedan pendientes salas, plataformas y pruebas con otras máquinas. |
@@ -117,6 +117,19 @@ En la prueba solitaria 41, un gemelo obstruía al Jefe junto al mueble del altil
 ### Tiimo en la escalera
 
 La escena `basement_check` recorre el trayecto desde el living hasta el guante con entradas de mando. Desde el primer movimiento hasta el festejo pasaron 7,7 segundos simulados con dos mandos y 8,2 con un mando y el compañero en Seguir. Es una prueba de movimiento con pasos de física a 60 Hz, separada de las partidas completas del acto 6. También se verificaron el control directo de Tiimo, la interrupción al separarse, la pausa, el reinicio, las dos ramas de alcance y el cambio al acto siguiente. En el paquete exportado se comprobó la huella del plano y el aviso final a 1280 × 720.
+
+### Defensas con el auto RC
+
+Cuatro partidas con reloj a 1× en Godot 4.7.1, dificultad Normal, semilla 1703, sin compras ni reintentos. Cada una comienza en su acto. Los pilotos usaron mandos virtuales, la estrategia `cover`, `ANE_RC=1` y `ANE_SHADOW=1`. Los impactos se cuentan por las reacciones de los enemigos, incluso si el mismo ladrón recibe dos disparos.
+
+| Acto | Modo | Asedio | Impactos de espuma | Robos | Resultado |
+| --- | --- | ---: | ---: | ---: | --- |
+| 5 | 1P | 118,20 s | 3 | 0 | Victoria S |
+| 5 | 2P | 130,11 s | 2 | 1 | Victoria A |
+| 6 | 1P | 114,78 s | 3 | 1 | Victoria A |
+| 6 | 2P | 106,69 s | 0 | 2 | Victoria A |
+
+En las cuatro partidas se armó el auto y se usó la bocina. Máximo terminó las cuatro sin batería. En el sexto cooperativo el equipo perdió los objetos del garaje y el jardín. Esta tanda comprueba que se puede terminar la defensa al usar el auto. Una semilla por modo no permite medir la ventaja frente a otras estrategias.
 
 ## Prioridades para la próxima prueba con jugadores
 

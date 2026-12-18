@@ -63,6 +63,8 @@ func verify() -> void:
 		var clip: AudioStream = sounds.clip(id)
 		test(clip != null and clip.get_length()>0.,"audio exportado "+id)
 	test(sounds.clip("rain").loop,"bucle de lluvia en el paquete")
+	var motor := sounds.clip("rc_motor") as AudioStreamWAV
+	test(motor!=null and motor.loop_mode==AudioStreamWAV.LOOP_FORWARD,"bucle del auto en el paquete")
 	var loc = root.get_node("LocalizationManager")
 	var config = root.get_node("ConfigLoader")
 	var bus = root.get_node("EventBus")
@@ -74,6 +76,7 @@ func verify() -> void:
 	for code in loc.supported_locales:
 		TranslationServer.set_locale(code)
 		test(tr("GAME_TITLE")!="GAME_TITLE" and tr("DIFF_EASY")!="DIFF_EASY",code)
+		test(tr("RC_ARM")!="RC_ARM" and tr("TWINS_LENSES")!="TWINS_LENSES","auto y muestras "+code)
 	TranslationServer.set_locale(initial)
 	verify_gloves()
 	var dog = get_tex("faces/tiimo")
@@ -105,6 +108,10 @@ func verify() -> void:
 			test(waves.house.gateways.size()==mini(2*act,11), "accesos %d"%act)
 			test(state.total_thieves == act+1, "ladrones %d"%act)
 			test(get_node_count_in_group("shadow_controls")== (2 if act==6 else 0), "puestos de la sombra %d"%act)
+			test(get_node_count_in_group("rc_station")==int(act>=5),"emisora por acto %d"%act)
+			if act>=5:
+				var radio = get_first_node_in_group("rc_station")
+				test(radio and not radio.armed and radio.car.shots==3 and waves.house.items.has(9),"auto, espuma y botín independientes")
 			if act==6:
 				var shadow = get_first_node_in_group("father_shadow")
 				test(shadow != null and shadow.next_post() == shadow.rack and not shadow.art.visible, "proyector listo")

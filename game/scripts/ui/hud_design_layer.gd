@@ -42,6 +42,7 @@ var _slots: Dictionary = {}
 var _pause_panel: PanelContainer = null
 var _cycle_hint: Label
 var _dog_bar: Label
+var _rc_bar: Label
 var _courier_tip_shown := false
 var _tips: Dictionary = {}
 var _belts: Dictionary = {}
@@ -128,6 +129,14 @@ func _ready() -> void:
 	_dog_bar.add_theme_stylebox_override("normal",_box(Color("#122135d7"),COL_GOLD,1,9))
 	add_child(_dog_bar)
 	Glyph.attach(_dog_bar,20)
+	_rc_bar = _label("",15,COL_TEXT,2)
+	_rc_bar.name = "RCControls"
+	_rc_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rc_bar.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_rc_bar.add_theme_stylebox_override("normal",_box(Color("#122135e3"),Color("#ff9351"),1,9))
+	_rc_bar.hide()
+	add_child(_rc_bar)
+	Glyph.attach(_rc_bar,20)
 	_build_pause_tab()
 	_build_skills_panel()
 	add_child(_note)
@@ -604,7 +613,7 @@ func _hands_busy(actor: BaseCharacter) -> bool:
 	if is_instance_valid(actor._manual):
 		return true
 	var item := actor._busy_item
-	return item and (item.is_in_group("team_lifts") or item.is_in_group("twin_handoffs") or item.is_in_group("bucket_controls") or item.is_in_group("hose_controls") or item.is_in_group("shadow_controls"))
+	return item and (item.is_in_group("team_lifts") or item.is_in_group("twin_handoffs") or item.is_in_group("bucket_controls") or item.is_in_group("hose_controls") or item.is_in_group("shadow_controls") or item.is_in_group("rc_station"))
 
 
 func _lift_hint(actor: BaseCharacter) -> String:
@@ -740,7 +749,7 @@ func _update_tips(delta: float) -> void:
 		if not label.visible:
 			continue
 		var actor := _find_twin(cid)
-		if _hands_busy(actor) or (actor and actor.contextual_cycle and not courier):
+		if _hands_busy(actor) or (actor and actor.contextual_cycle and not courier) or (not _compact_coop and get_tree().has_group("rc_driven")):
 			label.hide()
 			continue
 		var owner_name := "P%d" % (int(tip.index)+1) if InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL else tr("CHAR_"+str(cid).to_upper())
@@ -908,6 +917,7 @@ func _refresh_dynamic() -> void:
 	_refresh_pause()
 	get_node("PartnerPortraits").visible = not coop
 	get_node("SkillsPanel").visible = not coop or _map_open
+	_refresh_rc(coop)
 	if not coop or _map_open:
 		_refresh_skills(active_id)
 
@@ -929,6 +939,8 @@ func _twin_status(twin: BaseCharacter, char_id: String) -> String:
 	if twin.is_paralyzed:
 		return tr("HUD_PARALYZED")
 	if twin.is_busy:
+		if twin._busy_item and twin._busy_item.is_in_group("rc_station") and twin._busy_item.armed:
+			return tr("RC_PILOT") % ceili(twin._busy_item.charge)
 		if twin._busy_item and twin._busy_item.is_in_group("team_lifts") and twin._busy_item.returning:
 			return tr("LIFT_DOWN")
 		return tr(twin._busy_label_key) % int(twin.get_busy_progress() * 100.0)
@@ -950,6 +962,29 @@ func _twin_status(twin: BaseCharacter, char_id: String) -> String:
 func _dog_button(keys: Array, action: String, cd := 0.) -> String:
 	var key := InputRouter.key_hint("tiimo",keys[0],keys[1],keys[2])
 	return "[%s] %s" % [key, "%ds" % ceili(cd) if cd>0. else tr(action)]
+
+
+func _refresh_rc(coop: bool) -> void:
+	var car := get_tree().get_first_node_in_group("rc_driven")
+	_rc_bar.visible = car!=null and not _map_open
+	if not _rc_bar.visible:
+		return
+	var cid := InputRouter.CHAR_CONSTANTINO
+	if coop:
+		_belts[cid].root.hide()
+	else:
+		get_node("Hotbar").hide()
+		get_node("SkillsPanel").hide()
+		_cycle_hint.hide()
+	var width := minf(size.x*.5-151.,424.) if coop else 424.
+	_anchor(_rc_bar,PRESET_BOTTOM_RIGHT if coop else PRESET_BOTTOM_LEFT,Vector2(-width-12 if coop else 12,-70),Vector2(width,60))
+	var top := tr("RC_PILOT") % ceili(car.get_parent().charge)
+	var spray := tr("RC_SPRAY") % car.shots
+	if car.shots>0 and car.spray_cd>0.:
+		spray += " · %.1fs"%car.spray_cd
+	var horn := tr("RC_HORN") if car.horn_cd<=0. else "%ds"%ceili(car.horn_cd)
+	var keys := [InputRouter.key_hint(cid,"E","L","A"),spray,InputRouter.key_hint(cid,"Q","I","Y"),horn,InputRouter.key_hint(cid,"Shift","M","B"),tr("DOG_BACK")]
+	_rc_bar.text = top+"\n"+"[%s] %s     [%s] %s     [%s] %s"%keys
 
 
 func _refresh_dog(coop: bool) -> void:
@@ -1175,6 +1210,10 @@ func _refresh_banner() -> void:
 			objective = tr("COURAGE_WAIT")
 		elif shadow and elapsed >= 1.5 and elapsed<10. and shadow.next_post():
 			objective = tr("SHADOW_NEXT" if shadow.next_post().voice else "HINT_SHADOW")
+		elif GameState.act>=5 and elapsed>=17. and elapsed<24.:
+			var station := get_tree().get_first_node_in_group("rc_station")
+			if station and not station.driving() and station.charge>0.:
+				objective = tr("RC_TINO" if station.armed else "RC_HINT")
 		elif _hose_hint > 0. and prep_remaining > 10.:
 			objective = tr("HINT_HOSE")
 		elif elapsed >= 1.5 and elapsed < 10.:

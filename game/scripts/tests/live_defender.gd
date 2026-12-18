@@ -30,6 +30,7 @@ var _rustle_until := {}
 var _release_rt := [0.,0.]
 var try_bucket := OS.get_environment("ANE_POLICY")=="bucket"
 var try_shadow := OS.get_environment("ANE_SHADOW")=="1"
+var try_rc := OS.get_environment("ANE_RC")=="1"
 var try_hose := OS.get_environment("ANE_HOSE")=="1"
 var last_drop := [0.,0.]
 
@@ -161,6 +162,9 @@ func tick(delta: float) -> void:
 		if qte.has(actor.character_id) or (solo and not qte.is_empty()):
 			_move(p,Vector3.ZERO)
 			continue
+		if try_rc and p==1 and actor._busy_item and actor._busy_item.is_in_group("rc_station") and actor._busy_item.driving():
+			_drive_rc(actor._busy_item.car)
+			continue
 		if actor.is_busy or actor.is_paralyzed or actor.is_being_carried or actor.is_captured or actor.is_hyperfocused:
 			_move(p,Vector3.ZERO)
 			continue
@@ -280,8 +284,54 @@ func _prepare_shadow(p: int) -> bool:
 	return true
 
 
+func _prepare_rc(p: int) -> bool:
+	var radio := main.get_tree().get_first_node_in_group("rc_station")
+	if not radio or (radio.armed and p==0 and not solo):
+		return false
+	if solo and radio.armed!=(p==1):
+		_switch(p)
+		return true
+	if p==0 and twins[p].battery_level<radio.COST:
+		return false
+	if _walk(p,radio.use_stance(),.24) and twins[p]._find_nearest_interactable()==radio:
+		if p==0 or (radio.armed and w._prep_remaining<4.):
+			_tap(p,JOY_BUTTON_A)
+	return true
+
+
+func _drive_rc(car: CharacterBody3D) -> void:
+	var at := car.global_position
+	var goal := Vector3(-1.,0.,-1.85)
+	var nearest := 22.
+	var thief: ThiefNovato
+	for enemy in main.get_tree().get_nodes_in_group("enemies"):
+		if enemy is ThiefNovato and enemy.can_rc_foam() and at.distance_to(enemy.global_position)<nearest:
+			nearest = at.distance_to(enemy.global_position)
+			thief = enemy
+			goal = enemy.global_position
+	var delta := (goal-at).slide(Vector3.UP)
+	var clear: bool = thief!=null and nearest<3.25 and car._ray(at+Vector3.UP*.46,car._face_at(thief)).is_empty()
+	if clear and (-car.global_basis.z).dot(delta.normalized())>.91 and car.spray_cd<=0. and cooldown[1]<clock:
+		_tap(1,JOY_BUTTON_A)
+	elif thief and car.horn_cd<=0. and nearest<7. and cooldown[1]<clock:
+		_tap(1,JOY_BUTTON_Y)
+	if not clear:
+		for point in w.house.path(at,goal):
+			if at.distance_to(point)>.72:
+				delta = (point-at).slide(Vector3.UP)
+				break
+	var drive := .38 if clear else 1.
+	if not thief and at.distance_to(goal)<.7:
+		drive = 0.
+	_move(1,delta.normalized()*drive)
+	if (car.shots==0 and car.spray_cd<1.9 or twins[0].is_captured) and cooldown[1]<clock:
+		_tap(1,JOY_BUTTON_B)
+
+
 func _prepare(p: int) -> void:
 	var actor := twins[p]
+	if try_rc and GameState.act>=5 and w._prep_remaining<29. and _prepare_rc(p):
+		return
 	if try_shadow and GameState.act==6 and w._prep_remaining > 20. and _prepare_shadow(p):
 		return
 	if try_hose and GameState.act == 3 and w._prep_remaining > 28. and _prepare_hose(p):

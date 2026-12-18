@@ -1264,6 +1264,8 @@ func _process_timed_action(delta: float) -> void:
 			_lit_work += work
 	if _busy_item and _busy_item.is_in_group("team_lifts") and self==_busy_item.climber:
 		work = _busy_item.advance(delta)
+	elif _busy_item and _busy_item.is_in_group("rc_station"):
+		_busy_item.advance(self,delta)
 	_busy_timer -= work
 	var progress := get_busy_progress()
 	var focus: Node3D = _rescue_target if _rescue_target != null else _busy_item
@@ -1282,6 +1284,7 @@ func _process_timed_action(delta: float) -> void:
 	var on_stair := focus != null and focus.is_in_group("stairs")
 	var using_hose := focus != null and focus.is_in_group("hose_controls")
 	var using_shadow := focus != null and focus.is_in_group("shadow_controls")
+	var using_rc := focus != null and focus.is_in_group("rc_station")
 	var using_leaf: bool = focus is InteractiveEntry and (not focus.is_door or focus.is_open)
 	if focus != null and not on_stair:
 		var to_target := focus.global_position - global_position
@@ -1312,11 +1315,11 @@ func _process_timed_action(delta: float) -> void:
 					var yaw := to_target.signed_angle_to(to_grip.normalized(),Vector3.UP)
 					to_target = to_target.rotated(Vector3.UP,yaw*approach)
 			velocity = (to_grip*rate).limit_length(_walk_speed)
-		if using_hose or using_shadow or focus.is_in_group("bucket_controls"):
+		if using_hose or using_shadow or using_rc or focus.is_in_group("bucket_controls"):
 			to_target = -focus.global_basis.x if using_hose else -focus.global_basis.z
 			var offset: Vector3 = focus.use_stance() - global_position
 			velocity = (offset.slide(Vector3.UP) * 19.).limit_length(_walk_speed)
-			if (using_hose or using_shadow) and offset.length() > .08:
+			if (using_hose or using_shadow or using_rc) and offset.length() > .08:
 				var yaw := to_target.signed_angle_to(offset.slide(Vector3.UP).normalized(),Vector3.UP)
 				to_target = to_target.rotated(Vector3.UP,yaw*smoothstep(.08,.53,offset.length()))
 		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
@@ -1354,7 +1357,7 @@ func _process_timed_action(delta: float) -> void:
 	if not is_hidden and not on_stair:
 		move_and_slide()
 	# Si le bloquearon el paso, soltar antes de mover la lanza o la llave.
-	if (using_hose or using_shadow) and progress >= .32 and global_position.distance_to(focus.use_stance()) > .14:
+	if ((using_hose or using_shadow) and progress >= .32 or using_rc and _busy_total-_busy_timer >= .53) and global_position.distance_to(focus.use_stance()) > .14:
 		cancel_timed_action()
 		return
 	if _busy_item is InteractiveChair and progress > .36 and global_position.distance_to(_busy_item.global_position) > .88:
@@ -1375,7 +1378,10 @@ func _process_timed_action(delta: float) -> void:
 		_busy_item.update_use(self, progress)
 	if _is_prompt_owner() and EventBus != null:
 		var pct: int = int(round(get_busy_progress() * 100.0))
-		EventBus.interact_prompt_changed.emit(tr(_busy_label_key) % pct, global_position + Vector3(0.0, 1.6, 0.0), true)
+		if using_rc and focus.armed:
+			EventBus.interact_prompt_changed.emit("",Vector3.ZERO,false)
+		else:
+			EventBus.interact_prompt_changed.emit(tr(_busy_label_key) % pct, global_position + Vector3(0.0, 1.6, 0.0), true)
 	_update_procedural_skeleton_anim(delta)
 	if _busy_timer <= 0.0:
 		var done: Callable = _busy_on_done
@@ -2245,6 +2251,8 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 				_retarget_animator.set_locomotion(minf(h_speed,1.45),0.,.1)
 			elif _busy_item is InteractiveTiimoItem:
 				_retarget_animator.play_clip("Fixing_Kneeling",.09,1.35)
+			elif _busy_item and _busy_item.is_in_group("rc_station"):
+				_retarget_animator.set_locomotion(h_speed,(.025 if _busy_item.armed else .08)*_busy_item.reach,.09)
 			elif _busy_item and _busy_item.is_in_group("shadow_controls"):
 				var reach := smoothstep(.08,.28,progress)*(1.-smoothstep(.86,.99,progress))
 				_retarget_animator.set_locomotion(h_speed,.08*reach,.09)
@@ -2330,7 +2338,7 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 			overlay_cfg.look_ahead = .86 * straighten
 		if _busy_item is InteractiveEntry and not is_carrying_chair:
 			overlay_cfg.contacts = _busy_item.hand_contacts(self,progress,"player")
-		elif _busy_item and (_busy_item.is_in_group("team_lifts") or _busy_item.is_in_group("twin_handoffs")):
+		elif _busy_item and (_busy_item.is_in_group("team_lifts") or _busy_item.is_in_group("twin_handoffs") or _busy_item.is_in_group("rc_station")):
 			_busy_item.pose(self,progress,overlay_cfg)
 		elif _busy_item and _busy_item.is_in_group("team_chests"):
 			overlay_cfg.contacts = _busy_item.supports(self,progress)

@@ -98,6 +98,23 @@ En Fácil, los límites de robos para los actos 2 a 6 son 2, 2, 3, 3 y 4. En Nor
 
 Los diez usos en conjunto están detallados en la [guía de personajes](02-personajes-y-enemigos.md). Las combinaciones futuras se plantean como acciones de cada participante sobre el mismo objetivo o en secuencia. En 1P la orden de quedarse permite posicionar al compañero.
 
+### El auto RC
+
+En los actos 5 y 6, buscá el autito azul en el plano de la planta baja. Está junto al tramo de escalera del hall, contra la pared del lavadero. Con Máximo, pulsá **A** o **E** para conectar las pilas. Tarda 1,78 segundos y consume 15 puntos de batería al terminar. Si se interrumpe antes, conservás la carga. El icono se vuelve naranja cuando le toca a Constantino. En solitario, el control pasa a Tino automáticamente durante la preparación.
+
+Con Tino, tomá el mando en esa misma pared. Mirá hacia el umbral del living para ubicar el auto. Podés soltarlo y volver a la emisora para manejarlo desde donde lo dejaste. El otro autito, el de la colección del sótano, sigue siendo botín.
+
+| Acción de Constantino | Mando | Teclado 1P | Teclado P2 |
+| --- | --- | --- | --- |
+| Tomar el mando y después disparar espuma | A | E | L |
+| Manejar en la dirección de la cámara | Palanca izquierda | WASD | Flechas |
+| Tocar la bocina | Y | Q | I |
+| Dejar el mando | B | Mayús | M |
+
+Tenés 30 segundos de conducción por intento, compartidos entre preparación y asedio. La bocina atrae a los ladrones que puedan investigar un ruido a menos de 7,5 metros. Tarda 7 segundos en recargar. Los tres chorros de espuma alcanzan 3,65 metros y necesitan 2,45 segundos entre disparos. Apuntá con la trompa y cuidá que el camino esté libre. Si acertás, el ladrón suelta lo que lleva, pierde 20 de moral base y tarda 2,1 segundos en limpiarse. Sólo se premia el primer acierto. Los demás disparos siguen sirviendo para rescatar o recuperar objetos.
+
+La cámara de Tino sigue al vehículo. Su cuerpo queda en el hall, con la linterna apagada y las manos en la emisora. Si lo agarran, recuperás el control para zafar. El cuaderno pausa la batería y la espuma. En cooperativo, Máximo puede seguir a pie o tomar el control de Tiimo.
+
 ### El guante de mamá
 
 En la preparación del acto 5, reuní a los hermanos en el hall de la planta baja. La huellita dorada en el plano marca el descanso de la escalera. Dejá que Tiimo se acerque solo y esperá junto al guante mientras lo olfatea durante 2,65 segundos. En solitario conviene llevar al compañero en Seguir. Si están controlando a Tiimo, devolvé el mando al gemelo para que el perro investigue. Si se separan pueden volver a intentarlo.
@@ -124,6 +141,8 @@ Las figuritas pendientes están dibujadas a lápiz. Al conseguirlas se ven en co
 | Cero evidencia | Completá todas las tareas de una Limpieza Exprés en los 15 s. Tiene que haber algo para limpiar. |
 
 ## Jugadas en equipo
+
+En el primer pedido del acto 2, las lupas doradas del plano indican dónde buscar. Interpretá el dibujo antes de elegir. La tarjeta de Tino distingue **muestra** y **mochila**. Si los bolsillos están llenos, igual podés sacar la muestra. El camino de puntos dorados vuelve hasta Máximo y se actualiza si se mueve. Una alerta de robo, una llegada o un rescate tiene prioridad en el plano. Para ver el regreso en los pedidos posteriores en cooperativo, ampliá el mapa.
 
 **Conexión de Gemelos.** Desde el acto 2, acercá los hermanos a menos de 2,25 m sin una pared en el medio. Pulsá la cruceta izquierda con Máximo y quedate quieto 1,65 s. Alejarse o interrumpir el dibujo antes de mostrarlo permite empezar de nuevo. En 2P, P1 ve el nombre del material durante el trazo. P2 recibe el dibujo sin la respuesta. En 1P, la pista es visual y pasás a Constantino automáticamente.
 
@@ -285,6 +304,8 @@ Para probar la sombra con el reloj normal, usá `ANE_ACT=6`, `ANE_END=6`, `ANE_S
 Para contrastar estrategias en 2P, `ANE_POLICY=relay` ahorra pilas al esperar, asigna los avisos de planta según la distancia de cada hermano, intenta interrumpir el saqueo y comprueba si hay una pared en el último tramo. El log muestra `RELAY` para el reparto, `PACK` con los segundos restantes al abrir la bolsa o cero al cerrarla y `THEFT` al perder el objeto. Las escenas `final_defense_check.tscn` y `basement_check.tscn` prueban los tiempos, los avisos, la frustración del ladrón y el encuentro de Tiimo.
 
 ## Pruebas de funciones
+
+Con la prueba de reloj normal, usá `ANE_RC=1` y `ANE_POLICY=cover` en los actos 5 y 6 para que los pilotos conecten el mando y conduzcan el auto. Con `ANE_SHADOW=1` también preparan la sombra en el sexto. Las escenas `rc_check` y `rc_foam_check` verifican la conducción, los puestos, las interrupciones y la reacción de los siete ladrones.
 
 Para recorrer los seis actos con un jugador, definí `ANE_ROUTE_PLAYERS=1` antes de iniciar `house_check.tscn`. Usá `2` para ambos mandos simulados. La secuencia fuerza la aparición y retirada de los ladrones y el fin de la limpieza. Sirve para detectar bloqueos y verificar el progreso guardado. Para calibrar la dificultad hace falta jugar los asedios completos.
 

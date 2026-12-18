@@ -1,4 +1,17 @@
 keys,es,en,pt_BR,ko,zh_CN,ja
+RC_ARM,[E] Armar el auto RC (−15% de pila),[E] Set up RC car (−15% battery),[E] Montar o carrinho (−15% de pilha),[E] RC카 조립 (전지 −15%),[E] 组装遥控车（电量 −15%）,[E] ラジコンを組み立てる（電池−15%）
+RC_HINT,Máximo · Armá el auto junto a la escalera del hall,Máximo · Set up the RC car by the hall stairs,Máximo · Monte o carrinho ao lado da escada,막시모 · 홀 계단 옆에서 RC카를 조립하세요,马克西莫 · 在大厅楼梯旁组装遥控车,マキシモ · ホールの階段脇でラジコンを組み立てよう
+RC_TAKE,[E] Manejar el auto RC,[E] Drive the RC car,[E] Pilotar o carrinho,[E] RC카 조종,[E] 驾驶遥控车,[E] ラジコンを操作
+RC_TINO,¡Tino al volante!,Tino at the wheel!,Tino no volante!,티노 출동!,蒂诺开车！,ティノの出番！
+RC_MAX,Máximo arma el auto,Máximo sets up the car,Máximo monta o carrinho,막시모가 조립해요,让马克西莫来组装,マキシモが組み立てるよ
+RC_LOW,Auto RC · Necesitás 15% de pila,RC car · Needs 15% battery,Carrinho · Precisa de 15% de pilha,RC카 · 전지 15% 필요,遥控车 · 需要15%电量,ラジコン · 電池が15%必要
+RC_WIRING,Conectando el auto %d%%,Wiring the car %d%%,Ligando o carrinho %d%%,RC카 연결 %d%%,连接遥控车 %d%%,ラジコン接続中 %d%%
+RC_PILOT,Auto RC · %d s,RC car · %d s,Carrinho · %d s,RC카 · %d초,遥控车 · %d秒,ラジコン · %d秒
+RC_SPRAY,Espuma ×%d,Foam ×%d,Espuma ×%d,거품 ×%d,泡沫 ×%d,あわ ×%d
+RC_HORN,Bocina,Horn,Buzina,경적,喇叭,クラクション
+RC_FLAT,¡Se quedó sin pilas!,Out of juice!,Acabou a pilha!,전지 방전!,没电了！,電池切れ！
+ONOM_RC_HORN,¡Mec mec!,Beep beep!,Bi bi!,빵빵!,嘀嘀！,プップー！
+ONOM_RC_FOAM,¡Fssss!,Psssh!,Xiiii!,치이익!,噗呲！,プシュー！
 HINT_SHADOW,Máximo · Perchero de la entrada,Maximo · Coat rack by the door,Máximo · Cabideiro da entrada,막시모 · 현관 옷걸이,马克西莫 · 门边的衣架,マキシモ · 玄関のコート掛け
 SHADOW_NEXT,Tino · Walkie de la ventana,Tino · Radio by the window,Tino · Rádio na janela,티노 · 창가의 무전기,蒂诺 · 窗边的对讲机,ティノ · 窓辺の無線機
 SHADOW_NEED_MAX,Máximo prepara la sombra,Maximo sets up the shadow,Máximo prepara a sombra,막시모가 그림자를 준비해요,让马克西莫准备影子,マキシモが影を準備するよ
@@ -536,6 +549,9 @@ TWINS_SKETCH,Dibujando…,Drawing…,Desenhando…,그리는 중…,正在画图
 TWINS_STAY,¡Quietos los dos!,Both hold still!,Fiquem parados!,둘 다 멈춰!,都别动！,二人とも止まって！
 TWINS_SEARCH,Buscá lo que dibujó,Find what he drew,Procure o que ele desenhou,그림 속 물건 찾기,找他画的东西,絵の品を探そう
 TWINS_TAKE,Llevar muestra,Take sample,Pegar amostra,견본 챙기기,拿走样品,見本を取る
+TWINS_LENSES,Buscá el dibujo en las lupas del plano,Check the magnifiers on the map,Procure nas lupas do mapa,지도에 표시된 돋보기를 찾아봐,去地图上的放大镜处找找,地図の虫眼鏡を調べよう
+TWINS_PACK,Para la mochila,Stock backpack,Para a mochila,가방에 담기,装进背包,リュックに入れる
+TWINS_NO_SLOT,Sin ocupar lugar,Uses no slots,Não ocupa espaço,칸 소모 없음,不占背包空间,空き不要
 TWINS_RETURN,Volvé con Máximo,Back to Máximo,Volte ao Máximo,마시모에게 돌아가기,回到马西莫身边,マキシモの所へ
 TWINS_GIVE,Entregar,Hand over,Entregar,건네기,交给他,渡す
 TWINS_SWITCH,Pasá a Constantino,Switch to Constantino,Troque para Constantino,콘스탄티노로 전환,切换至康斯坦蒂诺,コンスタンティノに交代

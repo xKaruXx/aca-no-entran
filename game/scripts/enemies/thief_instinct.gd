@@ -151,6 +151,13 @@ func react(cfg: Dictionary, kind: String, elapsed: float, weight: float) -> void
 		"harina","gas":
 			pitch = .15*sin(elapsed*13.)
 			lean = .09*maxf(0.,sin(elapsed*13.))
+		"auto_rc":
+			var flinch := 1.-smoothstep(.15,.45,elapsed)
+			var shake := smoothstep(1.53,1.75,elapsed)*sin((elapsed-1.53)*19.)
+			lean = -.31*flinch+.11*smoothstep(.27,.53,elapsed)
+			pitch = -.38*flinch+.08*smoothstep(.78,1.12,elapsed)-.12*smoothstep(1.42,1.64,elapsed)
+			yaw = .4*shake
+			cfg.head_roll = .085*shake*pulse
 		"balde":
 			# Primero se sobresalta, deja quieta la cabeza para secarse
 			# los ojos y recién después vuelve a sacudir el agua.

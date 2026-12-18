@@ -29,7 +29,10 @@ func _bank() -> void:
 		check(not paths.has(clip.resource_path), "muestra propia para " + id)
 		paths[clip.resource_path] = true
 		if clip is AudioStreamWAV:
-			check(clip.mix_rate == 32000 and clip.loop_mode == AudioStreamWAV.LOOP_DISABLED, "PCM de " + id)
+			var mode := AudioStreamWAV.LOOP_FORWARD if id == "rc_motor" else AudioStreamWAV.LOOP_DISABLED
+			check(clip.mix_rate == 32000 and clip.loop_mode == mode, "PCM de " + id)
+			if id == "rc_motor":
+				check(clip.loop_begin == 3200 and clip.loop_end == 35200, "el motor repite sólo el tramo periódico")
 		else:
 			check(clip is AudioStreamOggVorbis and clip.loop == (id == "rain"), "bucle de " + id)
 		# Decodificar con el motor también cuando el dispositivo de salida es Dummy.
@@ -43,9 +46,10 @@ func _bank() -> void:
 		check(peak > .001, "audio decodificado de " + id)
 		if id == "rain":
 			check(side > .001, "lluvia con dos canales diferentes")
-			voice.seek(clip.get_length() - .05)
+		if id in ["rain","rc_motor"]:
+			voice.seek(clip.get_length() - (.15 if id=="rc_motor" else .05))
 			var frames := ceili(.2 * AudioServer.get_mix_rate())
-			check(voice.mix_audio(1., frames).size() == frames, "la lluvia sigue al terminar el archivo")
+			check(voice.mix_audio(1., frames).size() == frames, "sigue el bucle de " + id)
 		voice.stop()
 
 
@@ -149,6 +153,52 @@ func _pause_and_limit() -> void:
 		"las ráfagas no multiplican los reproductores")
 
 
+func _rc() -> void:
+	var car := Node3D.new()
+	add_child(car)
+	car.position = Vector3.RIGHT*36.
+	check(Sfx.listener(car.position,15.) == null, "a distancia no se oye el autito estacionado")
+	car.add_to_group("rc_driven")
+	check(Sfx.listener(car.position,15.) == car, "la cámara oye los alrededores del autito")
+	var at := car.position + Vector3.RIGHT
+	Sfx.play_at("rc_horn", at, -13.)
+	Sfx.play_at("rc_foam", at, -12.)
+	check(_voices("rc_horn").size() == 1 and _voices("rc_foam").size() == 1, "una sola bocina y un rociador")
+	Sfx.rc_motor(car, -1.)
+	Sfx._process(.2)
+	var motor := car.get_child(0) as AudioStreamPlayer
+	check(motor.playing and motor.stream == Sfx.clip("rc_motor") and motor.bus == &"SFX", "el motor admite reversa")
+	var slow := motor.pitch_scale
+	var quiet := motor.volume_db
+	Sfx.rc_motor(car,4.)
+	Sfx._process(.2)
+	check(motor.pitch_scale > slow and motor.volume_db > quiet and car.get_child_count()==1,"acelera la misma voz")
+	GameState.set_notebook_open(true)
+	Sfx._process(.1)
+	check(motor.stream_paused,"el cuaderno pausa el motor")
+	GameState.set_notebook_open(false)
+	Sfx._process(.1)
+	check(not motor.stream_paused and motor.playing,"continúa el motor")
+	Sfx.rc_motor(car,0.)
+	Sfx._process(.04)
+	check(motor.playing and motor.volume_db < -21.,"el motor decae al frenar")
+	Sfx._process(.2)
+	check(not motor.playing,"en reposo queda en silencio")
+	Sfx.rc_motor(car,3.)
+	Sfx._process(.2)
+	car.remove_from_group("rc_driven")
+	Sfx._process(.02)
+	check(not motor.playing and Sfx.listener(at,15.) == null, "al devolver el mando se recupera la distancia")
+	car.position = Vector3.ZERO
+	Sfx._process(.02)
+	check(motor.playing, "se oye cerca de los gemelos")
+	Sfx._reset()
+	check(not motor.playing, "reiniciar corta el bucle")
+	car.free()
+	Sfx._process(.02)
+	check(not is_instance_valid(motor),"el bucle se libera junto al auto")
+
+
 func _ready() -> void:
 	if AudioServer.get_driver_name() != "Dummy":
 		push_error("Usar --headless para la prueba de efectos simultáneos.")
@@ -166,6 +216,7 @@ func _ready() -> void:
 	_bank()
 	_listeners()
 	await _pause_and_limit()
+	_rc()
 	for player in _voices():
 		player.stop()
 	# El mezclador de Dummy usa tiempo real aunque la prueba corra con FPS fijos.

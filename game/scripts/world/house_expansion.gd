@@ -85,6 +85,12 @@ func build(level: Node, act: int) -> void:
 		var mitten := preload("res://scripts/world/basement_courage.gd").new()
 		mitten.position = stairways[0].position + Vector3(-.54,.006,-.25)
 		layers[0].add_child(mitten)
+	if act >= 5:
+		var radio := preload("res://scripts/traps/rc_station.gd").new()
+		radio.car.house = self
+		radio.position = Vector3(-2.82,0.,9.64)
+		radio.rotation.y = PI*.5
+		layers[0].add_child(radio)
 	for s in plan.shortcuts:
 		if s.act <= act:
 			var p := Vector3(s.xz[0],0,s.xz[1])

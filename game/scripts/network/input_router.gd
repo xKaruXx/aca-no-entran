@@ -8,7 +8,7 @@ const PARTNER_STAY: String = "stay"
 const CHAR_MAXIMO: String = "maximo"
 const CHAR_CONSTANTINO: String = "constantino"
 const PLAYABLE_IDS: Array[String] = [CHAR_MAXIMO, CHAR_CONSTANTINO]
-const TRACKED_JOY_BUTTONS: Array[int] = [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER]
+const TRACKED_JOY_BUTTONS: Array[int] = [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER]
 const P2_KEYS := ["p2_move_up", "p2_move_down", "p2_move_left", "p2_move_right", "p2_sneak",
 	"p2_interact", "p2_tool_use", "p2_cycle_trap", "p2_ability_1", "p2_ability_2", "p2_peek", "p2_jump", "p2_toggle_notebook", "p2_request"]
 signal hints_changed
@@ -186,6 +186,11 @@ func _toggle_notebook(player: String, device := -1) -> void:
 
 
 func release_notebook() -> void:
+	# El HUD puede cerrar el cuaderno antes de que el enrutador reciba B.
+	# Para bajar del auto hay que soltar ese botón y pulsarlo otra vez.
+	for pad: int in _pad_source.call():
+		if Input.is_joy_button_pressed(pad,JOY_BUTTON_B):
+			_prev_joy_button_pressed["%d:%d" % [pad,JOY_BUTTON_B]] = true
 	notebook_owner = ""
 	notebook_device = -1
 
@@ -564,6 +569,10 @@ func is_flashlight_just_pressed(char_id: String) -> bool:
 
 func is_interact_just_pressed(char_id: String) -> bool:
 	return _check_routed_just_pressed(char_id, "interact", "p2_interact", JOY_BUTTON_A, false)
+
+
+func is_back_just_pressed(char_id: String) -> bool:
+	return _check_routed_just_pressed(char_id, "sneak", "p2_sneak", JOY_BUTTON_B, false)
 
 
 func is_cycle_trap_just_pressed(char_id: String) -> bool:

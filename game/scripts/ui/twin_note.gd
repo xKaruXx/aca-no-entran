@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 		return
 	intro = maxf(0.,intro-delta)
 	# El aviso inicial de reunirse tampoco corresponde mientras ya trepan.
-	if request.step==Request.Step.HANDOFF or request.maxi._busy_item is Lift or request.tino._busy_item is Lift:
+	if request.step==Request.Step.HANDOFF or request.maxi._busy_item is Lift or request.tino._busy_item is Lift or get_tree().has_group("rc_driven"):
 		_dismiss()
 		return
 	var coop := InputRouter.coop_mode == InputRouter.MODE_2P_LOCAL
@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 			fraction = 1.-smoothstep(.5,Request.DRAW_TIME,request.maxi._channel_timer)
 		Request.Step.SEARCH, Request.Step.RETURN:
 			drawing = request.material
-			headline = "%s    %02d s" % ["P2" if coop else "Constantino",ceili(request.seconds)]
+			headline = "%s    %02d s" % ["P2" if coop else tr("CHAR_CONSTANTINO"),ceili(request.seconds)]
 			if request.step==Request.Step.SEARCH and request.tino._busy_item is InteractiveContainer and request.tino._busy_item._sample_owner==request.tino:
 				detail = tr("TWINS_CHECK")%int(request.tino.get_busy_progress()*100.)
 			elif request.message=="TWINS_MISS" and request.message_time>0.:
@@ -113,9 +113,24 @@ func _process(delta: float) -> void:
 				detail = ("[LB] " if InputRouter.uses_pad(who) else "[Tab] ") + tr("TWINS_SWITCH")
 			elif request.step == Request.Step.RETURN:
 				detail = key + tr("TWINS_GIVE") if request.together else tr("TWINS_RETURN")
+			elif GameState.act==2 and request.delivered==0:
+				detail = _first_sample(key)
 			else:
 				detail = key + tr("TWINS_TAKE") if request.nearby else tr("TWINS_SEARCH")
 	_present(headline,detail,right,shelf.wait_time if invited else 0.,Lift.INVITE_TIME if invited else 0.,drawing,fraction,searching)
+
+
+func _first_sample(key: String) -> String:
+	var box := request.nearby
+	if not is_instance_valid(box):
+		return tr("TWINS_LENSES")
+	var caption := key+tr("TWINS_TAKE")
+	# El mismo mueble puede dar una muestra aunque esté vacío o la mochila
+	# esté llena. Mostrar A sólo si es la acción que ejecutaría ese botón.
+	var tino := request.tino
+	if box.reward_trap_id!="pilas" and tino.get_free_pocket_slots()>0 and box.can_interact(tino) and tino._find_nearest_interactable()==box:
+		return caption+"\n["+InputRouter.key_hint("constantino","E","L","A")+"] "+tr("TWINS_PACK")
+	return caption+"\n"+tr("TWINS_NO_SLOT")
 
 
 func _team_notice(coop: bool) -> bool:

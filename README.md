@@ -39,6 +39,8 @@ Consultá la [guía del trío y los resultados de las partidas en Normal](design
 
 [Estado del juego y mecánicas pendientes](design/12-estado-del-juego.md) · [Cómo combinar las habilidades de los tres](design/09-acto-1-y-defensa.md#jugadas-en-equipo)
 
+En el acto 2, buscá las lupas del plano cuando Máximo termine su primer dibujo. Con Tino, la cruceta izquierda sirve para sacar la muestra y entregarla. En los actos 5 y 6, los dos hermanos pueden preparar [el auto RC del hall](design/09-acto-1-y-defensa.md#el-auto-rc). Máximo conecta las pilas y Constantino conduce, toca la bocina con **Y**, lanza espuma con **A** y suelta el mando con **B**.
+
 [Plano de la casa por acto](design/08-plano-casa.html) · [Pruebas, controles y habilidades en equipo](design/09-acto-1-y-defensa.md) · [Prólogo, gestos y muebles](design/10-arte-y-animacion.md)
 
 Al principio solo se puede jugar el Acto 1. El prólogo avanza solo y también podés pasar de viñeta con **A / Enter** o saltarlo con **B / Esc**. El primer acto enseña las acciones con dos novatos. Al ganar se guarda el desbloqueo del siguiente acto en el equipo. Cada acto siguiente conserva los ambientes anteriores y suma un ladrón. El último abre los 21 espacios de la casa, con 11 accesos posibles y 7 intrusos. Después de ganar avanzás con **Y** o **F4**. Si perdés, el mismo botón reinicia ese acto.

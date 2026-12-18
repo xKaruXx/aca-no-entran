@@ -80,9 +80,11 @@ func can_interact(actor: BaseCharacter) -> bool:
 	return not is_searched and can_sample(actor)
 
 
-func get_prompt_text(_actor: BaseCharacter) -> String:
+func get_prompt_text(actor: BaseCharacter) -> String:
 	if reward_trap_id == BATTERY:
 		return tr("PROMPT_SPARE_CELLS") % reward_amount
+	if actor and actor.get_free_pocket_slots()==0:
+		return tr("ONOM_POCKETS_FULL")
 	if prompt_key == "HOUSE_REFILL":
 		return "[E] +%d %s" % [reward_amount, tr(ConfigLoader.get_trap_config(reward_trap_id).display_name_key)]
 	return tr(prompt_key)

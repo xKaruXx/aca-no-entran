@@ -4,6 +4,53 @@ import numpy as np
 SR = 32000
 
 
+def rc_car():
+    """Bocina de pera, lata de espuma y transmisión eléctrica del autito."""
+    rng = np.random.default_rng(5332)
+
+    def hiss(t, lo, hi):
+        f = np.fft.rfftfreq(len(t), 1/SR)
+        spectrum = np.fft.rfft(rng.standard_normal(len(t)))
+        y = np.fft.irfft(spectrum*(1-np.exp(-(f/lo)**2))/(1+(f/hi)**4))
+        return y / y.std()
+
+    # Dos apretones. La lengüeta se tensa con la presión y desafina al soltar.
+    t = np.arange(round(.52*SR)) / SR
+    horn = np.zeros_like(t)
+    breath = hiss(t, 850, 4100)
+    for start, length, pitch, gain in [(.008,.149,567,.96),(.196,.255,445,1.)]:
+        u = np.maximum(t-start, 0.)
+        pressure = np.interp(u/length, [0,.044,.135,.42,.71,.89,1], [0,.63,1,.93,.86,.48,0])
+        p = 2*np.pi*pitch*np.cumsum(.76+.24*pressure+.012*np.sin(64*u))/SR
+        reed = np.tanh(1.6*np.sin(p+.21*np.sin(p)))
+        horn += gain*pressure*(reed+.32*np.sin(2*p)+.15*np.sin(3*p)+.064*breath)
+        horn += .15*breath*(1-np.exp(-u/.001))*np.exp(-u/.012)
+
+    # Clic del pulsador, aire a presión y burbujas de distintos tamaños.
+    t = np.arange(round(.67*SR)) / SR
+    jet = np.interp(t, [0,.013,.026,.05,.19,.275,.303,.41], [0,.1,.89,1,.88,.52,.12,0])
+    jet *= np.interp(t, np.arange(70)*.01, rng.uniform(.72,1.,70))
+    foam = jet*(.28*hiss(t,620,1800)+.32*hiss(t,2450,7800))
+    foam += .48*np.exp(-t/.009)*(np.sin(2*np.pi*1413*t)+.52*hiss(t,1500,6500))
+    foam += .63*np.sin(2*np.pi*(148*t+4*(1-np.exp(-t/.014))))*np.exp(-t/.055)
+    for at in sorted(rng.uniform(.037,.56,84)):
+        u = np.maximum(t-at,0.)
+        size = rng.uniform(.22,1.)
+        p = 2*np.pi*(423/size)*(u+12*u*u)
+        foam += .54*size*(1-np.exp(-u/.001))*np.exp(-u/(.017*size))*np.sin(p)
+
+    # Un segundo periódico de rodadura y engranajes. Los 100 ms a cada
+    # lado dejan los reflejos de sala y los fundidos fuera del empalme.
+    t = np.arange(SR) / SR
+    p = 2*np.pi*t
+    axle = 143*p + .23*np.sin(5*p) + .05*np.sin(27*p)
+    gear = 4*axle + .14*np.sin(21*p)
+    roll = (.44*hiss(t,91,477)+.19*hiss(t,670,3450))*(1+.19*np.sin(18*p))
+    motor = roll + .31*np.sin(axle) + .18*np.sin(2*axle+.6) + .32*np.sin(gear)
+    motor += .13*np.sin(gear*2+.4) + .044*np.sin(gear*4+np.sin(axle))
+    return {'rc_horn': horn, 'rc_foam': foam, 'rc_motor': np.pad(motor, SR//10, mode='wrap')}
+
+
 def loot():
     """Apertura de la bolsa. Síntesis independiente de las grabaciones."""
     rng = np.random.default_rng(6143)
@@ -192,4 +239,5 @@ def build(source):
         level = np.interp(t/dur,[0,.054,.33,.68,.84,.93,1],[0,1,.86,.56,.72,.16,0])
         put(name,dur,(0,level*(.49*reed+.54*air),1.),(.019,'cloth2',.18))
     bank['loot'] = loot()
+    bank.update(rc_car())
     return bank

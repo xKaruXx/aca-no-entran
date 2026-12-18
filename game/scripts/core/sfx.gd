@@ -35,6 +35,9 @@ var _voices: Array[AudioStreamPlayer] = []
 var _interface := AudioStreamPlayer.new()
 var _variation := RandomNumberGenerator.new()
 var _paused := false
+var _motor: AudioStreamPlayer
+var _rpm := 0.
+var _target_rpm := 0.
 
 
 func _ready() -> void:
@@ -96,18 +99,26 @@ func ui(id: String) -> void:
 	_interface.play()
 
 
-func _process(_delta: float) -> void:
-	if GameState.is_notebook_open == _paused:
-		return
-	_paused = GameState.is_notebook_open
-	for voice in _voices:
-		voice.stream_paused = _paused
+func _process(delta: float) -> void:
+	if GameState.is_notebook_open != _paused:
+		_paused = GameState.is_notebook_open
+		for voice in _voices:
+			voice.stream_paused = _paused
+		if is_instance_valid(_motor):
+			_motor.stream_paused = _paused
+	if not _paused and is_instance_valid(_motor) and (_rpm > 0. or _target_rpm > 0.):
+		_mix_motor(delta)
 
 
 func _reset() -> void:
 	for voice in _voices:
 		voice.stop()
 		voice.stream_paused = false
+	if is_instance_valid(_motor):
+		_motor.stop()
+		_motor.stream_paused = false
+	_target_rpm = 0.
+	_rpm = 0.
 	_paused = false
 
 
@@ -126,7 +137,44 @@ func listener(at: Vector3, radius: float, footstep := false) -> Node3D:
 		var dog := get_tree().get_first_node_in_group("tiimo") as Node3D
 		if dog and at.distance_squared_to(dog.global_position) < best:
 			nearest = dog
+			best = at.distance_squared_to(dog.global_position)
+	var car := get_tree().get_first_node_in_group("rc_driven") as Node3D
+	if car and at.distance_squared_to(car.global_position) < best:
+		nearest = car
 	return nearest
+
+
+## El motor pertenece al autito y se va con él. Acepta marcha atrás y
+## frena al recibir cero aunque el piloto ya haya soltado el control.
+func rc_motor(car: Node3D, speed: float) -> void:
+	if not enabled():
+		return
+	var rpm := clampf(absf(speed)/4.,0.,1.) if absf(speed) > .04 else 0.
+	if not is_instance_valid(_motor) or _motor.get_parent() != car:
+		if rpm == 0.:
+			return
+		if is_instance_valid(_motor):
+			_motor.stop()
+			_motor.queue_free()
+		_motor = AudioStreamPlayer.new()
+		_motor.stream = clip("rc_motor")
+		car.add_child(_motor)
+		_rpm = 0.
+	_target_rpm = rpm
+
+
+func _mix_motor(delta: float) -> void:
+	_rpm = move_toward(_rpm,_target_rpm,delta*7.)
+	if _rpm <= 0.:
+		_motor.stop()
+		return
+	var car := _motor.get_parent() as Node3D
+	_motor.pitch_scale = lerpf(.58,1.48,_rpm)
+	var db := -21. + linear_to_db(_rpm)
+	if not localize(_motor,car.global_position,db,16.):
+		_motor.stop()
+	elif not _motor.playing:
+		_motor.play()
 
 
 func direction(offset: Vector3) -> StringName:

@@ -74,7 +74,7 @@ func _ready() -> void:
 	EventBus.entry_warning.connect(func(index,seconds):
 		_log("ENTRY %d %.2f s"%[index,seconds]))
 	EventBus.onomatopoeia_requested.connect(func(key,_pos,_color):
-		if key in ["ONOM_SACK_TAUNT","ONOM_TAUNT","ONOM_FRUSTRATED","SHADOW_CLICK","SHADOW_TAPE","SHADOW_CALL"]: _log(key))
+		if key in ["ONOM_SACK_TAUNT","ONOM_TAUNT","ONOM_FRUSTRATED","SHADOW_CLICK","SHADOW_TAPE","SHADOW_CALL","ONOM_RC_HORN","ONOM_RC_FOAM","RC_FLAT"]: _log(key))
 	EventBus.power_restored_changed.connect(func(on): _log("POWER "+str(on)))
 	EventBus.phase_changed.connect(_enter)
 	print("LIVE ",Time.get_datetime_string_from_system()," ",difficulty," ",policy," ",Engine.time_scale," seed ",run_seed)

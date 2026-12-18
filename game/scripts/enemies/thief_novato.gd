@@ -7,6 +7,7 @@ const Motion := preload("res://scripts/enemies/thief_motion.gd")
 const Shock := preload("res://scripts/enemies/comic_shock.gd")
 var _shock: Shock
 const WetCoat := preload("res://scripts/enemies/wet_coat.gd")
+const Foam := preload("res://scripts/traps/rc_foam.gd")
 const PACK_SECONDS := 5.5
 const SHRUG_SECONDS := .55
 
@@ -82,6 +83,7 @@ var _toy_reaction := ""
 var _shadow_source := Vector3.ZERO
 var _net: Node3D
 var _wet_coat: WetCoat
+var _foam: Foam
 var _hop_elapsed := 0.0
 var _distraction_cd := 0.0
 var _packing_bark_used := false
@@ -342,6 +344,28 @@ func can_get_soaked() -> bool:
 	return state in [State.ENTERING,State.PATROL,State.INVESTIGATE,State.CHASE,State.GRABBING_TWIN,State.CARRYING_TWIN] and _exposed_inside()
 
 
+func can_rc_foam() -> bool:
+	return can_get_soaked() and not get_tree().paused
+
+
+func apply_rc_foam() -> bool:
+	if not can_rc_foam():
+		return false
+	# La espuma interrumpe tanto el embalaje como el traslado. Aún con
+	# moral suficiente, tiene que dejar la bolsa para limpiarse la cara.
+	drop_loot()
+	_stop_rustle()
+	_target_twin = null
+	apply_trap_hit("auto_rc",Foam.HIT,global_position)
+	if is_instance_valid(_face.face) and Motion.HEAD_RADIUS.has(_face.id):
+		_foam = Foam.new()
+		_face.face.add_child(_foam)
+		_foam.layers = _face.face.layers
+		_foam.bind(_face.PROFILE[_face.id],Motion.HEAD_RADIUS[_face.id])
+	_set_cone_color(_cone_color_alert)
+	return true
+
+
 func bucket_damage() -> float:
 	return 48. if enemy_id == "chorro_fuerte" else 38.
 
@@ -431,7 +455,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 	current_moral = maxf(0.0, current_moral - dmg)
 	_update_moral_label()
 
-	if current_moral <= 0.0 and trap_id not in ["chispa","manguera","sombra"]:
+	if current_moral <= 0.0 and trap_id not in ["chispa","manguera","sombra","auto_rc"]:
 		_enter_fleeing()
 		return
 
@@ -449,7 +473,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 	# La campana y las caídas hacen ruido, sólo algunas trampas provocan un grito.
 	match shout:
 		"ONOM_GHOST", "ONOM_NET": _face.say(tr(shout), .76)
-		"ONOM_BLOCKS", "ONOM_FLOUR", "ONOM_BUCKET", "ONOM_HOSE": _face.say(tr(shout), .56)
+		"ONOM_BLOCKS", "ONOM_FLOUR", "ONOM_BUCKET", "ONOM_HOSE", "ONOM_RC_FOAM": _face.say(tr(shout), .56)
 		_: _face.say("")
 
 	var away_dir: Vector3 = Vector3(global_position.x - trap_pos.x, 0.0, global_position.z - trap_pos.z)
@@ -468,7 +492,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 			_slide_velocity = away_dir * float(trap_cfg.get("slide_impulse", 4.2))
 			if visual_root != null and _skeleton == null:
 				visual_root.rotation.x = deg_to_rad(-35.0)
-		"bloques", "red", "alarma", "harina", "balde", "chispa", "sombra":
+		"bloques", "red", "alarma", "harina", "balde", "chispa", "sombra", "auto_rc":
 			if trap_id == "chispa":
 				_shock = Shock.new()
 				add_child(_shock)
@@ -1233,6 +1257,10 @@ func _try_bribe_tiimo() -> void:
 
 
 func _clear_toy() -> void:
+	if is_instance_valid(_foam):
+		_foam.hide()
+		_foam.queue_free()
+		_foam = null
 	if _shock:
 		_shock.finish()
 		_shock = null
@@ -1272,6 +1300,8 @@ func _back_away(delta: float) -> void:
 
 func _process_trapped(delta: float) -> void:
 	_hop_elapsed += delta
+	if _foam:
+		_foam.advance(_hop_elapsed)
 	if _shock:
 		_shock.advance(_hop_elapsed)
 	if _net and _state_timer < .38 and not _net.dropped:
@@ -2063,6 +2093,13 @@ func _trap_expression(delta: float) -> void:
 			_face.update(delta, 3, .26 + .74 * absf(sin(t * 8.)))
 		"harina":
 			_face.update(delta, 3, .56 + .44 * sin(t * 13.))
+		"auto_rc":
+			if t < .24:
+				_face.update(delta,0)
+			elif t < 1.42:
+				_face.update(delta,3)
+			else:
+				_face.update(delta,2,anger)
 		"balde":
 			if t < (.4 if enemy_id == "chorro_fuerte" else .25):
 				_face.update(delta, 0)
@@ -2192,6 +2229,9 @@ func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 				"bloques": _retarget_animator.set_locomotion(0.,.16,.08)
 				"chispa": _retarget_animator.set_locomotion(0.,.59*smoothstep(.38,.62,_hop_elapsed)*smoothstep(.0,.68,_state_timer),.08)
 				"harina": _retarget_animator.set_locomotion(0.0,.5+.26*sin(_hop_elapsed*13.),.12)
+				"auto_rc":
+					var bend := smoothstep(.21,.53,_hop_elapsed)*smoothstep(.18,.66,_state_timer)
+					_retarget_animator.set_locomotion(0.,.24*bend,.11)
 				"balde":
 					var dip := smoothstep(.17,.45,_hop_elapsed)*smoothstep(.14,.86,_state_timer)
 					var shiver := .08*sin(_hop_elapsed*17.)*smoothstep(1.97,2.28,_hop_elapsed)

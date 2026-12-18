@@ -1,6 +1,6 @@
 # Efectos de ¡Acá no entran!
 
-El juego trae 74 efectos a 32 kHz en [assets/sfx](../../game/assets/sfx). Godot importa los WAV breves y los efectos largos ya codificados en Ogg Vorbis. La lluvia es la única pista en bucle. Los diálogos conservan los archivos originales y su sincronización facial.
+El juego trae 77 efectos a 32 kHz en [assets/sfx](../../game/assets/sfx). Godot importa los WAV breves y los efectos largos ya codificados en Ogg Vorbis. La lluvia y el motor del autito se repiten en bucle. Los diálogos conservan los archivos originales y su sincronización facial.
 
 ## Procedencia
 
@@ -22,6 +22,8 @@ La distracción de la radio dura 5,5 s con el balance actual. El balde impacta a
 
 Desde el acto 4, al empezar un saqueo se oye la bolsa en el centro de la mezcla incluso entre plantas. [loot.wav](../../game/assets/sfx/loot.wav) dura 780 ms. La función `loot()` de [foley.py](foley.py) sintetiza el roce de la tela, los dientes del cierre y dos golpecitos del tirador de latón. Dos avisos separados por menos de 150 ms comparten el sonido. El cuaderno lo pausa y las interrupciones del saqueo no lo vuelven a disparar.
 
+En los actos 5 y 6, mientras se maneja el autito, su cámara permite escuchar también lo que pasa cerca de él. La función `rc_car()` de [foley.py](foley.py) sintetiza los dos apretones de la bocina, la salida de espuma con burbujas y el roce de los neumáticos con la transmisión eléctrica. El motor sube de tono al acelerar y se apaga al frenar. El cuaderno pausa el bucle.
+
 ## Regeneración y prueba
 
 Para jugar o exportar alcanzan los archivos incluidos en el repositorio. Para reeditar el banco se necesita Python 3.10 o posterior con NumPy y FFmpeg con libvorbis. Desde la raíz del proyecto, usá una carpeta de fuentes fuera de game. En PowerShell se puede usar la carpeta temporal.
@@ -34,6 +36,6 @@ godot --headless --path game --fixed-fps 60 res://scenes/tests/display_menu_chec
 godot --headless --path game --fixed-fps 60 res://scenes/tests/weather_check.tscn
 ```
 
-El generador sólo descarga los archivos que faltan si se le pasa `--descargar` y comprueba cada hash antes de usarlo. Con `--audicion RUTA` también escribe WAV sin comprimir para escucha. Conservá los archivos de importación del repositorio, incluido el bucle de `rain.ogg.import`. El banco de precargas se genera en [sfx_bank.gd](../../game/scripts/core/sfx_bank.gd).
+El generador sólo descarga los archivos que faltan si se le pasa `--descargar` y comprueba cada hash antes de usarlo. Con `--audicion RUTA` también escribe WAV sin comprimir para escucha. Conservá los ajustes de bucle de `rain.ogg.import` y [rc_motor.wav.import](../../game/assets/sfx/rc_motor.wav.import). El motor repite un segundo de audio entre las muestras 3200 y 35200 para dejar los fundidos y los primeros reflejos de la habitación fuera del empalme. El banco de precargas se genera en [sfx_bank.gd](../../game/scripts/core/sfx_bank.gd).
 
 La escena de sonido decodifica el banco, comprueba las rutas de mezcla y reproduce con el controlador Dummy para verificar distancia, cambio de personaje, cooperativo, radio, pausa y límite de reproductores. [El verificador del paquete](../verificar_paquete.gd) revisa también los recursos después de exportar.

@@ -30,6 +30,8 @@ var _goal := Vector3.INF
 var _cells := {}
 var _rustles := {}
 const LOOT_COLOR := Color("#ffb196")
+const Request := preload("res://scripts/core/twin_request.gd")
+var _order: Request
 
 
 func _ready() -> void:
@@ -395,6 +397,8 @@ func _draw() -> void:
 
 
 func _focus(actor: BaseCharacter) -> Vector3:
+	if actor._busy_item and actor._busy_item.is_in_group("rc_station") and actor._busy_item.driving():
+		return actor._busy_item.car.global_position
 	if actor.character_id == InputRouter.tiimo_owner:
 		var dog := get_tree().get_first_node_in_group("tiimo") as TiimoDog
 		if dog:
@@ -450,6 +454,8 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 	var rescue := _rescue_hint(house,twins,f,large)
 	if not rescue.is_empty() and not rescue.path.is_empty():
 		_draw_route(rescue.path,house.STRIDE*f,COLORS[rescue.index],large)
+	elif rescue.is_empty() and warning_index<0 and _rustles.is_empty() and (player==1 or shared):
+		_draw_order(house,f,large)
 	if large:
 		for r in rooms:
 			if r.id in ["hall","pa","ss","aa"]:
@@ -517,6 +523,10 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 		draw_circle(pos,r,GOLD,true,-1,true)
 		for i in [-1,0,1]:
 			draw_circle(pos+Vector2(i*r,-1.35*r+absf(i)*1.4),.45*r,GOLD,true,-1,true)
+	if f==0 and GameState.act>=5:
+		var radio := get_tree().get_first_node_in_group("rc_station")
+		if radio and radio.charge>0. and (radio.driving() or large or GameState.phase==GameState.PHASE_PREP):
+			_rc_pin(radio,large,twins,focus)
 	# Dibujar al jugador de esta cámara al final si comparten una puerta.
 	for i in [1-player,player]:
 		var twin: BaseCharacter = twins[i]
@@ -536,6 +546,69 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 		draw_circle(point,6.5,INK,true,-1,true)
 		draw_circle(point,5.5,COLORS[i],true,-1,true)
 		draw_string(_font,point+Vector2(-6,4),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,12,11,INK)
+
+
+func _draw_order(house, f: int, large: bool) -> void:
+	if not is_instance_valid(_order):
+		_order = get_tree().get_first_node_in_group("twin_request")
+	if not _order or not _order.enabled() or not _order.tino.is_controlled or _order.maxi.is_captured or get_tree().has_group("rc_driven"):
+		return
+	var first := GameState.act==2 and _order.delivered==0
+	if _order.step==Request.Step.SEARCH and first:
+		# Todas las muestras usan la misma lupa. El dibujo sigue siendo
+		# la única pista que distingue la correcta de las demás.
+		for box in get_tree().get_nodes_in_group("interactables"):
+			if not box is InteractiveContainer or house.floor_number(box.global_position)!=f:
+				continue
+			var point := _projection*Vector2(box.global_position.x-house.STRIDE*f,box.global_position.z)
+			var scale_px := 1.36 if large else 1.
+			draw_circle(point,7.*scale_px,INK,true,-1,true)
+			var center := point-Vector2.ONE*scale_px
+			draw_arc(center,3.15*scale_px,0.,TAU,16,GOLD,1.6*scale_px,true)
+			draw_line(point+Vector2.ONE*scale_px,point+Vector2.ONE*4.*scale_px,GOLD,2.*scale_px,true)
+	elif _order.step==Request.Step.RETURN and not _order.together and (first or large or InputRouter.coop_mode==InputRouter.MODE_1P):
+		var start := _order.tino.global_position
+		var goal := _order.maxi.global_position
+		var direction := signi(house.floor_number(goal)-f)
+		if direction:
+			if not house.stairways.has(f):
+				return
+			goal = house.stairways[f].global_position+Vector3.FORWARD*.55
+			_draw_direction(_projection*Vector2(goal.x-house.STRIDE*f,goal.z),direction,GOLD)
+		if _goal.distance_squared_to(goal)>=.25 or _from.distance_squared_to(start)>=.25:
+			_route = house.path(start,goal)
+			_from = start
+			_goal = goal
+		_draw_route(_route,house.STRIDE*f,GOLD,large)
+
+
+func _rc_pin(radio: Node3D, large: bool, twins: Array, alert: Vector2) -> void:
+	# Al bajar el mando hay que volver a la emisora, no al auto.
+	var point: Node3D = radio.car if radio.driving() else radio
+	var at := _projection*Vector2(point.global_position.x,point.global_position.z)
+	var nose := -point.global_basis.z if radio.driving() else Vector3.FORWARD
+	var front := _projection.basis_xform(Vector2(nose.x,nose.z)).normalized()
+	var right := front.orthogonal()
+	var k := 1.48 if large else 1.
+	var color := Color("#ff9044") if radio.armed else Color("#85dcff")
+	var closest := Vector2.INF
+	for twin: BaseCharacter in twins:
+		var p := _projection*Vector2(twin.global_position.x,twin.global_position.z)
+		if p.distance_to(at)<closest.distance_to(at):
+			closest = p
+	var pin := _clear_position(at,closest,alert,large)
+	if pin!=at:
+		draw_line(at,pin,INK,3.,true)
+		draw_line(at,pin,color,1.,true)
+		at = pin
+	draw_circle(at,7.*k,INK,true,-1,true)
+	draw_line(at-front*4.*k,at+front*3.*k,color,5.*k,true)
+	for side in [-1.,1.]:
+		for end in [-1.,1.]:
+			draw_circle(at+(right*4.2*side+front*2.6*end)*k,1.55*k,color,true,-1,true)
+	draw_line(at-front*k,at+front*k,Color.WHITE,4.*k,true)
+	if radio.driving():
+		draw_colored_polygon(PackedVector2Array([at+(front*6.+right*3.)*k,at+front*11.*k,at+(front*6.-right*3.)*k]),color)
 
 
 func _draw_rustles(house, f: int, actor: Vector3, focus: Vector2, large: bool) -> void:

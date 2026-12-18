@@ -1,6 +1,7 @@
 extends RefCounted
 ## Los contactos se calculan en el mundo a partir de la pose actual del objeto.
 const Net := preload("res://scripts/traps/elastic_net.gd")
+const Foam := preload("res://scripts/traps/rc_foam.gd")
 const Solid := preload("res://scripts/characters/grip_solid.gd")
 const SACK_START := Vector3(-.064,.58,-.395)
 # Semiancho a la altura de los ojos, medido en cada malla en reposo.
@@ -495,6 +496,12 @@ static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary
 	if t._toy_reaction == "harina":
 		var wipe := sin(t._hop_elapsed*7.8+s)
 		radial = (basis.z+basis.x*s*(.54+.33*wipe)+basis.y*(.44+.23*wipe)).normalized()
+	elif t._toy_reaction == "auto_rc":
+		var phase := Foam.hand_time(t._hop_elapsed,s)
+		var inner := .52 if t.enemy_id in ["chorro_fuerte","chorro_jefe"] else .39
+		var angle := lerpf(inner,1.01,Foam.sweep(phase))
+		var height := .26-.59*smoothstep(.87,1.14,phase)
+		radial = (basis.z*cos(angle)+basis.x*s*sin(angle)+basis.y*height).normalized()
 	elif t._toy_reaction in ["balde","manguera"]:
 		# De la esquina interior del ojo hacia la sien y la mejilla. Cada
 		# mano barre su propio lado aun cuando se sacude la cabeza.
@@ -530,6 +537,11 @@ static func react(t: ThiefNovato, cfg: Dictionary) -> void:
 		var out := -t.visual_root.global_basis.x*s
 		var grip := {"grip":"open","weight":weight}
 		match t._toy_reaction:
+			"auto_rc":
+				var phase := Foam.hand_time(time,s)
+				var wipe := smoothstep(.13,.49,phase)*(1.-smoothstep(1.49,1.82,phase))
+				if wipe > 0. and HEAD_RADIUS.has(t._face.id) and t._bone_indices.has("Head"):
+					grip = _face_contact(t,s,weight*wipe)
 			"manguera":
 				# Primero busca el equilibrio. Sólo cuando baja el pie se
 				# enjuaga la cara con una mano y luego con la otra.

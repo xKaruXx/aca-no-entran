@@ -22,6 +22,8 @@ var _is_ready: bool = false
 
 
 func _focus_for(twin: BaseCharacter) -> Vector3:
+	if twin._busy_item and twin._busy_item.is_in_group("rc_station") and twin._busy_item.driving():
+		return twin._busy_item.car.global_position
 	if InputRouter.tiimo_owner == twin.character_id:
 		var dog := get_tree().get_first_node_in_group("tiimo") as Node3D
 		if dog:

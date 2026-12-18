@@ -1,4 +1,5 @@
 # Godot 4
+.cache/
 .godot/
 *.translation
 export_presets.cfg
