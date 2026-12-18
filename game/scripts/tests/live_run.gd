@@ -62,7 +62,7 @@ func _ready() -> void:
 	EventBus.trap_placed.connect(func(id,at,who): _record("placed",[id,who,at]))
 	EventBus.trap_triggered.connect(func(id,damage,_key,at): _record("triggers",[id,damage,at]))
 	EventBus.interactable_used.connect(func(id,_label,at):
-		if id in ["balde","workshop_manual"]:
+		if id in ["balde","workshop_manual","manguera"]:
 			_log("USE %s %s"%[id,at]))
 	EventBus.twin_captured.connect(func(id,_seconds): _record("captures",[id]))
 	EventBus.twin_rescued.connect(func(id,by): _record("rescues",[id,by]))

@@ -71,9 +71,7 @@ func _ready() -> void:
 	sk.add_child(_pose)
 	_pose.setup_from_skeleton(sk)
 	Art.contact(self, Vector3.ZERO, Vector2(.68, .49))
-	_voice.stream = Sound.make(kind)
-	_voice.volume_db = -10.
-	add_child(_voice)
+	Sound.setup(self, _voice, kind)
 	var accent := OmniLight3D.new()
 	accent.light_energy = .87
 	accent.light_color = Color("#ffdfae")
@@ -154,7 +152,7 @@ func _process(delta: float) -> void:
 	var t := elapsed
 	if not _rang and t >= RING:
 		_rang = true
-		_voice.play()
+		Sound.play(_voice)
 		_cue("EVENT_BUZZ" if kind == "delivery" else "EVENT_KNOCK")
 	if not _spoke and t >= WAIT:
 		_spoke = true

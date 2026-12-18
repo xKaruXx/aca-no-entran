@@ -483,7 +483,7 @@ func _floor(house, twins: Array, player: int, frame: Rect2, large: bool, shared 
 
 
 # En el plano grande sólo se marcan objetos disponibles. Los avisos
-# de llegada y rescate conservan prioridad sobre estas dos pistas.
+# de llegada y rescate conservan prioridad sobre las pistas del taller.
 func _draw_workshop(twins: Array) -> void:
 	if GameState.phase not in [GameState.PHASE_PREP,GameState.PHASE_SIEGE]:
 		return
@@ -502,6 +502,20 @@ func _draw_workshop(twins: Array) -> void:
 			draw_colored_polygon(page,Color("#fff1c7"))
 		draw_line(p+Vector2(0,-5),p+Vector2(0,5),Color("#965a37"),1.7,true)
 		draw_line(p+Vector2(4,-5),p+Vector2(4,1),Color("#db4746"),2.,true)
+	var hose := get_tree().get_first_node_in_group("soap_hose")
+	var post: InteractableBase = hose.next_post() if hose else null
+	if post:
+		var pos := post.global_position
+		var p := _clear_position(_projection*Vector2(pos.x,pos.z),a,b,true)
+		draw_circle(p,10.,INK,true,-1,true)
+		if post.is_tap:
+			draw_arc(p,6.,0.,TAU,20,GOLD,2.,true)
+			for i in 4:
+				draw_line(p,p+Vector2.RIGHT.rotated(PI*.5*i)*6.,GOLD,1.6,true)
+		else:
+			draw_arc(p,5.,-.5,TAU-.7,20,Color("#a7ed6e"),2.3,true)
+			draw_line(p+Vector2(4,-3),p+Vector2(1,-7),GOLD,3.,true)
+			draw_circle(p+Vector2(-3,-7),1.2,Color("#73e4ff"))
 	var bucket := get_tree().get_first_node_in_group("bucket_controls") as Node3D
 	if bucket and bucket.has_water():
 		var pos := bucket.global_position

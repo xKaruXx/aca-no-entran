@@ -1,6 +1,6 @@
 # Qué podés jugar y qué falta
 
-Revisión del 16 de diciembre de 2026. La [guía de la defensa](09-acto-1-y-defensa.md) explica los controles actuales. Los documentos 01 a 07 describen también objetivos de producción. Para resolver diferencias entre ellos, esta revisión contrasta el plano, la configuración que carga Godot, el código y las escenas de prueba.
+Revisión del 17 de diciembre de 2026. La [guía de la defensa](09-acto-1-y-defensa.md) explica los controles actuales. Los documentos 01 a 07 describen también objetivos de producción. Para resolver diferencias entre ellos, esta revisión contrasta el plano, la configuración que carga Godot, el código y las escenas de prueba.
 
 ## Las diez jugadas del equipo
 
@@ -26,8 +26,8 @@ En 1P, el control pasa a Constantino al terminar el dibujo. En 2P, el nombre del
 | [01 · Historia](01-historia-y-mundo.md) | Seis viñetas 3D, salida de los padres, apagón, seis actos, cinco intermedios, tormenta y reunión familiar. | Revisar la continuidad de los diálogos y la puesta en escena al cerrar la campaña. |
 | [02 · Personajes](02-personajes-y-enemigos.md) | Dos gemelos intercambiables, Tiimo jugable desde vínculo 2, dos novatos distintos y cinco incorporaciones. | Medir con jugadores cuándo conviene tomar el control de Tiimo o dejarlo vigilar. |
 | [03 · Modalidades](03-modalidades-y-mecanicas.md) | Solitario con compañero, cooperativo local, pantalla dividida, cuaderno y pausa por jugador. | Tercer jugador, cola de órdenes y sesión de red completa. La LAN actual interpola posiciones de gemelos. Faltan enemigos, inventario, eventos, trampas y resultados sincronizados. |
-| [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. El balde funciona en la puerta del lavadero. | Falta su variante de escalera. Quedan pendientes el orden narrativo, la manguera, la silueta de papá, el auto manejable y el susto del sótano. El auto a control remoto actual es botín. |
-| [05 · Progresión](05-progresion-y-habilidades.md) | Compras por personaje, cuatro archivos de campaña, vínculo, piezas y recetas habilitadas por acto. El manual de papá habilita la polea por partida. | Faltan otras recetas, recuerdos, aprendizaje por fallos y recompensas específicas. Revisar el tope de puntos antes de agregar más EXP. El vínculo mínimo depende del acto desbloqueado. |
+| [04 · Niveles](04-niveles-y-trampas.md) | El reparto real crece de dos a siete. Entra el Acróbata en el cuarto y el Cerebro en el quinto. La casa acumula 2, 6, 9, 15, 18 y 21 espacios. El balde funciona en la puerta del lavadero y la manguera jabonosa en la galería desde el acto 3. | Falta la variante de escalera del balde. Quedan pendientes el orden narrativo, la silueta de papá, el auto manejable y el susto del sótano. El auto a control remoto actual es botín. |
+| [05 · Progresión](05-progresion-y-habilidades.md) | Compras por personaje, cuatro archivos de campaña, vínculo, piezas y recetas habilitadas por acto. El manual de papá habilita la polea y la manguera por partida. | Faltan otras recetas, recuerdos, aprendizaje por fallos y recompensas específicas. Revisar el tope de puntos antes de agregar más EXP. El vínculo mínimo depende del acto desbloqueado. |
 | [06 · Economía y eventos](06-economia-eventos-y-ux.md) | Falsa alarma de auto, regreso breve de luz, visitas, pilas bajas, limpieza, nota y controles por dispositivo. El mapa indica repuestos y Tiimo puede llevar una recarga. | Las [diez figuritas](09-acto-1-y-defensa.md#álbum-de-la-noche) se guardan por partida local. Para el repartidor se usa el ventanal. La nota S usa limpieza, robos, capturas y expulsiones. Falta integración con Steam. |
 | [07 · Arquitectura](07-arquitectura-tecnica.md) | Godot 4.7, configuración en JSON, escenas separadas, navegación con AStarGrid2D por planta. | Validar red y publicación. Quedan pendientes salas, plataformas y pruebas con otras máquinas. |
 | [08 · Plano](08-plano-casa.html) y [09 · Defensa](09-acto-1-y-defensa.md) | [Plano cargado por el juego](../game/config/house_plan.json), accesos, escalera compartida y conducto. El compañero de 1P puede reencontrarse por la escalera. | Seguir midiendo los recorridos entre pisos y la legibilidad de avisos con jugadores humanos. |
@@ -64,6 +64,17 @@ El 16 de diciembre se compararon dos recorridos del acto 2 en Normal, a velocida
 | Cooperativo local | 53,37 s | 29,19 s | S · 0 robos · 0 capturas |
 
 En ambas visitas al lavadero, Máximo accionó el tirador a los 11 segundos de preparación. El tercer ladrón entró por Servicio y perdió 38 de moral. El recorrido también cambia qué provisiones recogen y qué otras trampas usan. Una semilla no permite atribuir la diferencia de tiempos sólo al balde ni justificar un cambio de dificultad. La variante manual, el derrame fallido, el reparto de experiencia y la interrupción de la lectura se ejercitan aparte en `bucket_check`, `workshop_manual_check` y `water_reaction_check`.
+
+### Portón lateral del acto 3
+
+Prueba del 17 de diciembre en Normal con Godot 4.7.1, reloj a 1×, mandos simulados y semilla 1703. El piloto `player` con `ANE_HOSE=1` empezó en el acto 3 sin mejoras compradas. Ambos modos completaron la lectura, el montaje, la defensa y la limpieza. Los tiempos se miden desde el inicio de la preparación.
+
+| Modo | Lectura | Fijación | Canilla | Impacto | Robos | Limpieza | Rango |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Solitario con Seguir | 9,25 s | 14,02 s | 15,95 s | 111,97 s | 0 de 2 | 3 de 3 | A |
+| Dos mandos locales | 9,25 s | 10,82 s | 14,50 s | 99,30 s | 1 de 2 | 5 de 5 | A |
+
+El chorro quitó 52 de moral al Grandote en ambos recorridos. En solitario sobrevivieron hasta el final de los 100 s de asedio. En cooperativo terminaron la defensa en 68,06 s y se perdió el botín de Servicio. El piloto logró 18 escapes en solitario y 10 en cooperativo. Conviene contrastar esa frecuencia con una prueba humana antes de ajustar el tiempo de escape.
 
 ## Prioridades para la próxima prueba con jugadores
 

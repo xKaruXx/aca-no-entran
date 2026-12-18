@@ -5,6 +5,7 @@ extends InteractableBase
 @export var decoy_light_path: NodePath
 @export var radio_led_path: NodePath
 
+var _speaker := AudioStreamPlayer.new()
 var dial: Node3D
 var _operator: BaseCharacter
 var _spring: Tween
@@ -19,6 +20,8 @@ var _radio_led: MeshInstance3D = null
 
 func _ready() -> void:
 	super._ready()
+	add_child(_speaker)
+	_speaker.stream = Sfx.clip("radio")
 	if ConfigLoader.is_valid:
 		var cfg: Dictionary = ConfigLoader.get_act1_wave_config()
 		_decoy_duration = float(cfg.get("radio_decoy_duration", 5.5))
@@ -30,13 +33,21 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _cooldown_remaining > 0.0:
-		_cooldown_remaining = maxf(0.0, _cooldown_remaining - delta)
+	if _cooldown_remaining <= 0.0:
+		return
+	if _speaker.stream_paused != GameState.is_notebook_open:
+		_speaker.stream_paused = GameState.is_notebook_open
+	if GameState.is_notebook_open:
+		return
+	_cooldown_remaining = maxf(0.0, _cooldown_remaining - delta)
 	if _active_remaining > 0.0:
+		if _speaker.playing:
+			Sfx.localize(_speaker,global_position,-13.,_decoy_radius)
 		_active_remaining = maxf(0.0, _active_remaining - delta)
 		if _decoy_light != null:
 			_decoy_light.light_energy = 2.0 + sin(Time.get_ticks_msec() * 0.03) * 0.8
 		if _active_remaining <= 0.0:
+			_speaker.stop()
 			if _decoy_light != null:
 				_decoy_light.visible = false
 			if _radio_led != null:
@@ -89,6 +100,11 @@ func interact(actor: BaseCharacter) -> bool:
 		return false
 	_cooldown_remaining = _decoy_cooldown
 	_active_remaining = _decoy_duration
+	if Sfx.enabled() and _decoy_duration > 0.:
+		Sfx.localize(_speaker,global_position,-13.,_decoy_radius)
+		_speaker.pitch_scale = _speaker.stream.get_length() / _decoy_duration
+		_speaker.stream_paused = false
+		_speaker.play()
 	if _decoy_light != null:
 		_decoy_light.visible = true
 	if _radio_led != null:
@@ -101,6 +117,7 @@ func interact(actor: BaseCharacter) -> bool:
 
 
 func reset_interactable() -> void:
+	_speaker.stop()
 	_operator = null
 	if _spring: _spring.kill()
 	if dial: dial.rotation.z = 0.

@@ -495,7 +495,7 @@ static func _face_contact(t: ThiefNovato, s: float, weight: float) -> Dictionary
 	if t._toy_reaction == "harina":
 		var wipe := sin(t._hop_elapsed*7.8+s)
 		radial = (basis.z+basis.x*s*(.54+.33*wipe)+basis.y*(.44+.23*wipe)).normalized()
-	elif t._toy_reaction == "balde":
+	elif t._toy_reaction in ["balde","manguera"]:
 		# De la esquina interior del ojo hacia la sien y la mejilla. Cada
 		# mano barre su propio lado aun cuando se sacude la cabeza.
 		var wipe := .5-.5*cos((t._hop_elapsed-.81)*8.9+s*.65)
@@ -530,6 +530,13 @@ static func react(t: ThiefNovato, cfg: Dictionary) -> void:
 		var out := -t.visual_root.global_basis.x*s
 		var grip := {"grip":"open","weight":weight}
 		match t._toy_reaction:
+			"manguera":
+				# Primero busca el equilibrio. Sólo cuando baja el pie se
+				# enjuaga la cara con una mano y luego con la otra.
+				var phase := time+.18*s
+				var wipe := smoothstep(1.19,1.61,phase)*(1.-smoothstep(2.19,2.61,phase))
+				if wipe > 0. and HEAD_RADIUS.has(t._face.id) and t._bone_indices.has("Head"):
+					grip = _face_contact(t,s,weight*wipe)
 			"balde":
 				var phase := time+.065*s
 				var wipe := smoothstep(.49,.86,phase)*(1.-smoothstep(1.88,2.2,phase))

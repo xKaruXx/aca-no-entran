@@ -1,6 +1,6 @@
 extends ColorRect
-## La elección es de esta sesión. No modificar el tamaño que pidió el lanzador
-## al iniciar Godot, ni escribir en los perfiles de las partidas.
+## El tamaño es de esta sesión. El volumen se guarda junto al idioma,
+## separado de las partidas de cada jugador.
 
 const PRESETS := [
 	Vector2i(960,540), Vector2i(1024,768), Vector2i(1280,720),
@@ -16,6 +16,14 @@ var fullscreen: Button
 var heading: Label
 var sizes: Array[Button] = []
 var _last_window := Vector2i(1280,720)
+var settings_path := LocalizationManager.SETTINGS_PATH
+var volume := HSlider.new()
+var _audio_row := Panel.new()
+var _speaker := Button.new()
+var _percent: Label
+var _unmuted := 100
+var _last_preview := -100
+var _tilted := {}
 
 
 func build(hud, button: Button) -> void:
@@ -45,8 +53,124 @@ func build(hud, button: Button) -> void:
 	var key: Label = hud._menu_label(fullscreen,Rect2(421,0,56,46),15,INK,HORIZONTAL_ALIGNMENT_CENTER)
 	key.text = "[F11]"
 	preload("res://scripts/ui/control_glyph.gd").attach(key,25)
+	_build_audio(hud)
 	get_window().size_changed.connect(refresh)
 	refresh()
+
+
+func _build_audio(hud) -> void:
+	sheet.add_child(_audio_row)
+	_audio_row.size = Vector2(486,52)
+	_audio_row.add_theme_stylebox_override("panel",NotebookTheme.make_card_box(Color("#bde4eb"),INK))
+	_audio_row.add_child(_speaker)
+	_speaker.flat = true
+	_speaker.size = Vector2(46,46)
+	_speaker.position = Vector2(4,3)
+	_speaker.focus_mode = FOCUS_NONE
+	_speaker.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	_speaker.draw.connect(_draw_speaker)
+	_speaker.pressed.connect(_toggle_mute)
+	hud._menu_label(_audio_row,Rect2(52,0,102,52),20,INK,HORIZONTAL_ALIGNMENT_LEFT).text = "MENU_SFX_LEVEL"
+	_percent = hud._menu_label(_audio_row,Rect2(399,0,75,52),20,INK,HORIZONTAL_ALIGNMENT_RIGHT)
+	_audio_row.add_child(volume)
+	volume.name = "Effects"
+	volume.position = Vector2(152,5)
+	volume.size = Vector2(248,42)
+	volume.step = 5
+	volume.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	var rail := NotebookTheme.make_card_box(Color("#fffbec"),INK)
+	rail.set_content_margin_all(6)
+	volume.add_theme_stylebox_override("slider",rail)
+	var fill := rail.duplicate() as StyleBoxFlat
+	fill.bg_color = Color("#168874")
+	volume.add_theme_stylebox_override("grabber_area",fill)
+	volume.add_theme_stylebox_override("grabber_area_highlight",fill)
+	volume.focus_entered.connect(_highlight_audio)
+	volume.focus_exited.connect(_highlight_audio)
+	set_process_input(false)
+	_load_volume()
+	volume.value_changed.connect(_volume_changed)
+
+
+func _highlight_audio() -> void:
+	set_process_input(volume.has_focus())
+	_tilted.clear()
+	var bg := Color("#ffe492") if volume.has_focus() else Color("#bde4eb")
+	_audio_row.add_theme_stylebox_override("panel",NotebookTheme.make_card_box(bg,INK))
+
+
+func _draw_speaker() -> void:
+	_speaker.draw_colored_polygon(PackedVector2Array([
+		Vector2(7,18),Vector2(13,18),Vector2(22,11),Vector2(22,35),Vector2(13,28),Vector2(7,28)
+	]),INK)
+	if volume.value == 0:
+		_speaker.draw_line(Vector2(27,18),Vector2(37,28),Color("#ae3731"),3.,true)
+		_speaker.draw_line(Vector2(37,18),Vector2(27,28),Color("#ae3731"),3.,true)
+	else:
+		for i in ceili(volume.value * .03):
+			_speaker.draw_arc(Vector2(21,23),6.+i*5.,-.75,.75,16,INK,2.5,true)
+
+
+func _toggle_mute() -> void:
+	volume.value = 0 if volume.value else _unmuted
+
+
+func _input(event: InputEvent) -> void:
+	# El HUD captura las inclinaciones para mover el foco antes de la fase GUI.
+	if event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X:
+		if absf(event.axis_value) < .32:
+			_tilted.erase(event.device)
+		elif absf(event.axis_value) >= .63:
+			if not _tilted.has(event.device):
+				_tilted[event.device] = true
+				volume.value += signf(event.axis_value)*volume.step
+	elif event.is_action_pressed("ui_left",true):
+		volume.value -= volume.step
+	elif event.is_action_pressed("ui_right",true):
+		volume.value += volume.step
+	elif event.is_action_pressed("ui_accept"):
+		_toggle_mute()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _load_volume() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path)
+	var saved = cfg.get_value("audio","sfx_percent",100)
+	var previous = cfg.get_value("audio","sfx_unmuted",100)
+	_unmuted = clampi(previous,5,100) if previous is int else 100
+	volume.set_value_no_signal(saved if saved is int else 100)
+	_apply_volume()
+
+
+func _apply_volume() -> void:
+	if volume.value > 0:
+		_unmuted = int(volume.value)
+	_percent.text = "%d%%" % int(volume.value)
+	_speaker.tooltip_text = "MENU_SFX_MUTE" if volume.value else "MENU_SFX_UNMUTE"
+	_speaker.queue_redraw()
+	var bus := AudioServer.get_bus_index("SFX")
+	if bus >= 0:
+		AudioServer.set_bus_mute(bus,volume.value == 0)
+		AudioServer.set_bus_volume_db(bus,linear_to_db(volume.ratio ** 2) if volume.value else -80.)
+
+
+func _volume_changed(_value: float) -> void:
+	_apply_volume()
+	var cfg := ConfigFile.new()
+	var err := cfg.load(settings_path)
+	if err in [OK,ERR_FILE_NOT_FOUND]:
+		cfg.set_value("audio","sfx_percent",int(volume.value))
+		cfg.set_value("audio","sfx_unmuted",_unmuted)
+		err = cfg.save(settings_path)
+	if err != OK:
+		push_warning("No se pudo guardar el volumen de efectos: "+error_string(err))
+	var now := Time.get_ticks_msec()
+	if is_visible_in_tree() and volume.value > 0 and now-_last_preview >= 100:
+		_last_preview = now
+		Sfx.ui("ui_tap")
 
 
 func _draw_monitor() -> void:
@@ -80,9 +204,11 @@ func _available() -> Rect2i:
 
 func refresh() -> void:
 	var window := get_window()
-	launcher.text = tr("MENU_FULLSCREEN") if _full() else tr("MENU_DISPLAY")+" · "+_pixels(window.size)
+	launcher.text = tr("MENU_SETTINGS")+" · "+(tr("MENU_FULLSCREEN") if _full() else _pixels(window.size))
+	launcher.add_theme_font_size_override("font_size",14 if _full() else 16)
 	if not visible:
 		return
+	volume.accessibility_name = tr("MENU_SFX_LEVEL")
 	sheet.get_node("Close").accessibility_name = tr("CTRL_BACK")
 	var native := DisplayServer.screen_get_size(window.current_screen)
 	fullscreen.text = tr("MENU_FULLSCREEN")+"    "+_pixels(native if native.x>0 else window.size)
@@ -99,7 +225,8 @@ func refresh() -> void:
 			NotebookTheme.style_button(item,Color("#9fe2bf") if not _full() and window.size==dims else Color("#fffbec"),INK)
 			row += 1
 	heading.visible = row>0
-	sheet.size = Vector2(534,152+54*ceili(row/3.)+11 if row>0 else 123)
+	_audio_row.position = Vector2(24,152+54*ceili(row/3.) if row>0 else 114)
+	sheet.size = Vector2(534,_audio_row.position.y+72)
 	sheet.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
 
 

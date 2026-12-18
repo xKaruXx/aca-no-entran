@@ -191,6 +191,15 @@ En el **acto 2** buscá el tirador a la derecha de la puerta de servicio. Con la
 
 En el plano ampliado, el libro marca una lectura pendiente y el balde indica que todavía hay agua. Los avisos de llegada y los rescates tienen prioridad. El balde del lavadero es independiente de los seis objetos portátiles de la mochila.
 
+## Manguera del portón lateral
+
+En el **acto 3** el Grandote entra por el portón lateral de la galería. Desde el cuarto, puede elegir también el garaje. La manguera se puede usar en seco o con lluvia. Hay una carga por defensa.
+
+1. Con **Máximo**, leé el manual sobre el banco del garaje. Se aprende una vez por partida. El plano ampliado pasa de marcar el libro a marcar el carretel en la galería.
+2. Con **Constantino**, acercate al puesto de la luz celeste y fijá la manguera. Usá **A** en el mando, **E** en solitario o **L** si sos P2 con teclado. Tino empieza con una dosis de detergente. Si ya la usaste, buscá otra en el lavadero. También puede fijarla Máximo si lleva detergente. Se descuenta cuando termina el ajuste.
+3. **El otro hermano** abre la canilla del piloto ámbar, con la misma acción de interactuar. En solitario, dejalo en **Seguir** y quedate cerca mientras se acerca a la canilla. Si está lejos, cambialo con **LB** y abrila vos. Si interrumpen este paso podés reintentarlo sin gastar otro detergente.
+4. Con los dos pilotos verdes, el primer ladrón que termine de entrar recibe el chorro. Si se desliza hasta los tachos, los hace volcar. Quedan **18 segundos** de espuma para otros ladrones. Cada uno puede patinar una vez. El golpe principal reparte entre los dos hermanos un único premio de 120 EXP base.
+
 ## El taller de Máximo
 
 Al agotarse la última carga de una de las seis trampas portátiles, queda un mecanismo con un destello turquesa. Puede ser de cualquiera de los dos hermanos. Máximo se acerca y elige con **Z**, la rueda o **X** del mando. **E** o **A** inicia la acción. El rescate de un hermano sigue teniendo prioridad.
@@ -244,6 +253,8 @@ foreach ($players in 1, 2) {
         Tee-Object -FilePath "actos-$players.log"
 }
 ```
+
+Para probar la manguera desde el inicio del acto 3, configurá `ANE_ACT=3`, `ANE_END=3`, `ANE_POLICY=player` y `ANE_HOSE=1`. El piloto va a pie al taller y a la galería antes de cubrir las otras entradas. El registro muestra `USE workshop_manual`, dos usos de `manguera` y el impacto. La escena `hose_check.tscn` prueba por separado el inventario, las interrupciones, el cuaderno, el segundo resbalón y el reinicio.
 
 Cada línea `SUMMARY` registra un acto terminado, con los tiempos de preparación, defensa y limpieza, entradas, robos, capturas, escapes y resultado. En el primer acto, la preparación incluye el tutorial. Para repetir un acto puntual, poné el mismo número en `ANE_ACT` y `ANE_END`. Los actos iniciados así arrancan con los hitos de nivel y sin compras. Usá `ANE_POLICY=idle` para medir la presión sin intervención. Con `ANE_POLICY=cover` en 2P, Constantino intenta adelantarse al aviso de otra planta si Máximo ya se ocupa del mismo ladrón y ese ladrón todavía no lleva la bolsa.
 

@@ -2,7 +2,7 @@ extends Node
 ## godot --headless --path game --max-fps 60 res://scenes/tests/instinct_check.tscn
 const THIEF := preload("res://scenes/enemies/thief_novato.tscn")
 const State := ThiefNovato.State
-const Cues := preload("res://scripts/enemies/house_cues.gd")
+
 var checks := 0
 var errors := 0
 var noises := 0
@@ -441,7 +441,7 @@ func _steps(t: ThiefNovato, m: BaseCharacter, c: BaseCharacter) -> void:
 	t.global_position = m.global_position+Vector3.RIGHT*2.
 	c.global_position = Vector3(5.,0.,3.)
 	t._cues.step(t,.21,3.,1.,false,false)
-	check(t._cues.stream!=null and t._cues.stream.stereo,"paso estéreo")
+	check(t._cues.stream!=null and t._cues.bus==Sfx.direction(Vector3.RIGHT*2.),"paso hacia el lado del ladrón")
 	t._cues.step(t,.29,3.,1.,false,false)
 	check(t._cues.foot==0,"un solo paso por apoyo")
 	t._cues.step(t,.51,3.,1.,true,false)
@@ -456,13 +456,12 @@ func _steps(t: ThiefNovato, m: BaseCharacter, c: BaseCharacter) -> void:
 	t._cues.step(t,.51,3.,1.,false,false)
 	check(t._cues.stream!=null,"se oye el último paso durante el hiperfoco")
 	m.is_hyperfocused = false
-	var sample := Cues._sample(Cues.STEP,-2)
-	var left := 0
-	var right := 0
-	for i in sample.data.size()/4:
-		left += absi(sample.data.decode_s16(i*4))
-		right += absi(sample.data.decode_s16(i*4+2))
-	check(left>right and right>0,"orientación de pasos")
+	var camera := get_viewport().get_camera_3d()
+	var right := camera.global_basis.x if camera else Vector3.RIGHT
+	for side in [-1.,1.]:
+		var route := AudioServer.get_bus_index(Sfx.direction(right*side*4.))
+		var pan := AudioServer.get_bus_effect(route,0) as AudioEffectPanner
+		check(pan != null and pan.pan*side>.3 and absf(pan.pan)<1.,"orientación estéreo de pasos")
 
 
 func _detail(t: ThiefNovato, m: BaseCharacter, c: BaseCharacter) -> void:

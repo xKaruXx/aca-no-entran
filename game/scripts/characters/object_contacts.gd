@@ -75,6 +75,23 @@ static func apply(actor: BaseCharacter, cfg: Dictionary, p: float, chair: Node3D
 	elif item is InteractiveBackpack and item._visual:
 		var bag := item._visual.get_node_or_null("StyledVisual/Mochila") as Node3D
 		cfg.contacts = _bag((bag if bag else item._visual).global_transform,p)
+	elif item and item.is_in_group("hose_controls"):
+		# La izquierda estabiliza el poste antes de cerrar la derecha sobre el pasador.
+		var axis := item.global_basis.x
+		# Agarrar la parte libre del pasador, dejando el nudillo
+		# fuera del aro cuando gira el volante de la canilla.
+		var at: Vector3 = item.grip_position()+axis*.009
+		var pin := Solid.capsule(at-axis*.037,at+axis*.037,.019)
+		var rest: Vector3 = item.brace_position()
+		var near := 1.-smoothstep(.08,.32,actor.global_position.distance_to(item.use_stance()))
+		var steady := near*smoothstep(.08,.27,p)*(1.-smoothstep(.88,.99,p))
+		var turn := near*smoothstep(.14,.33,p)*(1.-smoothstep(.84,.965,p))
+		cfg.contacts = {
+			"Right":_touch(at,"hold",turn,axis,pin),
+			"Left":_touch(rest,"support",steady,item.global_basis.z,Solid.ball(rest,.044),-axis)
+		}
+		cfg.contacts.Right.precision = true
+		cfg.spine_lean_add = .047*steady + .045*turn*sin(TAU*smoothstep(.33,.84,p))
 	elif item and item.is_in_group("bucket_controls"):
 		var axis := item.global_basis.x
 		var at: Vector3 = item.grip_position()

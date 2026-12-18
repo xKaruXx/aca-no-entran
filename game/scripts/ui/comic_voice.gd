@@ -14,6 +14,7 @@ func bind(keys: PackedStringArray, starts: Vector2, ends: Vector2) -> void:
 	turn = -1
 	start = starts
 	finish = ends
+	bus = "Voces"
 	volume_db = -3.5
 	for i in 2:
 		clips[i] = null
@@ -72,6 +73,6 @@ func advance(clock: float, dt: float) -> float:
 			turn = i
 			stream = clip
 			var seek := maxf(0.,(at-start[i])/rate)
-			if seek<clip.get_length() and AudioServer.get_driver_name() != "Dummy":
+			if seek<clip.get_length() and Sfx.enabled():
 				play(seek)
 	return next

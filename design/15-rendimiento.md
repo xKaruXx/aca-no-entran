@@ -44,7 +44,7 @@ Las campañas se midieron en una copia con texturas de distribución, los dos vi
 - Durante las viñetas de introducción y cierre se dibuja el escenario de la historieta y se suspende el render 3D de la casa que queda detrás. La trama de puntos usa una malla compartida.
 - Los cálculos de distancias y máscaras de la cara se comparten entre expresiones al construir las mallas. La comparación de los 71 gestos de la familia y los ladrones dio los mismos datos de vértices, normales, pesos y formas. Crear las expresiones en la prueba conjunta llevó 267 ms frente a 588 ms antes.
 - El director pide en segundo plano sólo el modelo del próximo ladrón. La cuenta regresiva sigue controlando el instante en que entra, se crea su comportamiento y se enciende la linterna. Al salir se libera la solicitud pendiente.
-- Los once sonidos de trampas y pisadas se generan en segundo plano. Activar los once por primera vez en la prueba sin render pasó de 100,8 a 0,30 ms en total. Se verificó que cada muestra de audio coincide byte por byte. Las bolitas y gotas comparten la geometría del vidrio y las redes comparten las mallas de los nudos y cuerdas. La simulación de cada trampa conserva sus propios datos.
+- Los once efectos de trampas y aterrizajes se preparan fuera de Godot y se cargan al iniciar, como parte del [banco de efectos](sonido/README.md). El juego reutiliza hasta 16 reproductores para los sonidos puntuales de la casa. Las bolitas y gotas comparten la geometría del vidrio y las redes comparten las mallas de los nudos y cuerdas. La simulación de cada trampa conserva sus propios datos.
 
 ## Comparación de las dos exportaciones de Windows
 

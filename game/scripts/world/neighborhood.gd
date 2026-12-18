@@ -2,6 +2,7 @@ extends Node3D
 const ART := preload("res://scripts/world/home_furniture.gd")
 const Car := preload("res://scripts/world/neighborhood_car.gd")
 const Storm := preload("res://scripts/world/night_storm.gd")
+const Sound := preload("res://scripts/world/street_sounds.gd")
 const Visitor := preload("res://scripts/world/street_visitor.gd")
 const SURPRISES := ["neighbor", "delivery", "power", "car", "battery"]
 ## La cámara del ventanal comparte la calle con la partida. La escenografía no bloquea el paso.
@@ -57,10 +58,8 @@ func _ready() -> void:
 	for i in 6:
 		_block(self,Vector3(2.5+sin(i*3.4)*.10,.009,-10.24+i*.67),Vector3(1.18,.021,.57),"#888776",Vector3(0,sin(i*3.1)*9,0))
 	_build_car()
-	for player: AudioStreamPlayer in [_engine, _relay]:
-		add_child(player)
-		player.stream = _make_sound(player == _engine)
-		player.volume_db = -13.0
+	Sound.setup(self, _engine, "engine")
+	Sound.setup(self, _relay, "relay")
 	EventBus.phase_changed.connect(_phase)
 	EventBus.practiced.connect(_practice)
 
@@ -75,36 +74,6 @@ func _practice(action: String) -> void:
 	# Falsa alarma durante la práctica, antes de que exista ningún novato.
 	if action == "peek" and GameState.act == 1 and GameState.phase == GameState.PHASE_PREP and _car_at == INF:
 		_car_at = _time
-
-
-# Motor en estéreo de izquierda a derecha y chasquido corto del relé eléctrico.
-func _make_sound(car: bool) -> AudioStreamWAV:
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = 12000
-	wav.stereo = car
-	var count := int((4.2 if car else 0.32) * wav.mix_rate)
-	var pcm := PackedByteArray()
-	pcm.resize(count * (4 if car else 2))
-	var phase := 0.0
-	var road := 0.0
-	for i in count:
-		var t := float(i) / wav.mix_rate
-		var noise := _rng.randf_range(-1.0, 1.0)
-		if car:
-			var p := float(i) / count
-			var pan := smoothstep(0.17, 0.90, p)
-			phase += TAU * lerpf(94.0, 73.0, pan) / wav.mix_rate
-			road = lerpf(road, noise, 0.25)
-			var motor := 0.32 * sin(phase) + 0.17 * sin(phase * 2.0) + 0.08 * sin(phase * 3.0)
-			var sample := (motor + road * 0.38) * pow(sin(PI * p), 2) * 32000
-			pcm.encode_s16(i * 4, int(sample * sqrt(1.0 - pan)))
-			pcm.encode_s16(i * 4 + 2, int(sample * sqrt(pan)))
-		else:
-			var click := (noise * 0.52 + sin(t * 3100.0) * 0.4) * exp(-55.0 * t)
-			pcm.encode_s16(i * 2, int((click + sin(t * 628.3) * 0.27 * exp(-13.0 * t)) * 26000))
-	wav.data = pcm
-	return wav
 
 
 func _mat(hex: String, glow := 0.0) -> Material:
@@ -205,16 +174,19 @@ func _build_car() -> void:
 func comic_sound(panel: int) -> void:
 	_engine.stop()
 	if panel == 1 or panel == 4:
+		_engine.volume_db = Sound.LEVEL_DB["engine"] - 3.
 		_engine.pitch_scale = 1.0 if panel == 1 else .72
-		_engine.play()
+		Sound.play(_engine)
 	elif panel == 2:
-		_relay.play()
+		Sound.play(_relay)
 
 
 func _phase(phase: String) -> void:
-	_engine.pitch_scale = 1.0
-	_engine.stop()
-	_relay.stop()
+	for player: AudioStreamPlayer in [_engine, _relay]:
+		player.stop()
+		player.pitch_scale = 1.
+		player.stream_paused = false
+	_engine.volume_db = Sound.LEVEL_DB["engine"]
 	_car.hide()
 	_sweep.hide()
 	_time = 0
@@ -318,12 +290,13 @@ func _cue(key: String) -> void:
 
 
 func _process(delta: float) -> void:
-	if GameState.phase != GameState.PHASE_SIEGE and not (GameState.phase == GameState.PHASE_PREP and _car_at < INF and not _car_done):
-		return
 	if _engine.stream_paused != GameState.is_notebook_open:
 		_engine.stream_paused = GameState.is_notebook_open
+	if _relay.stream_paused != GameState.is_notebook_open:
 		_relay.stream_paused = GameState.is_notebook_open
 	if GameState.is_notebook_open:
+		return
+	if GameState.phase != GameState.PHASE_SIEGE and not (GameState.phase == GameState.PHASE_PREP and _car_at < INF and not _car_done):
 		return
 	_time += delta
 	if _time >= _event_at:
@@ -331,7 +304,7 @@ func _process(delta: float) -> void:
 	if _time >= _car_at and not _car_done:
 		if not _car.visible:
 			_car.show()
-			_engine.play()
+			Sound.play(_engine)
 			_cue("EVENT_CAR")
 		var t := clampf((_time-_car_at)/4.2,0,1)
 		_car.position = Vector3(lerpf(-14,14,t),0,-14.85)
@@ -350,11 +323,11 @@ func _process(delta: float) -> void:
 		_flash_at = INF
 		_power_end = _time + _duration
 		_relay.pitch_scale = 1.0
-		_relay.play()
+		Sound.play(_relay)
 		EventBus.power_restored_changed.emit(true)
 		_cue("EVENT_POWER")
 	if _time >= _power_end:
 		_power_end = INF
 		_relay.pitch_scale = 0.74
-		_relay.play()
+		Sound.play(_relay)
 		EventBus.power_restored_changed.emit(false)

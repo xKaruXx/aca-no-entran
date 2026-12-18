@@ -1,20 +1,21 @@
 extends Node3D
-## Patio de servicio al oeste del lavadero. +Z entra en la casa.
+## Exterior del lavadero y de la galería. +Z entra en la casa.
 ## Sólo ambientación: el acceso conserva su suelo y su recorrido físicos.
 const HOME := preload("res://scripts/world/home_furniture.gd")
 const FENCE_Z := -3.92
+var gallery := false
 
 
 func _ready() -> void:
-	name = "PatioServicio"
+	name = "JardinLateral" if gallery else "PatioServicio"
 	_ground()
-	# Desde la puerta se ve más del lado del patio trasero (-X). El árbol
-	# queda detrás del cerco, fuera del paso y de la vista cenital del ingreso.
-	var tree := HOME.spawn(self,"Naranjo",Vector3(-2.46,-.02,-4.59))
-	tree.scale = Vector3.ONE*.91
-	tree.rotation.y = .86
+	# El lado este queda delante de la cámara de juego. El naranjo
+	# es más bajo y se aleja del eje de la puerta y de la luz del farol.
+	var tree := HOME.spawn(self,"Naranjo",Vector3(3.74,-.02,-5.1) if gallery else Vector3(-2.46,-.02,-4.59))
+	tree.scale = Vector3.ONE*(.68 if gallery else .91)
+	tree.rotation.y = -1.2 if gallery else .86
 	tree.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var bed := HOME.spawn(self,"Jardinera",Vector3(-1.48,-.018,-3.24))
+	var bed := HOME.spawn(self,"Jardinera",Vector3(3.87 if gallery else -1.48,-.018,-3.24))
 	bed.rotation.y = .23
 	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fence()
@@ -28,7 +29,7 @@ func _ground() -> void:
 	lawn.set_shader_parameter("garden",true)
 	lawn.set_shader_parameter("color_a",Color("#638453"))
 	lawn.set_shader_parameter("color_b",Color("#395e51"))
-	_plane("Pasto",Vector3(-.7,-.019,-3.48),Vector2(8.2,6.8),lawn)
+	_plane("Pasto",Vector3(1. if gallery else -.7,-.019,-3.48),Vector2(10.3 if gallery else 8.2,6.8),lawn)
 	var stone := ShaderMaterial.new()
 	stone.shader = preload("res://shaders/house_tile.gdshader")
 	stone.set_shader_parameter("stone",true)
@@ -64,17 +65,19 @@ func _batch(label: String, mesh: Mesh, count: int) -> MultiMesh:
 
 
 func _fence() -> void:
-	var boards := _batch("Cerco",HOME.meshes.Piquete,38)
+	var boards := _batch("Cerco",HOME.meshes.Piquete,48 if gallery else 38)
+	var mid := 1. if gallery else -.7
+	var width := boards.instance_count*.21
 	for i in boards.instance_count:
 		var height := 1.06+.043*cos(i*.49)
-		var p := Vector3(-4.59+.21*i,height*.5-.021,FENCE_Z)
+		var p := Vector3(mid-width*.5+.21*(i+.5),height*.5-.021,FENCE_Z)
 		boards.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(1.,height,1.)),p))
 	var rail := BoxMesh.new()
-	rail.size = Vector3(7.98,.076,.084)
+	rail.size = Vector3(width,.076,.084)
 	rail.material = boards.mesh.surface_get_material(0)
 	var beams := _batch("Travesaños",rail,2)
 	for i in 2:
-		beams.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(-.7,.23+i*.51,FENCE_Z-.067)))
+		beams.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(mid,.23+i*.51,FENCE_Z-.067)))
 	var plants := _batch("Canteros",HOME.meshes.Matas,12)
 	for i in plants.instance_count:
 		var side := -1. if i%2 else 1.
@@ -85,7 +88,7 @@ func _fence() -> void:
 
 func _lantern() -> void:
 	# El farolito solar sólo baña el borde del jardín. No alcanza el umbral.
-	var at := Vector3(.28,-.018,-3.51)
+	var at := Vector3(1.62 if gallery else .28,-.018,-3.51)
 	var shade := ShaderMaterial.new()
 	shade.shader = preload("res://shaders/stylized_toon_prop.gdshader")
 	shade.set_shader_parameter("albedo_color",Color("#ffd789"))

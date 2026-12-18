@@ -58,6 +58,11 @@ func verify_gloves() -> void:
 func verify() -> void:
 	seed(15)
 	var state = root.get_node("GameState")
+	var sounds = root.get_node("Sfx")
+	for id in sounds.BANK.CLIPS:
+		var clip: AudioStream = sounds.clip(id)
+		test(clip != null and clip.get_length()>0.,"audio exportado "+id)
+	test(sounds.clip("rain").loop,"bucle de lluvia en el paquete")
 	var loc = root.get_node("LocalizationManager")
 	var config = root.get_node("ConfigLoader")
 	var bus = root.get_node("EventBus")

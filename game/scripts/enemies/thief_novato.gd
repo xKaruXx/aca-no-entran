@@ -340,14 +340,18 @@ func bucket_damage() -> float:
 	return 48. if enemy_id == "chorro_fuerte" else 38.
 
 
-func get_soaked() -> bool:
-	if not can_get_soaked():
-		return false
+func _drench() -> void:
 	if not is_instance_valid(_wet_coat):
 		_wet_coat = WetCoat.new()
 		add_child(_wet_coat)
 	_wet_coat.soak(self)
 	Motion.restore_loot(self)
+
+
+func get_soaked() -> bool:
+	if not can_get_soaked():
+		return false
+	_drench()
 	apply_trap_hit("balde", {
 		"moral_damage": bucket_damage(),
 		"block_seconds": 4. if enemy_id == "chorro_fuerte" else 3.5,
@@ -374,7 +378,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 	_instinct.remember(trap_id,trap_pos)
 
 	var resisted := trap_id == "bolitas" and _resists_bolitas_stun
-	var drop_bag := _has_loot and trap_id=="chispa"
+	var drop_bag := _has_loot and trap_id in ["chispa","manguera"]
 	if drop_bag:
 		drop_loot()
 	elif _has_loot and not resisted:
@@ -399,7 +403,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 	current_moral = maxf(0.0, current_moral - dmg)
 	_update_moral_label()
 
-	if current_moral <= 0.0 and trap_id!="chispa":
+	if current_moral <= 0.0 and trap_id not in ["chispa","manguera"]:
 		_enter_fleeing()
 		return
 
@@ -417,7 +421,7 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 	# La campana y las caídas hacen ruido, sólo algunas trampas provocan un grito.
 	match shout:
 		"ONOM_GHOST", "ONOM_NET": _face.say(tr(shout), .76)
-		"ONOM_BLOCKS", "ONOM_FLOUR", "ONOM_BUCKET": _face.say(tr(shout), .56)
+		"ONOM_BLOCKS", "ONOM_FLOUR", "ONOM_BUCKET", "ONOM_HOSE": _face.say(tr(shout), .56)
 		_: _face.say("")
 
 	var away_dir: Vector3 = Vector3(global_position.x - trap_pos.x, 0.0, global_position.z - trap_pos.z)
@@ -455,13 +459,19 @@ func apply_trap_hit(trap_id: String, trap_cfg: Dictionary, trap_pos: Vector3, ex
 			state = State.TRAPPED_BLOCKED
 			_state_timer = float(trap_cfg.get("block_seconds", 4.0))
 			_slide_velocity = Vector3.ZERO
-		"detergente", "alfombra":
+		"detergente", "alfombra", "manguera":
+			# El primer golpe sigue el chorro, no la carrera del ladrón.
+			if trap_id == "manguera":
+				_drench()
+				_target_twin = null
 			_toy_reaction = trap_id
 			state = State.TRAPPED_SLIP
 			_state_timer = float(trap_cfg.get("slip_seconds", 2.4))
 			_slip_duration = maxf(_state_timer, 0.001)
 			var heading: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
 			var slip_dir: Vector3 = heading.normalized() if heading.length_squared() > 0.05 else away_dir
+			if trap_id == "manguera":
+				slip_dir = away_dir
 			_slide_velocity = slip_dir * float(trap_cfg.get("slide_speed", 4.6))
 			if visual_root != null and _skeleton == null:
 				visual_root.rotation.z = deg_to_rad(18.0)
@@ -1175,6 +1185,11 @@ func _clear_toy() -> void:
 	_toy_reaction = ""
 
 
+func bump_bins() -> void:
+	# Tras transferir parte del impulso, sigue deslizándose hasta frenar.
+	_slide_velocity *= .7
+
+
 func _process_trapped(delta: float) -> void:
 	_hop_elapsed += delta
 	if _shock:
@@ -1191,7 +1206,7 @@ func _process_trapped(delta: float) -> void:
 		velocity.z = 0.0
 
 	if _state_timer <= 0.0:
-		if _shock and _shock.retreat:
+		if (_shock and _shock.retreat) or current_moral <= 0.:
 			_enter_fleeing()
 			return
 		_clear_toy()
@@ -1936,9 +1951,11 @@ func _trap_expression(delta: float) -> void:
 	match _toy_reaction:
 		"chispa":
 			_face.update(delta,0 if t<1.12 else 3)
-		"detergente", "alfombra":
+		"detergente", "alfombra", "manguera":
 			var fall := 1. - _state_timer / maxf(.001, _slip_duration)
 			var impact := .32 if _toy_reaction == "alfombra" else .52
+			if _toy_reaction == "manguera":
+				impact = .24
 			if fall < impact:
 				_face.update(delta, 0)
 			elif fall < impact + .2:
@@ -1990,7 +2007,7 @@ func _direct_attention(dt: float, cfg: Dictionary, speed: float, working: bool, 
 	elif is_instance_valid(_carried_twin):
 		focus = _carried_twin.global_position+Vector3.UP*.9
 	elif trapped:
-		if _toy_reaction in ["alfombra","bolitas","detergente","silla","bloques","tiimo"]:
+		if _toy_reaction in ["alfombra","bolitas","detergente","manguera","silla","bloques","tiimo"]:
 			var fell_left := _toy_reaction in ["alfombra","bloques","tiimo"]
 			var side := -1. if fell_left else 1.
 			# Primero mira el suelo, luego planta el pie de apoyo y se incorpora.
@@ -2074,6 +2091,10 @@ func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 		elif state == State.TRAPPED_SLIP:
 			slip = 1.0 - clampf(_state_timer / _slip_duration, 0.0, 1.0)
 			var crouch := smoothstep(.14,.38,slip) * (1.-smoothstep(.41,.78,slip)) if _toy_reaction == "alfombra" else smoothstep(.32,.6,slip)*(1.-smoothstep(.64,.94,slip))
+			if _toy_reaction == "manguera":
+				# Al chocar pliega las rodillas, pierde el equilibrio y se seca los ojos.
+				crouch = smoothstep(.17,.31,slip)*(1.-smoothstep(.42,.76,slip))
+				slip = minf(1.,slip*1.53)
 			_retarget_animator.set_locomotion(0.0, crouch * 0.72, 0.10)
 		elif state == State.TRAPPED_BLOCKED:
 			match _toy_reaction:
@@ -2095,7 +2116,7 @@ func _update_thief_skeleton_anim(delta: float, detailed := true) -> void:
 			_retarget_animator.set_locomotion(0.0, 0.0)
 
 		var panic_val: float = 1.0 if state == State.FLEEING and not working and not _crossing else 0.0
-		var reacting := state in [State.TRAPPED_BLOCKED,State.TRAPPED_STUN,State.TRAPPED_SLIP] and _toy_reaction != "detergente"
+		var reacting := state in [State.TRAPPED_BLOCKED,State.TRAPPED_STUN,State.TRAPPED_SLIP] and _toy_reaction not in ["detergente","manguera"]
 		var overlay_cfg: Dictionary = {
 			"look_ahead": 0. if working or reacting or slip>0. else 1.,
 			"flashlight_blend": 1.0 if fl_on else 0.0,

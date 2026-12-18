@@ -67,7 +67,7 @@ func _drops(thief: ThiefNovato) -> void:
 			var i := BATCH * batch + j
 			var axis := Vector3.RIGHT.rotated(Vector3.UP,2.4*i)
 			if _starts[i] == Vector3.INF:
-				if batch >= 2 and thief._toy_reaction != "balde":
+				if batch >= 2 and thief._toy_reaction not in ["balde","manguera"]:
 					continue
 				var bone := "Head" if batch < 4 else ("RightHand" if j%2 else "LeftHand")
 				var from := thief.global_position+Vector3.UP*1.52

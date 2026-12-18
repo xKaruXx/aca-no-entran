@@ -4,11 +4,9 @@ const WATER := preload("res://shaders/shock_pool.gdshader")
 const ENAMEL := preload("res://shaders/shock_cell.gdshader")
 static var _disk: PlaneMesh
 static var _toy: ArrayMesh
-static var _chime: AudioStreamWAV
 var _water: MeshInstance3D
 var _cell: MeshInstance3D
 var _age := 0.
-var _voice: AudioStreamPlayer
 
 
 static func prepare_materials() -> void:
@@ -20,7 +18,6 @@ static func prepare_materials() -> void:
 	film.shader = WATER
 	_disk.material = film
 	_toy = _turn_cell()
-	_chime = _jingle()
 	if DisplayServer.get_name()!="headless":
 		WATER.get_rid()
 		ENAMEL.get_rid()
@@ -36,7 +33,6 @@ func _ready() -> void:
 	_water.position.y = .023
 	_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_water)
-	set_process(false)
 
 
 func show_state(age: float, remaining: float, armed: bool, charge: float) -> void:
@@ -69,31 +65,7 @@ func _place_cell(size: float, lift: float, roll: float) -> void:
 
 func discharge() -> void:
 	fade_hit(0.)
-	if AudioServer.get_driver_name()=="Dummy":
-		return
-	var distance := 11.
-	for twin: BaseCharacter in get_tree().get_nodes_in_group("twins"):
-		if InputRouter.is_character_controlled(twin.character_id):
-			distance = minf(distance,global_position.distance_to(twin.global_position))
-	if InputRouter.is_character_controlled("tiimo"):
-		var dog := get_tree().get_first_node_in_group("tiimo") as Node3D
-		if dog:
-			distance = minf(distance,global_position.distance_to(dog.global_position))
-	if distance>=11.:
-		return
-	_voice = AudioStreamPlayer.new()
-	if AudioServer.get_bus_index("SFX")>=0:
-		_voice.bus = "SFX"
-	_voice.stream = _chime
-	_voice.volume_db = -7. + linear_to_db(maxf(.0001,1.-smoothstep(1.,11.,distance)))
-	add_child(_voice)
-	_voice.finished.connect(set_process.bind(false))
-	_voice.play()
-	set_process(true)
-
-
-func _process(_delta: float) -> void:
-	_voice.stream_paused = GameState.is_notebook_open
+	Sfx.play_at("zap",global_position,-7.,1.,11.)
 
 
 func fade_hit(seconds: float) -> void:
@@ -134,25 +106,3 @@ static func _turn_cell() -> ArrayMesh:
 	paint.shader = ENAMEL
 	st.set_material(paint)
 	return st.commit()
-
-
-# Chasquido de resorte y dos notas de campanita. Sin tocar el azar de la partida.
-static func _jingle() -> AudioStreamWAV:
-	var clip := AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = 16000
-	var pcm := PackedByteArray()
-	var samples := int(clip.mix_rate*.59)
-	pcm.resize(samples*2)
-	for i in samples:
-		var t := float(i)/clip.mix_rate
-		var ping := maxf(0.,t-.105)
-		var pop := maxf(0.,t-.178)
-		var spring := TAU*(170.*t+34.*(1.-exp(-28.*t)))
-		var sound := sin(spring+2.2*sin(3.*spring))*exp(-14.*t)*.71
-		sound += .47*sin(TAU*659.*ping)*exp(-13.*ping)
-		sound += .54*sin(TAU*988.*pop)*exp(-10.*pop)
-		var envelope := smoothstep(0.,.002,t)*(1.-smoothstep(.48,.59,t))
-		pcm.encode_s16(i*2,int(28000.*tanh(sound)*envelope))
-	clip.data = pcm
-	return clip

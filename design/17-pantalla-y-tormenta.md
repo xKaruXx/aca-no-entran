@@ -2,7 +2,9 @@
 
 ## Cómo jugar
 
-En el menú del cuaderno, **Pantalla** ofrece los tamaños que caben en el escritorio y una opción de pantalla completa a resolución nativa. Se puede navegar con ambos mandos, teclado o mouse. A acepta, B vuelve. F11 alterna entre pantalla completa y ventana y conserva el tamaño de ventana siempre que entre en el área útil. La elección dura la sesión. No modifica las partidas, los ajustes del monitor ni la resolución de arranque.
+En el menú del cuaderno, **Ajustes** abre el panel **Pantalla y sonido**. Ofrece los tamaños que caben en el escritorio y una opción de pantalla completa a resolución nativa. Se puede navegar con ambos mandos, teclado o mouse. A acepta, B vuelve. F11 alterna entre pantalla completa y ventana y conserva el tamaño de ventana siempre que entre en el área útil. La resolución elegida dura la sesión. No modifica las partidas, los ajustes del monitor ni la resolución de arranque.
+
+La fila **Efectos** regula el volumen de la casa, la calle y los menús en intervalos del 5 %. Las flechas, la cruceta o el stick ajustan el nivel. A o Enter alternan entre silencio y el volumen previo. El altavoz también se puede pulsar con el mouse. Este valor se guarda entre sesiones y deja las voces del prólogo en su propio canal. Ver [efectos y fuentes](sonido/README.md).
 
 Los actos 1 y 2 quedan secos. En los actos 3 a 5 hay un 50 % de probabilidad de tormenta al comenzar cada preparación. El acto final comienza con lluvia. Si hay tormenta, el primer chaparrón dura entre 26 y 43 segundos y se intercalan pausas secas de 10 a 21 segundos con chaparrones de 24 a 42 segundos. La oleada conserva el estado de la preparación. El cuaderno detiene el reloj.
 

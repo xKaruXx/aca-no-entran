@@ -90,6 +90,7 @@ var _focus_material := ShaderMaterial.new()
 var _focus_strength := 0.0
 var _noise := ""
 var _noise_time := 0.0
+var _hose_hint := 0.
 
 
 func _ready() -> void:
@@ -106,7 +107,14 @@ func _ready() -> void:
 	EventBus.approach_heard.connect(func(room: String):
 		_noise = tr("HOUSE_SOUND") % room
 		_noise_time = 3.1)
-	EventBus.phase_changed.connect(func(_phase: String): _noise_time = 0.0)
+	EventBus.phase_changed.connect(func(_phase: String):
+		_noise_time = 0.
+		_hose_hint = 0.)
+	EventBus.interactable_used.connect(func(kind: String,_id: String,_at: Vector3):
+		if kind == "workshop_manual":
+			_hose_hint = 8.
+		elif kind == "manguera":
+			_hose_hint = 0.)
 	_build_character_cards()
 	_build_center_banner()
 	_build_streak()
@@ -167,6 +175,8 @@ func _process(delta: float) -> void:
 		_guide_keys.clear()
 		return
 	_noise_time = maxf(0.0, _noise_time-delta)
+	if not GameState.is_notebook_open:
+		_hose_hint = maxf(0.,_hose_hint-delta)
 	_bond_time = maxf(0.,_bond_time-delta)
 	_help_time = maxf(0.,_help_time-delta)
 	_update_tips(delta)
@@ -594,7 +604,7 @@ func _hands_busy(actor: BaseCharacter) -> bool:
 	if is_instance_valid(actor._manual):
 		return true
 	var item := actor._busy_item
-	return item and (item.is_in_group("team_lifts") or item.is_in_group("twin_handoffs") or item.is_in_group("bucket_controls"))
+	return item and (item.is_in_group("team_lifts") or item.is_in_group("twin_handoffs") or item.is_in_group("bucket_controls") or item.is_in_group("hose_controls"))
 
 
 func _lift_hint(actor: BaseCharacter) -> String:
@@ -1148,13 +1158,15 @@ func _refresh_banner() -> void:
 		if _compact_coop:
 			objective = _banner_title.text
 		var elapsed := GameState.preparation_seconds(GameState.act) - prep_remaining
-		if elapsed >= 1.5 and elapsed < 10.:
+		if _hose_hint > 0. and prep_remaining > 10.:
+			objective = tr("HINT_HOSE")
+		elif elapsed >= 1.5 and elapsed < 10.:
 			if GameState.act == 2:
 				objective = tr("HINT_SERVICE_DOOR")
 			elif GameState.act >= 3 and not GameState.knows_bucket_control:
 				objective = tr("HINT_WORKSHOP_MANUAL")
 			elif GameState.act == 3:
-				objective = tr("HINT_TIMED_BUCKET")
+				objective = tr("HINT_HOSE") if elapsed < 6.5 else tr("HINT_TIMED_BUCKET")
 	if _compact_coop:
 		_banner_objective.position.y = 63. if _banner_pill_panel.visible else (56. if _arrival.visible else 36.)
 		_banner_objective.text = objective

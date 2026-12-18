@@ -2,9 +2,21 @@ keys,es,en,pt_BR,ko,zh_CN,ja
 HINT_SERVICE_DOOR,Buscá el balde en el lavadero,Find the bucket in the laundry room,Procure o balde na lavanderia,세탁실에서 양동이 찾기,去洗衣房找水桶,洗濯室のバケツを探そう
 HINT_WORKSHOP_MANUAL,Máximo puede leer el manual en el garaje,Máximo can read the manual in the garage,Máximo pode ler o manual na garagem,막시모는 차고에서 설명서를 읽을 수 있어요,马克西莫可以去车库读手册,マキシモはガレージで手引きを読めるよ
 HINT_TIMED_BUCKET,El balde del lavadero ya tiene modo manual,The laundry bucket now has a manual mode,O balde da lavanderia já tem modo manual,세탁실 양동이를 직접 작동할 수 있어요,洗衣房的水桶现在可以手动控制了,洗濯室のバケツが手動で使えるよ
+HINT_HOSE,Portón lateral · Manguera + detergente,Side gate · Hose + soap,Portão lateral · Mangueira + detergente,옆문 · 호스 + 세제,侧门 · 水管 + 洗洁精,裏門 · ホース + 洗剤
+PROMPT_HOSE_FIRST,Primero fijá la manguera,Secure the hose first,Prenda a mangueira primeiro,먼저 호스를 고정해요,先固定水管,先にホースを固定しよう
+PROMPT_HOSE_TIE,[E] Fijar manguera (−1 detergente),[E] Secure hose (−1 soap),[E] Prender mangueira (−1 detergente),[E] 호스 고정 (세제 −1),[E] 固定水管（洗洁精 −1）,[E] ホースを固定（洗剤 −1）
+PROMPT_HOSE_TINO,Tino tiene detergente,Tino has the soap,Tino tem detergente,티노가 세제를 갖고 있어요,蒂诺有洗洁精,ティノが洗剤を持ってるよ
+PROMPT_HOSE_SOAP,Traé detergente del lavadero,Get soap from the laundry room,Pegue detergente na lavanderia,세탁실에서 세제를 가져와요,去洗衣房拿洗洁精,洗濯室から洗剤を持ってこよう
+PROMPT_HOSE_TAP,[E] Abrir canilla,[E] Turn on tap,[E] Abrir torneira,[E] 수도꼭지 열기,[E] 打开水龙头,[E] 蛇口を開ける
+PROMPT_HOSE_OTHER,Tu hermano abre la canilla,Your brother turns on the tap,Seu irmão abre a torneira,형제가 수도꼭지를 열어요,让兄弟打开水龙头,もう一人が蛇口を開けるよ
+BUSY_HOSE_TIE,Ajustando manguera %d%%,Securing hose %d%%,Prendendo a mangueira %d%%,호스 고정 중 %d%%,正在固定水管 %d%%,ホースを固定中 %d%%
+BUSY_HOSE_TAP,Abriendo canilla %d%%,Turning tap %d%%,Abrindo a torneira %d%%,수도꼭지 여는 중 %d%%,正在打开水龙头 %d%%,蛇口を開いてるよ %d%%
+ONOM_HOSE_HELP,¡Abrí la canilla!,Turn on the tap!,Abra a torneira!,수도꼭지 열어 줘!,快开水龙头！,蛇口を開けて！
+ONOM_HOSE_READY,¡Manguera lista!,Hose ready!,Mangueira pronta!,호스 준비 완료!,水管准备好了！,ホースの準備完了！
+ONOM_HOSE,¡FSSSHHH!,WHOOSH!,FSSSHHH!,촤아아악!,哗啦啦！,ブシャーッ！
 PROMPT_READ_MANUAL,[E] Leer el manual de papá,[E] Read Dad's manual,[E] Ler o manual do papai,[E] 아빠의 설명서 읽기,[E] 读爸爸的手册,[E] パパの手引きを読む
 MANUAL_READING,Leyendo %d%% · Quedate quieto,Reading %d%% · Stay still,Lendo %d%% · Fique parado,읽는 중 %d%% · 가만히 있기,阅读中 %d%% · 别动,読書中 %d%% · 動かないで
-ONOM_BUCKET_LEARNED,¡Ya sé usar la polea!,I can work the pulley!,Aprendi a usar a roldana!,도르래 쓰는 법을 알았어!,我会用滑轮了！,滑車の使い方がわかった！
+ONOM_BUCKET_LEARNED,¡Polea y manguera!,Pulley and hose!,Roldana e mangueira!,도르래랑 호스다!,滑轮和水管！,滑車とホースだ！
 PROMPT_BUCKET,[E] Preparar balde,[E] Set up bucket,[E] Preparar balde,[E] 양동이 준비,[E] 布置水桶,[E] バケツを仕掛ける
 PROMPT_BUCKET_CHOICE,Balde · [E] Auto [Z] Manual,Bucket · [E] Auto [Z] Manual,Balde · [E] Auto [Z] Manual,양동이 · [E] 자동 [Z] 수동,水桶 · [E] 自动 [Z] 手动,バケツ · [E] 自動 [Z] 手動
 PROMPT_BUCKET_DROP,[E] Soltar agua,[E] Release water,[E] Soltar água,[E] 물 쏟기,[E] 放水,[E] 水を落とす
@@ -238,7 +250,11 @@ MENU_KEEP_SAVE,Conservar partida,Keep save,Manter partida,기존 게임 유지,�
 MENU_NEW_CONFIRM,"¿Empezar de cero? Se reinician los actos, el cuaderno y el vínculo con Tiimo.",Start over? This clears your unlocked acts and resets your notebook upgrades and bond with Tiimo.,"Recomeçar? Os atos, as melhorias do caderno e o vínculo com Tiimo serão reiniciados.",처음부터 시작할까요? 잠금 해제한 막과 수첩의 강화 내역 및 티모와의 유대가 초기화됩니다.,要从头开始吗？已解锁的章节、笔记本升级和与蒂莫的羁绊都将重置。,最初から始めますか？解放した幕やノートの強化とティーモとの絆がリセットされます。
 MENU_SAVE_ERROR,No se pudo guardar el avance. Revisá el archivo de la partida.,Could not save progress. Check your save file.,Não foi possível salvar o progresso. Confira o arquivo do jogo.,진행 상황을 저장하지 못했습니다. 저장 파일을 확인하세요.,无法保存进度。请检查存档文件。,進行状況を保存できません。セーブファイルを確認してください。
 MENU_NOTEBOOK,Cuaderno de Máximo [N],Maximo's Notebook [N],Caderno do Máximo [N],막시모의 노트 [N],马克西莫的笔记本 [N],マキシモのノート [N]
-MENU_DISPLAY,Pantalla,Display,Tela,화면,显示,画面
+MENU_SETTINGS,Ajustes,Settings,Ajustes,설정,设置,設定
+MENU_DISPLAY,Pantalla y sonido,Display & sound,Tela e som,화면 및 소리,显示与声音,画面とサウンド
+MENU_SFX_LEVEL,Efectos,Effects,Efeitos,효과음,音效,効果音
+MENU_SFX_MUTE,Silenciar efectos,Mute effects,Silenciar efeitos,효과음 끄기,关闭音效,効果音を消す
+MENU_SFX_UNMUTE,Activar efectos,Unmute effects,Ativar efeitos,효과음 켜기,打开音效,効果音を戻す
 MENU_WINDOW,Ventana,Window,Janela,창 모드,窗口模式,ウィンドウ
 MENU_FULLSCREEN,Pantalla completa,Fullscreen,Tela cheia,전체 화면,全屏,フルスクリーン
 MENU_DIFFICULTY,Dificultad: %s,Difficulty: %s,Dificuldade: %s,난이도: %s,难度：%s,難易度: %s

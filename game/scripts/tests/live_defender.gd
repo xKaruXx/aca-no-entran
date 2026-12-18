@@ -23,6 +23,7 @@ var alarm: InteractiveEntry
 var alarm_until := 0.
 var cover := OS.get_environment("ANE_POLICY")=="cover"
 var try_bucket := OS.get_environment("ANE_POLICY")=="bucket"
+var try_hose := OS.get_environment("ANE_HOSE")=="1"
 var last_drop := [0.,0.]
 
 
@@ -203,8 +204,37 @@ func _switch(p: int) -> void:
 	switch_at = clock+1.6
 
 
+func _prepare_hose(p: int) -> bool:
+	var hose := main.get_tree().get_first_node_in_group("soap_hose")
+	if not hose or hose.stage >= hose.Stage.ARMED:
+		return false
+	var actor := twins[p]
+	var needs_manual := not GameState.knows_bucket_control
+	# Con dos mandos Tino adelanta el recorrido hacia la galería mientras
+	# Maxi estudia el manual. En solitario LB lo releva tras la lectura.
+	if solo and p != (0 if needs_manual else 1):
+		_switch(p)
+		return true
+	var item: InteractableBase
+	var reading := p == 0 and needs_manual
+	if reading:
+		item = main.get_tree().get_first_node_in_group("workshop_manual")
+	else:
+		item = hose.tap if p == 0 else hose.nozzle
+	if not item:
+		return false
+	# Tras fijar la lanza el compañero en Seguir debe abrir la canilla solo.
+	var at: Vector3 = item.to_global(Vector3.BACK*.48) if reading else item.use_stance()
+	if _walk(p,at,.29) and actor._find_nearest_interactable() == item:
+		if reading or item.get_use_seconds(actor)>0.:
+			_tap(p,JOY_BUTTON_A)
+	return true
+
+
 func _prepare(p: int) -> void:
 	var actor := twins[p]
+	if try_hose and GameState.act == 3 and w._prep_remaining > 28. and _prepare_hose(p):
+		return
 	# Proteger el frente y preparar un segundo obstáculo en la ruta del botín.
 	var spots := [Vector3(-4.45,0,-3.53),Vector3(-2.83,0,-2.44)] if p==0 else [Vector3(2.49,0,-3.34),Vector3(2.3,0,-1.98)]
 	if steps[p]<2 and not actor.pocket_items.is_empty():

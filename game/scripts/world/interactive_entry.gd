@@ -57,9 +57,9 @@ func _ready() -> void:
 		_window_latch_seconds = float(cfg.get("window_latch_seconds", 4.5))
 
 	_door_leaf = get_node_or_null(door_leaf_path) as MeshInstance3D
-	# El auto del garaje y un mueble del balcón ocupan el arco de apertura.
-	# En estos dos vanos la puerta se guarda en la pared derecha.
-	_sliding = entry_id in ["access_4","access_6"]
+	# Liberar el arco del auto, del chorro de la galería y del mueble
+	# del balcón. En estos vanos la hoja se guarda hacia la derecha.
+	_sliding = entry_id in ["access_4","access_5","access_6"]
 	if _sliding:
 		_door_leaf.get_node("Puerta").rotation.y = PI
 	_collision_shape = get_node_or_null(collision_shape_path) as CollisionShape3D
@@ -153,7 +153,7 @@ func _swing(leaf: MeshInstance3D, hinge: float, angle: float) -> void:
 
 func _pose(amount: float) -> void:
 	if _sliding:
-		_door_leaf.position.x = 1.18*amount
+		_door_leaf.position.x = (1.25 if entry_id=="access_5" else 1.18)*amount
 	elif _door_leaf != null:
 		_swing(_door_leaf, -1.0, -PI * 0.5 * amount)
 	if _glass_mesh != null and _glass_right != null:
@@ -501,7 +501,11 @@ func advance_breach(thief: ThiefNovato, delta: float) -> bool:
 				EventBus.onomatopoeia_requested.emit("ONOM_CRACK", get_prompt_world_pos(), Color("#ef4444"))
 		return false
 
+	var half := .5*_entry_open_seconds
+	var latched := open_progress < half
 	open_progress += delta * b_mult
+	if latched and open_progress >= half:
+		Sfx.play_at("shutter" if _sliding else ("open" if is_door else "window"),global_position,-10.)
 	var swing := smoothstep(0.5 * _entry_open_seconds, _entry_open_seconds, open_progress)
 	_pose(swing + (1.0 - swing) * absf(sin(_shake_phase * 0.6)) * 0.012)
 	if open_progress >= _entry_open_seconds:

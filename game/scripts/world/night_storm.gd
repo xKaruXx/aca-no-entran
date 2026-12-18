@@ -63,11 +63,11 @@ func _ready() -> void:
 		lamp.light_specular = .41
 		lamp.hide()
 		add_child(lamp)
-	for player: AudioStreamPlayer in [_drops, _rumble]:
-		player.stream = Sound.make("rain" if player == _drops else "thunder")
-		player.volume_db = -23. if player == _drops else -13.
-		add_child(player)
-	_drops.play()
+	# El barrio mantiene los reproductores durante la salida suave de la tormenta.
+	Sound.setup(get_parent(), _drops, "rain")
+	Sound.setup(get_parent(), _rumble, "thunder")
+	_drops.volume_db = -80.
+	Sound.play(_drops)
 
 
 func _cover_rooms() -> void:
@@ -167,11 +167,13 @@ func _rain_cycle(delta: float) -> void:
 			next_flash = INF
 			_flash(0.)
 	var level := move_toward(rainfall,1. if raining else 0.,delta*.65)
+	if level != rainfall or elapsed - delta <= .32:
+		var intensity := level * smoothstep(0., .32, elapsed)
+		_drops.volume_db = Sound.RAIN_DB + linear_to_db(maxf(.001, intensity))
 	if level!=rainfall:
 		rainfall = level
 		_rain.set_shader_parameter("rainfall",rainfall)
 		_puddles.set_shader_parameter("rainfall",rainfall)
-		_drops.volume_db = -23.+linear_to_db(maxf(.001,rainfall))
 		tracks.raining = rainfall>=.5
 
 
@@ -196,7 +198,7 @@ func _process(delta: float) -> void:
 	if elapsed >= next_thunder:
 		next_thunder = INF
 		_rumble.pitch_scale = _rng.randf_range(.89, 1.07)
-		_rumble.play()
+		Sound.play(_rumble)
 		EventBus.onomatopoeia_requested.emit("EVENT_THUNDER", Vector3(2.44, 1.95, -5.25), Color("#b4d8ff"))
 	wind = .51 + .31 * sin(.81 * elapsed) + .18 * sin(2.1 * elapsed)
 	var weather := Vector3(elapsed, wind, light)
@@ -209,6 +211,5 @@ func _process(delta: float) -> void:
 func _exit_tree() -> void:
 	_flash(0.)
 	get_tree().call_group("wind_exposed", "set_instance_shader_parameter", "storm", Vector2.ZERO)
-	for player: AudioStreamPlayer in [_drops, _rumble]:
-		player.stop()
-		player.stream = null
+	Sound.release(_drops)
+	Sound.release(_rumble)

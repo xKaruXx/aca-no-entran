@@ -457,9 +457,17 @@ func _entry(r: Dictionary, e: Dictionary, i: int) -> void:
 	_label(root,Vector3(0,3.23 if i == 2 else 2.32,0),e.name)
 	root.add_child(entry)
 	gateways[i] = entry
+	if e.room in ["lateral","lavadero"]:
+		var yard := preload("res://scripts/world/service_yard.gd").new()
+		yard.gallery = e.room == "lateral"
+		entry.add_child(yard)
 	if i == 2:
 		entry.add_child(preload("res://scripts/traps/water_bucket.gd").new())
-		entry.add_child(preload("res://scripts/world/service_yard.gd").new())
+	elif e.room == "lateral":
+		var hose := preload("res://scripts/traps/soap_hose.gd").new()
+		entry.add_child(hose)
+		for post in [hose.nozzle,hose.tap]:
+			_solid(hose,post.position+Vector3.UP*.4,Vector3(.28,.8,.28))
 
 
 func _connect_floors(origin: int, target: int) -> void:
@@ -572,8 +580,10 @@ func _furnish(root: Node3D, id: String, w: float, d: float) -> void:
 			for i in int(w/1.65):
 				var p := Vector3(.8+i*1.65,0,d-.59)
 				if id == "lateral":
-					# Dejar libre el portón y el cofre del costado.
-					p = Vector3(w-.75,0,1.93 if i==0 else 4.62+i*1.1)
+					# Frente al portón queda libre el espacio de los tachos.
+					if i in [1,2]:
+						continue
+					p = Vector3(w-.75,0,1.93 if i==0 else 8.27+(i-3)*1.1)
 				HOME_ART.spawn(root,"Jardinera",p).rotation.y = PI*.5 if id == "lateral" else .04*sin(i)
 		"deposito","altillo","baules":
 			for i in 3:

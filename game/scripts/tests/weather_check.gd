@@ -55,6 +55,8 @@ func check_tracks(storm, twin: BaseCharacter, dog: TiimoDog) -> void:
 
 
 func _ready() -> void:
+	# Probar la pausa también con el controlador de audio sin salida.
+	OS.set_environment("ANE_TEST_AUDIO","1")
 	await frames(1)
 	GameState.progress_file = ""
 	var main := preload("res://scenes/main.tscn").instantiate()
@@ -171,5 +173,7 @@ func _ready() -> void:
 	await frames(4)
 	EventBus.start_wave_requested.emit()
 	check(not street.storm and street._event_at == INF and street._car_at < INF and street._flash_at < INF, "el tutorial conserva auto y electricidad")
+	# Dejar que se apague el ambiente antes de cerrar el mezclador.
+	await frames(18)
 	print("WEATHER CHECKS ", count, " ERRORS ", errors)
 	get_tree().quit(int(errors != 0))

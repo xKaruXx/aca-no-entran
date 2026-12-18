@@ -345,9 +345,8 @@ func _ready() -> void:
 
 func check_bursts(house: Node3D, center: Vector3) -> void:
 	const FX := preload("res://scripts/traps/toy_feedback.gd")
-	FX.collect_audio(true)
 	for kind in FX.EFFECTS.keys()+["paso","paso_suave"]:
-		var clip = FX.sounds.get(kind)
+		var clip = Sfx.clip(kind)
 		var seconds: float = FX.EFFECTS[kind][4] if kind in FX.EFFECTS else .8
 		check(clip is AudioStreamWAV and absf(clip.get_length()-(seconds-.09))<.001,
 				"audio precalculado con la duración correcta de "+kind)

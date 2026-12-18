@@ -578,6 +578,7 @@ func _menu_label(parent: Control, rect: Rect2, font_size: int, color: Color, ali
 func _menu_button(parent: Control, node_name: String, rect: Rect2, deg: float, font_size: int) -> Button:
 	var btn := Button.new()
 	btn.name = node_name
+	btn.pressed.connect(Sfx.ui.bind("ui_tap"))
 	btn.position = rect.position
 	btn.size = rect.size
 	btn.pivot_offset = rect.size*.5
@@ -654,6 +655,9 @@ func _build_notebook_overlay() -> void:
 	_menu_controls = _menu_label(footer,Rect2(),18,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
 	_menu_controls.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	Glyph.attach(_menu_controls,32)
+	_display.volume.focus_entered.connect(_update_menu_controls)
+	_display.volume.focus_exited.connect(_update_menu_controls)
+	_display.volume.value_changed.connect(_update_menu_controls.unbind(1))
 	_menu_pad = InputRouter.pad_for("constantino") >= 0
 	Input.joy_connection_changed.connect(_menu_device_changed)
 	_update_menu_controls()
@@ -682,6 +686,8 @@ func _update_menu_controls() -> void:
 		_shortcut(_res_retry_btn,tr(label_key) + (" [Y]" if _menu_pad else " [F4]"))
 		_shortcut(_res_menu_btn,tr("MENU_BACK").replace("[Esc]", "[B]") if _menu_pad else tr("MENU_BACK"))
 	var accept := "CTRL_ACCEPT"
+	if _display.visible and _display.volume.has_focus():
+		accept = _display._speaker.tooltip_text
 	if _notebook_overlay.visible:
 		_book.album_caption(_menu_pad)
 		if _album.visible:
@@ -1226,6 +1232,7 @@ func _on_notebook_toggle_requested() -> void:
 			_nb_selected_char = InputRouter.notebook_owner
 			_menu_pad = InputRouter.notebook_device >= 0
 	GameState.set_notebook_open(not GameState.is_notebook_open)
+	Sfx.ui("page" if GameState.is_notebook_open else "book")
 	if not GameState.is_notebook_open:
 		InputRouter.release_notebook()
 		EventBus.practiced.emit("book")

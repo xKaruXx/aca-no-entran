@@ -18,7 +18,6 @@ const SPECS := {
 	"Nido": [Vector3(0,.762,.16),"Carillon",Vector3(0,1.363,0),"LURE_CHIME",8.]
 }
 
-static var _clips := {}
 var device: String
 var movement: Node3D
 var arm: Node3D
@@ -55,6 +54,7 @@ func mount(base: Node3D, model: String, at:=Vector3.ZERO, existing: Node3D=null)
 	_glint.material_override = glint
 	_glint.position = Vector3(0,.064,.108)
 	dial.add_child(_glint)
+	_sound.bus = "SFX"
 	add_child(_sound)
 	base.add_child(self)
 	add_to_group("clockwork")
@@ -106,7 +106,12 @@ func interact(actor: BaseCharacter) -> bool:
 
 
 func _process(delta: float) -> void:
-	if _cooldown_remaining <= 0. or GameState.is_notebook_open: return
+	if _cooldown_remaining <= 0.: return
+	if _sound.stream_paused != GameState.is_notebook_open:
+		_sound.stream_paused = GameState.is_notebook_open
+	if GameState.is_notebook_open: return
+	if _sound.playing:
+		Sfx.localize(_sound,global_position,-12.,17.)
 	_cooldown_remaining = maxf(0.,_cooldown_remaining-delta)
 	if _cooldown_remaining <= 0.: _glint.show()
 	if _timer>0.:
@@ -152,54 +157,7 @@ func _ring() -> void:
 	EventBus.decoy_noise_emitted.emit(to_global(Vector3.BACK*.55),_decoy_radius,_wound_by)
 	var key: String = {"Pato":"ONOM_DUCK","Compresor":"ONOM_STEAM","RobotTambor":"ONOM_DRUM","Gramofono":"ONOM_MUSIC","CajitaMusical":"ONOM_MUSIC"}.get(device,"ONOM_CHIME")
 	EventBus.onomatopoeia_requested.emit(key,get_prompt_world_pos(),Color("#fdce75"))
-	var distance := INF
-	for twin in get_tree().get_nodes_in_group("twins"):
-		distance = minf(distance,global_position.distance_to(twin.global_position))
-	if distance>17.: return
-	if not _clips.has(device): _clips[device] = _voice()
-	_sound.volume_db = -8.-.85*distance
-	_sound.stream = _clips[device]
-	if DisplayServer.get_name() != "headless":
+	Sfx.localize(_sound,global_position,-12.,17.)
+	_sound.stream = Sfx.clip(device.to_lower())
+	if Sfx.enabled():
 		_sound.play()
-
-
-# Muestra mono corta por instrumento, compartida por todas sus instancias.
-func _voice() -> AudioStreamWAV:
-	var clip := AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = 16000
-	var pcm := PackedByteArray()
-	var count := int(clip.mix_rate*DURATION)
-	pcm.resize(count*2)
-	var notes := [392.,494.,587.,784.,659.,587.]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 502
-	var step := DURATION/6.
-	if device in ["Despertador","Minutero"]: step *= .36
-	if device == "RobotTambor": step *= .5
-	var hiss := 0.
-	for i in count:
-		var t := float(i)/clip.mix_rate
-		var age := fmod(t,step)
-		var k := int(t/step)%notes.size()
-		var v := 0.
-		match device:
-			"Pato":
-				var a := age*(2230.+1310.*sin(12.*age))
-				v = (.48*sin(a)+.26*sin(2.*a)+.19*sin(5.*a))*exp(-9.*age)
-			"Compresor":
-				hiss = lerpf(hiss,rng.randf_range(-1.,1.),.48)
-				v = (.86*hiss+.28*sin(4310.*t+26.*sin(t*23.)))*exp(-1.47*t)
-			"RobotTambor":
-				v = (.63*sin(age*(1060.-2230.*age))+.24*rng.randf_range(-1.,1.))*exp(-27.*age)
-			_:
-				var note: float = notes[k]
-				if device=="Gramofono": note *= .5
-				if device=="RelojPie": note = 292.+123.*(k%2)
-				if device=="Nido": note *= 2.
-				if device in ["Despertador","Minutero"]: note = (812. if device=="Despertador" else 1160.)+128.*(k%2)
-				var a := age*note*TAU
-				v = .44*(sin(a)+.39*sin(a*2.03)+.22*sin(a*3.91))*exp(-4.*age/step)
-		pcm.encode_s16(i*2,int(26700.*v*smoothstep(0.,.003,age)*(1.-smoothstep(1.27,DURATION,t))))
-	clip.data = pcm
-	return clip

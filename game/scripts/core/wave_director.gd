@@ -57,7 +57,6 @@ func _ready() -> void:
 		push_error("[WaveDirector] FAIL FAST: Faltan referencias a contenedores en escena.")
 		return
 
-	TRAP_FEEDBACK.prepare_audio()
 	if DisplayServer.get_name() != "headless":
 		preload("res://scripts/traps/scatter.gd").prepare_materials()
 		TRAP_FEEDBACK.prepare_materials()
@@ -187,6 +186,9 @@ func _begin_siege() -> void:
 		_approaches[i] = int(_approaches[i])
 	# En cada nueva ala se alternan los dos posibles puntos de ingreso.
 	for i in range(2,mini(6,_approaches.size())):
+		# En su debut el Grandote pasa por la manguera del portón lateral.
+		if GameState.act == 3 and i == 3:
+			continue
 		_approaches[i] = 2*(i-1) + randi_range(0,1)
 	EventBus.wave_progress_changed.emit(GameState.routed_thieves, _thieves_to_spawn, 0.0)
 	_spawn_next_thief()
@@ -240,7 +242,6 @@ func _take_model() -> PackedScene:
 
 func _exit_tree() -> void:
 	_take_model()
-	TRAP_FEEDBACK.collect_audio(true)
 
 
 func _spawn_next_thief() -> void:

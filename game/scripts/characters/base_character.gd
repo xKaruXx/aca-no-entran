@@ -429,6 +429,8 @@ func _physics_process(delta: float) -> void:
 
 	if not is_carrying_chair and InputRouter.is_flashlight_just_pressed(character_id):
 		_set_flashlight_enabled(not _flashlight_requested)
+		if battery_level > 0.:
+			Sfx.play_at("switch",global_position,-18.,1.08 if _flashlight_requested else .91,6.)
 		EventBus.practiced.emit("light")
 
 	var qte_reserved: bool = InputRouter.is_qte_input_reserved(character_id)
@@ -921,6 +923,7 @@ func _process_partner_ai(delta: float) -> void:
 
 	var rendezvous := leader.global_position
 	var assisting := false
+	var tap: InteractableBase
 	if stair:
 		rendezvous = stair.global_position + Vector3.FORWARD*.55
 		if global_position.distance_to(rendezvous) < .64:
@@ -933,6 +936,18 @@ func _process_partner_ai(delta: float) -> void:
 				rendezvous = box.helper_target()
 				assisting = true
 				break
+		if not assisting and not is_carrying_chair and GameState.act >= 3:
+			var hose := get_tree().get_first_node_in_group("soap_hose")
+			if hose:
+				tap = hose.requested_tap(self,leader)
+			if tap:
+				rendezvous = tap.use_stance()
+				assisting = true
+				# Usar la misma acción que con el mando. Nunca activar otro
+				# objeto por llegar cerca de la canilla desde un costado.
+				if global_position.distance_to(rendezvous) < .66 and _find_nearest_interactable() == tap:
+					_handle_interact_action()
+					return
 	var to_leader := (rendezvous-global_position)*Vector3(1,0,1)
 	var dist: float = to_leader.length()
 	var wants_sneak: bool = leader.is_sneaking or enemy_near
@@ -941,12 +956,18 @@ func _process_partner_ai(delta: float) -> void:
 
 	if dist > (.12 if assisting or stair else _partner_follow_distance):
 		var move_dir: Vector3 = to_leader.normalized()
-		if house and dist > 2:
+		if house and (dist > 2 or tap):
 			var route: PackedVector3Array = house.path(global_position, rendezvous)
 			for waypoint in route:
 				if global_position.distance_to(waypoint) > .42:
 					move_dir = global_position.direction_to(waypoint)
 					break
+		if tap:
+			# La grilla rodea los postes, pero el gemelo que acaba de
+			# atar la lanza no figura en ella. Pasar por su espalda.
+			var relative := tap.to_local(global_position)-tap.to_local(leader.global_position)
+			if relative.z < 0. and relative.z > -1.35 and relative.x > -.22 and relative.x < .67:
+				move_dir = tap.global_basis*Vector3(.85-relative.x,0.,.06-relative.z).normalized()
 		var speed := _movement_speed()
 		velocity.x = move_toward(velocity.x, move_dir.x * speed, _acceleration * delta)
 		velocity.z = move_toward(velocity.z, move_dir.z * speed, _acceleration * delta)
@@ -1143,7 +1164,7 @@ func _small_pickup() -> bool:
 
 
 func _busy_clip_for(target: InteractableBase) -> String:
-	if target is InteractiveEntry or target.is_in_group("bucket_controls"):
+	if target is InteractiveEntry or target.is_in_group("bucket_controls") or target.is_in_group("hose_controls"):
 		return "Idle"
 	if (target is InteractiveRug or target.is_in_group("rain_puddles")) and character_id == InputRouter.CHAR_CONSTANTINO:
 		return "Crouch_Idle"
@@ -1259,6 +1280,7 @@ func _process_timed_action(delta: float) -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
 	var on_stair := focus != null and focus.is_in_group("stairs")
+	var using_hose := focus != null and focus.is_in_group("hose_controls")
 	var using_leaf: bool = focus is InteractiveEntry and (not focus.is_door or focus.is_open)
 	if focus != null and not on_stair:
 		var to_target := focus.global_position - global_position
@@ -1289,10 +1311,13 @@ func _process_timed_action(delta: float) -> void:
 					var yaw := to_target.signed_angle_to(to_grip.normalized(),Vector3.UP)
 					to_target = to_target.rotated(Vector3.UP,yaw*approach)
 			velocity = (to_grip*rate).limit_length(_walk_speed)
-		if focus.is_in_group("bucket_controls"):
-			to_target = -focus.global_basis.z
+		if using_hose or focus.is_in_group("bucket_controls"):
+			to_target = -focus.global_basis.x if using_hose else -focus.global_basis.z
 			var offset: Vector3 = focus.use_stance() - global_position
 			velocity = (offset.slide(Vector3.UP) * 19.).limit_length(_walk_speed)
+			if using_hose and offset.length() > .08:
+				var yaw := to_target.signed_angle_to(offset.slide(Vector3.UP).normalized(),Vector3.UP)
+				to_target = to_target.rotated(Vector3.UP,yaw*smoothstep(.08,.53,offset.length()))
 		if focus is InteractiveRadio: to_target = focus.grip_position()-global_position
 		if focus is InteractiveSnack:
 			to_target = -focus.global_basis.z*(1. if focus.snack_kind=="pizza" else -1.)
@@ -1327,6 +1352,10 @@ func _process_timed_action(delta: float) -> void:
 			velocity.z = step.z
 	if not is_hidden and not on_stair:
 		move_and_slide()
+	# Si le bloquearon el paso, soltar antes de mover la lanza o la llave.
+	if using_hose and progress >= .32 and global_position.distance_to(focus.use_stance()) > .14:
+		cancel_timed_action()
+		return
 	if _busy_item is InteractiveChair and progress > .36 and global_position.distance_to(_busy_item.global_position) > .88:
 		cancel_timed_action()
 		return
@@ -2215,6 +2244,9 @@ func _update_procedural_skeleton_anim(delta: float) -> void:
 				_retarget_animator.set_locomotion(minf(h_speed,1.45),0.,.1)
 			elif _busy_item is InteractiveTiimoItem:
 				_retarget_animator.play_clip("Fixing_Kneeling",.09,1.35)
+			elif _busy_item and _busy_item.is_in_group("hose_controls"):
+				var reach := smoothstep(.08,.34,progress)*(1.-smoothstep(.82,.99,progress))
+				_retarget_animator.set_locomotion(h_speed,(.115 if _busy_item.is_tap else .16)*reach,.09)
 			elif h_speed > 0.5:
 				_retarget_animator.set_locomotion(h_speed, 0.0)
 			elif eating:

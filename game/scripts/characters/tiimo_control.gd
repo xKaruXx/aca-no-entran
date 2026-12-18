@@ -158,6 +158,7 @@ func steer(dt: float) -> Vector3:
 			dog._emit_bark(dog._command_bark_radius)
 		elif InputRouter.is_flashlight_just_pressed("tiimo") and nose_cd<=0.:
 			_sniff_time = 2.37
+			Sfx.play_at("sniff",dog.global_position,-14.,1.,6.)
 			nose_cd = 7.
 		elif GameState.phase == GameState.PHASE_SIEGE:
 			if InputRouter.is_cycle_trap_just_pressed("tiimo") and mark_cd<=0.:
